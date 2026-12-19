@@ -25,6 +25,8 @@
 /* 22.11: края экрана — под новым видом ничего не просвечивает (в Telegram снизу и по бокам была видна старая страница) */
 html:has(body.fcm-on), body.fcm-on { background: #05070d !important; }
 body.fcm-on:is(:not([data-scr]), [data-scr="hub"]) #app { visibility: hidden; }
+/* окна и всплывашки живут внутри #app — их не прятать (иначе окно ника у новичка было невидимым и держало 3D-стадион выключенным) */
+body.fcm-on:is(:not([data-scr]), [data-scr="hub"]) #app > :is(#modal, #toast) { visibility: visible; }
 @media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
   /* открытие: без кольца «жми» (стояло мимо мяча) и без плашки за названием редкости */
   .po[data-phase="pack"] .po-pack::after { display: none !important; }
