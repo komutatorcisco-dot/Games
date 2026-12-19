@@ -33,6 +33,14 @@ ratings for other positions are not used.
 | Хави | CM CDM CAM |
 | Андрес Иньеста | CM LM CAM LW |
 | Карлес Пуйоль | CB RB |
+| Паоло Мальдини | LB CB |
+| Франко Барези | CB |
+| Фабио Каннаваро | CB |
+| Диего Годин | CB |
+| Лев Яшин | GK |
+| Зинедин Зидан | CAM CM |
+| Роналдо Назарио | ST |
+| Рууд Гуллит | CAM CM ST |
 | Уэйн Руни | ST CAM |
 | Дэвид Бекхэм | RM CM RW |
 | Неманья Видич | CB |
