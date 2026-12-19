@@ -32,7 +32,9 @@ const Cards = (() => {
     const legs = CARD_LEGENDS.map(([name, r, club, pos]) => ({ key: name, name, r, pos, club, flag: FLAG[CARD_LEGEND_NATIONS[name]] || '', nat: CARD_LEGEND_NATIONS[name], icon: true, lg: 'Легенды', face: FACES[name], rar: 'legend' }));
     // «Джексон»: особые версии лучших — 12 действующих и 6 легенд, рейтинг выше обычного
     const top = (list, k) => list.slice().sort((a, b) => b.r - a.r).slice(0, k);
-    const jack = [...top(cur, 12), ...top(legs, 6)].map((c) => ({ ...c, key: 'J:' + c.name, r: Math.min(99, c.r + 4), rar: 'jack' }));
+    // шесть легенд «Джексон» закреплены по имени: новые легенды не вытесняют уже выданные карточки
+    const JACK_LEGS = ['Роналдиньо', 'Кака', 'Джанлуиджи Буффон', 'Тьерри Анри', 'Хави', 'Андрес Иньеста'];
+    const jack = [...top(cur, 12), ...JACK_LEGS.map((n) => legs.find((c) => c.name === n)).filter(Boolean)].map((c) => ({ ...c, key: 'J:' + c.name, r: Math.min(99, c.r + 4), rar: 'jack' }));
     const future = [{ key: 'FS:xavi-espart', name: 'Хави Эспарт', r: 91, pos: 'ЛЗ', club: 'Барселона', flag: '🇪🇸', nat: 'Испания', lg: 'Ла Лига', rar: 'future', sbcOnly: true, faceUrl: 'img/players/xavi-espart-future.webp', st: [93, 65, 86, 89, 90, 85] }];
     // «Забытые легенды»: только за испытание. Клуба нет — вместо эмблемы клуба эмблема серии (crestUrl),
     // поэтому серия не даёт химии «общий клуб». hero — как Heroes в FC: 3 химии на своей позиции, связь через сборную.
@@ -138,6 +140,7 @@ const Cards = (() => {
   const img = (id) => (FACE_DATA[id] || (FreshFaces.on() ? FreshFaces.url(id, 240) : faceSrc(id)));
   // на плашке — фамилия; «ван Дейк» целиком, короткие тройные имена («Сон Хын Мин») — полностью
   const surname = (n) => {
+    if (n === 'Роналдо Назарио') return 'Роналдо';
     const w = n.split(' ');
     if (w.length < 2) return n;
     if (w.length > 2 && !/^[a-zа-яё]/.test(w[1])) return n.length <= 12 ? n : w[w.length - 1];
