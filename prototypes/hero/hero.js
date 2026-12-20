@@ -23,7 +23,7 @@
   // ---------- сцена: вечерний матч под прожекторами ----------
   const gl = $('#gl'), ink = $('#ink'), ix = ink.getContext('2d');
   const ren = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' });
-  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.outputEncoding = THREE.sRGBEncoding; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.0;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.outputEncoding = THREE.sRGBEncoding; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.08;
   ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.physicallyCorrectLights = false;
   const scene = new THREE.Scene(); const SKY = 0x0d1b3a; scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 80, 200);
   const cam = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
@@ -36,10 +36,10 @@
     new THREE.TextureLoader().load('../shot/assets/sky.webp', (tx) => { tx.mapping = THREE.EquirectangularReflectionMapping; tx.encoding = THREE.sRGBEncoding; const pm = new THREE.PMREMGenerator(ren); scene.environment = pm.fromEquirectangular(tx).texture; pm.dispose(); });
   })();
   // свет: мягкое небо, тёплый «ключ» прожектора с тенью, холодный контровой со стороны ворот
-  scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x23401f, 0.6));
-  const sun = new THREE.DirectionalLight(0xfff0d8, 1.35); sun.position.set(-40, 75, 85); sun.target.position.set(0, 0, 26); scene.add(sun.target); sun.castShadow = true;
+  scene.add(new THREE.HemisphereLight(0xb8ccff, 0x1a3418, 0.42));
+  const sun = new THREE.DirectionalLight(0xffe9c8, 1.9); sun.position.set(-40, 75, 85); sun.target.position.set(0, 0, 26); scene.add(sun.target); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 280 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun);
-  const rim = new THREE.DirectionalLight(0x9fc4ff, 0.55); rim.position.set(30, 40, -40); scene.add(rim);
+  const rim = new THREE.DirectionalLight(0x8fb8ff, 0.8); rim.position.set(30, 40, -40); scene.add(rim);
 
   // газон: текстура травы (ambientCG Grass003 из матча) + полосы стрижки + разметка, всё в одной канве
   const grassMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, color: 0xffffff, envMapIntensity: 0.3 });
@@ -48,23 +48,26 @@
     const sx = c.width / (HW * 2 + 12), sz = c.height / (HL + 12), X = (m) => (m + HW + 6) * sx, Z = (m) => (m + 6) * sz;
     const paint = (img) => {
       x.globalAlpha = 1; x.fillStyle = '#2f8f3c'; x.fillRect(0, 0, c.width, c.height);
-      if (img) { const tile = document.createElement('canvas'); tile.width = tile.height = 256; tile.getContext('2d').drawImage(img, 0, 0, 256, 256); x.globalAlpha = 0.9; x.filter = 'saturate(1.25) brightness(.8)'; x.fillStyle = x.createPattern(tile, 'repeat'); x.fillRect(0, 0, c.width, c.height); x.filter = 'none'; }
+      if (img) { const tile = document.createElement('canvas'); tile.width = tile.height = 256; tile.getContext('2d').drawImage(img, 0, 0, 256, 256); x.globalAlpha = 0.9; x.filter = 'saturate(1.35) brightness(.95) contrast(1.1)'; x.fillStyle = x.createPattern(tile, 'repeat'); x.fillRect(0, 0, c.width, c.height); x.filter = 'none'; }
       x.globalAlpha = 0.14; for (let i = 0; i < 14; i++) { if (i % 2) continue; x.fillStyle = '#0a2a08'; x.fillRect(0, Z(i * (HL / 14)), c.width, (HL / 14) * sz + 1); }
       // тёплое пятно прожектора по центру штрафной, к краям темнее
       x.globalAlpha = 1; const vg = x.createRadialGradient(X(0), Z(14), 40, X(0), Z(20), c.width * 0.75); vg.addColorStop(0, 'rgba(255,240,200,.10)'); vg.addColorStop(1, 'rgba(0,10,0,.35)'); x.fillStyle = vg; x.fillRect(0, 0, c.width, c.height);
-      x.strokeStyle = 'rgba(248,250,245,.95)'; x.lineWidth = 0.13 * sx; x.lineCap = 'round';
-      const rect = (x0, z0, w, h) => x.strokeRect(X(x0), Z(z0), w * sx, h * sz);
-      rect(-HW, 0, HW * 2, 52.5); rect(-20.16, 0, 40.32, 16.5); rect(-9.16, 0, 18.32, 5.5);
-      x.beginPath(); x.ellipse(X(0), Z(11), 0.22 * sx, 0.22 * sz, 0, 0, 7); x.fillStyle = '#f5f8f2'; x.fill();
-      const a = Math.acos(5.5 / 9.15); x.beginPath(); x.ellipse(X(0), Z(11), 9.15 * sx, 9.15 * sz, 0, a, Math.PI - a); x.stroke();
-      x.beginPath(); x.ellipse(X(0), Z(52.5), 9.15 * sx, 9.15 * sz, 0, Math.PI, Math.PI * 2); x.stroke();
-      [-HW, HW].forEach((cx) => { x.beginPath(); x.ellipse(X(cx), Z(0), 1 * sx, 1 * sz, 0, cx < 0 ? -Math.PI / 2 : Math.PI / 2, cx < 0 ? Math.PI / 2 : Math.PI * 1.5, cx > 0); x.stroke(); });
       grassT.needsUpdate = true;
     };
     const grassT = new THREE.CanvasTexture(c); grassT.encoding = THREE.sRGBEncoding; grassT.anisotropy = Math.min(16, ren.capabilities.getMaxAnisotropy());
     grassMat.map = grassT; paint(null);
     const im = new Image(); im.onload = () => paint(im); im.src = '../shot/assets/grass3.webp';
     const nm = new THREE.TextureLoader().load('../shot/assets/grass3_n.webp'); nm.wrapS = nm.wrapT = THREE.RepeatWrapping; nm.repeat.set(26, 22); grassMat.normalMap = nm; grassMat.normalScale.set(0.35, 0.35);
+    // разметка — отдельными полосами (в текстуре на телефоне линии мылились и рвались)
+    const lineM = new THREE.MeshStandardMaterial({ color: 0xf4f7f0, roughness: 0.8, envMapIntensity: 0.2, polygonOffset: true, polygonOffsetFactor: -4 }), LW = 0.12, Y = 0.012;
+    const seg = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), m = new THREE.Mesh(new THREE.PlaneGeometry(LW, l + LW), lineM); m.rotation.set(-Math.PI / 2, 0, -Math.atan2(x1 - x0, z1 - z0)); m.position.set((x0 + x1) / 2, Y, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m); };
+    const rect = (x0, z0, w, h) => { seg(x0, z0, x0 + w, z0); seg(x0 + w, z0, x0 + w, z0 + h); seg(x0 + w, z0 + h, x0, z0 + h); seg(x0, z0 + h, x0, z0); };
+    const arc = (cx, cz, r, a0, a1) => { const g = new THREE.RingGeometry(r - LW / 2, r + LW / 2, 64, 1, a0, a1 - a0), m = new THREE.Mesh(g, lineM); m.rotation.x = -Math.PI / 2; m.position.set(cx, Y, cz); m.receiveShadow = true; scene.add(m); };
+    const dot = (cx, cz) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), lineM); m.rotation.x = -Math.PI / 2; m.position.set(cx, Y, cz); scene.add(m); };
+    rect(-HW, 0, HW * 2, 52.5); rect(-20.16, 0, 40.32, 16.5); rect(-9.16, 0, 18.32, 5.5); dot(0, 11); dot(0, 52.5);
+    // RingGeometry лежит в плоскости XY; после поворота на −90° по X угол θ смотрит: 0 — вдоль +x, π/2 — к −z (к воротам)
+    const a = Math.acos(5.5 / 9.15); arc(0, 11, 9.15, -Math.PI / 2 - (Math.PI / 2 - a), -Math.PI / 2 + (Math.PI / 2 - a));
+    arc(0, 52.5, 9.15, 0, Math.PI); arc(-HW, 0, 1, -Math.PI / 2, 0); arc(HW, 0, 1, Math.PI, Math.PI * 1.5);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 12, HL + 12), grassMat); m.rotation.x = -Math.PI / 2; m.position.set(0, 0, HL / 2); m.receiveShadow = true; scene.add(m);
     const g = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0x163a1d, roughness: 1, envMapIntensity: 0.15 })); g.rotation.x = -Math.PI / 2; g.position.set(0, -0.03, 60); g.receiveShadow = true; scene.add(g);
   })();
@@ -99,19 +102,24 @@
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0xfff2d0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); sp.position.set(x0, 35, z0); sp.scale.set(30, 30, 1); scene.add(sp);
     });
   })();
-  // ворота
+  // ворота: стойки и перекладина, задняя рама, сетка (клетка видна и издалека), тени
   const goalG = new THREE.Group(); scene.add(goalG);
   (() => {
-    const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }), r = 0.06;
-    const post = (x) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, GH, 10), wm); m.position.set(x, GH / 2, 0); m.castShadow = true; goalG.add(m); };
-    post(-GW); post(GW);
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(r, r, GW * 2 + 2 * r, 10), wm); bar.rotation.z = Math.PI / 2; bar.position.set(0, GH, 0); goalG.add(bar);
-    const nc = document.createElement('canvas'); nc.width = nc.height = 64; const nx = nc.getContext('2d'); nx.strokeStyle = 'rgba(255,255,255,.75)'; nx.lineWidth = 2; nx.strokeRect(0, 0, 64, 64);
-    const nt = new THREE.CanvasTexture(nc); nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
-    const net = (w, h, rep) => { const t = nt.clone(); t.needsUpdate = true; t.repeat.set(rep[0], rep[1]); return new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }); };
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(GW * 2, GH), net(0, 0, [24, 8])); back.position.set(0, GH / 2, -2); goalG.add(back);
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(GW * 2, 2), net(0, 0, [24, 7])); top.rotation.x = Math.PI / 2; top.position.set(0, GH, -1); goalG.add(top);
-    [-GW, GW].forEach((x) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(2, GH), net(0, 0, [7, 8])); s.rotation.y = Math.PI / 2; s.position.set(x, GH / 2, -1); goalG.add(s); });
+    const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.1 }), fm = new THREE.MeshStandardMaterial({ color: 0xd8dce4, roughness: 0.5 }), r = 0.065, D = 2.2;
+    const bar = (a, b, rr, mat) => { const l = a.distanceTo(b), m = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, l, 12), mat); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); m.castShadow = true; goalG.add(m); };
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    bar(V(-GW, 0, 0), V(-GW, GH, 0), r, wm); bar(V(GW, 0, 0), V(GW, GH, 0), r, wm); bar(V(-GW - r, GH, 0), V(GW + r, GH, 0), r, wm);
+    bar(V(-GW, GH, 0), V(-GW, GH * 0.8, -D), 0.035, fm); bar(V(GW, GH, 0), V(GW, GH * 0.8, -D), 0.035, fm);
+    bar(V(-GW, GH * 0.8, -D), V(-GW, 0, -D), 0.035, fm); bar(V(GW, GH * 0.8, -D), V(GW, 0, -D), 0.035, fm); bar(V(-GW, GH * 0.8, -D), V(GW, GH * 0.8, -D), 0.035, fm);
+    bar(V(-GW, 0.02, 0), V(-GW, 0.02, -D), 0.03, fm); bar(V(GW, 0.02, 0), V(GW, 0.02, -D), 0.03, fm); bar(V(-GW, 0.02, -D), V(GW, 0.02, -D), 0.03, fm);
+    const nc = document.createElement('canvas'); nc.width = nc.height = 32; const nx = nc.getContext('2d'); nx.strokeStyle = 'rgba(255,255,255,.95)'; nx.lineWidth = 3; nx.strokeRect(0, 0, 32, 32);
+    const net = (w, h) => { const t = new THREE.CanvasTexture(nc); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 0.14, h / 0.14); t.anisotropy = 8;
+      return new THREE.MeshStandardMaterial({ map: t, alphaMap: t, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.9, color: 0xeef2ff }); };
+    const quad = (pts, w, h) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); const m = new THREE.Mesh(g, net(w, h)); m.castShadow = true; goalG.add(m); };
+    quad([[-GW, 0, -D], [GW, 0, -D], [GW, GH * 0.8, -D], [-GW, GH * 0.8, -D]], GW * 2, GH * 0.8);           // задняя
+    quad([[-GW, GH * 0.8, -D], [GW, GH * 0.8, -D], [GW, GH, 0], [-GW, GH, 0]], GW * 2, D);                   // крыша
+    quad([[-GW, 0, 0], [-GW, 0, -D], [-GW, GH * 0.8, -D], [-GW, GH, 0]], D, GH);                            // бока
+    quad([[GW, 0, -D], [GW, 0, 0], [GW, GH, 0], [GW, GH * 0.8, -D]], D, GH);
   })();
   // мяч
   const ball = (window.Arena3D && Arena3D.ball) ? Arena3D.ball('classic', R) : new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
@@ -165,7 +173,7 @@
     const pts = [new THREE.Vector3(b.x, 0, b.z + 2.2), new THREE.Vector3(b.x, 1.8, b.z), new THREE.Vector3(-GW - 1, GH, -1), new THREE.Vector3(GW + 1, GH, -1)];
     us.forEach((p) => { if (p.position.z <= b.z + 1 && Math.hypot(p.position.x - b.x, p.position.z - b.z) < 26) pts.push(new THREE.Vector3(p.position.x, 1.8, p.position.z), new THREE.Vector3(p.position.x, 0, p.position.z + 1)); });
     const c = pts.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / pts.length); c.y = 0;
-    fitCam.copy(cam); const pitch = THREE.MathUtils.degToRad(48);
+    fitCam.copy(cam); const pitch = THREE.MathUtils.degToRad(36);
     // направление атаки: от мяча к воротам (на угловом — вдоль линии ворот), с примесью «прямо к воротам»
     const hx = -b.x, hz = -Math.max(0, b.z), hl = Math.hypot(hx, hz) || 1, wz = Math.min(1, b.z / 30);
     let fx = (hx / hl) * (1 - wz * 0.5), fz = (hz / hl) * (1 - wz * 0.5) - wz * 0.5; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
