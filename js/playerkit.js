@@ -485,19 +485,21 @@ const PlayerKit = (() => {
       if (n) texAvg = [r / n, g / n, b / n]; } catch (e) { texAvg = null; }
     return texAvg;
   }
-  async function photoFace(p, card) {
+  async function photoFace(p, card, opt = {}) {
+    const plate = opt.plate !== false;
     const L = await photoLook(photoOf(card)); if (!L || !p) return false;
     const skinMul = new THREE.Color(L.skin), lodM = [];
     const skinC = new THREE.Color(L.skin), hairC = L.style === 'shaved' ? new THREE.Color(L.skin).lerp(new THREE.Color(L.hair), 0.35) : new THREE.Color(L.hair);
     p.traverse((o) => {
       if (o.name && o.name.startsWith('JG_Hair_')) o.visible = o.name === 'JG_Hair_' + L.style;
-      if (o.name === 'JG_Eyes' || o.name === 'JG_Brows') o.visible = false;
+      if (plate && (o.name === 'JG_Eyes' || o.name === 'JG_Brows')) o.visible = false;
       if (!o.isMesh) return;
       [].concat(o.material).forEach((m) => { const n = (m.name || '').toLowerCase(); if (n === 'skin') { const t = skinTexAvg(m) || [210, 157, 127]; const q = new THREE.Color(L.skin); lin(m.color.setRGB(Math.min(1.6, q.r * 255 / t[0]), Math.min(1.6, q.g * 255 / t[1]), Math.min(1.6, q.b * 255 / t[2]))); skinMul.copy(m.color); }
         // упрощённая дальняя модель (LOD) — свои цвета: кожа и волосы те же
         else if (n === 'jg_lod' && m.userData.u) { lodM.push(m); } else if (n.startsWith('hair')) lin(m.color.copy(hairC)); });
     });
     lodM.forEach((m) => { const U = m.userData.u.uCol.value; U[0].copy(skinMul); U[1].copy(hairC); lin(U[1]); });
+    if (!plate) return true;
     if (p.userData.lod) p.userData.lod.small = []; // глаза и брови — с фото, LOD их больше не включает
     p.updateMatrixWorld(true);
     const eyes = p.getObjectByName('JG_Eyes'), head = p.getObjectByName('mixamorigHead'); if (!eyes || !head) return true;

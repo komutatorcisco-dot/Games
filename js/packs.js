@@ -51,7 +51,6 @@ const PackOpen = (() => {
     const list = best(res);
     if (!list.length) { onDone && onDone(); return; }
     const stage = $('.po-stage', el), top = list[0];
-    if (ORDER.indexOf(top.c.rar) >= ORDER.indexOf('gold')) prepMan();   // модель для выхода игрока — пока идут флаг и клуб
     // 1) лучшая карточка выходит крупно
     el.dataset.phase = 'walk';
     setCol(el, RCOL[top.c.rar]);
@@ -69,7 +68,7 @@ const PackOpen = (() => {
     }
     const flip = $('.po-flip', stage), special = top.c.rar === 'legend' || top.c.rar === 'jack' || top.c.rar === 'future' || top.c.rar === 'forgotten';
     // выход как в FC: золото и выше — сначала страна, позиция, клуб, потом карточка
-    if (ORDER.indexOf(top.c.rar) >= ORDER.indexOf('gold') || ['jg', 'ps', 'psp'].includes(top.c.rar)) { await walkIntro(el, top.c, special); await walkMan(el, top.c, special); }
+    if (ORDER.indexOf(top.c.rar) >= ORDER.indexOf('gold') || ['jg', 'ps', 'psp'].includes(top.c.rar)) { await walkIntro(el, top.c, special); } // 20.12: 3D-игрок из выхода убран по решению пользователя — простое лицо модели выглядело странно
     // подъём и прозрачность — у обёртки, поворот — у самой карточки: так 3D не сплющивается
     const dur = special ? 1500 : 1000;
     anim($('.po-walk', stage), [{ transform: 'translateY(60vh) scale(.4)', opacity: 0 }, { transform: 'translateY(-4vh) scale(1.08)', opacity: 1, offset: 0.75 }, { transform: 'none', opacity: 1 }], { duration: dur, easing: 'cubic-bezier(.2,.8,.2,1)' });
