@@ -3,6 +3,9 @@
    Подключается последним. */
 @media (orientation: portrait) {
   /* ---------- оболочка ---------- */
+  /* Telegram во весь экран: стоя шапка — под кнопками Telegram (между ними места нет) */
+  .fcm.tgbar { padding-top: calc(var(--fm-sa, 0px) + var(--fm-ca, 0px)) !important; }
+  .fcm.tgbar .fm-top { height: 44px !important; padding-left: var(--fm-l) !important; padding-right: var(--fm-r) !important; }
   .fcm { grid-template-columns: minmax(0, 1fr); }
   .fm-top > * { flex-shrink: 0; } .fm-top .fm-title { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fm-top:has(.fm-back) .fm-lime { display: none; } /* в разделах лаймовые очки не нужны — место под название */

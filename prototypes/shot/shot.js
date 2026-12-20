@@ -4147,6 +4147,8 @@ function spCam(p, l) {
   if (R0.kind === 'free' && dg > (SMALL ? 14 : 34)) return false; // маленькое поле: своя камера только у штрафной, иначе — обычная трансляция
   const ux = -bx / dg, uz = (gz - bz) / dg, back = (R0.kind === 'corner' ? 9 : R0.kind === 'pen' ? 7 : 9) * (SMALL ? 1.25 : 1), up = (R0.kind === 'corner' ? 8 : 4.2) * (SMALL ? 1.6 : 1);
   p.set(bx - ux * back, up, bz - uz * back); l.set(bx * 0.25, 0.8, gz + (gz === 0 ? 1 : -1) * (R0.kind === 'corner' ? 9 : 2));
+  // 19.12: стоя кадр узкий — на угловом камера сверху со стороны поля (как в игре), видны флажок, подающий и штрафная
+  if (PORTRAIT() && R0.kind === 'corner') { const din = gz === 0 ? 1 : -1; l.set(bx * 0.55, 0.5, gz + din * 6); p.set(l.x, SMALL ? 31 : 38, l.z + (SMALL ? 27 : 33)); }
   return true;
 }
 // камера не заходит в трибуны (угловой, бег у бровки): если точка ниже чаши трибун (STAND в stadium-lite.js) —
@@ -4369,6 +4371,7 @@ if (TRACE) window.__gkClip = (nm) => gkCtx(0, () => { const h = keeper.holder, k
   const loc = (n) => h.worldToLocal(keeper.model.getObjectByName(n).getWorldPosition(new THREE.Vector3()));
   for (let t = 0; t <= clip.duration; t += 0.1) { keeper.mixer.setTime(t); keeper.model.updateMatrixWorld(true); const l = loc('LeftHand'), r = loc('RightHand'), hp = loc('Hips'); out.push([+t.toFixed(1), +((l.x + r.x) / 2).toFixed(2), +((l.y + r.y) / 2).toFixed(2), +((l.z + r.z) / 2).toFixed(2), +hp.y.toFixed(2), +hp.x.toFixed(2)]); }
   a.stop(); h.position.copy(keep[0]); h.rotation.copy(keep[1]); return out; });
+if (TRACE) window.__corner = (team = 0, sd = 1) => { MT.next = { kind: 'corner', team, x: sd * (MATCH.HW - 0.45), z: team === 0 ? 0.45 : MATCH.L - 0.45 }; MT.st = 'dead'; MT.stT = 0; }; // проверка камеры углового
 if (TRACE) window.__dbg = () => ({ st: MT.st, R: MT.restart && { k: MT.restart.kind, lay: MT.restart.lay, tk: MT.restart.taker, x: MT.restart.x, z: MT.restart.z }, B: [B.state, B.owner, +B.p.x.toFixed(1), +B.p.z.toFixed(1)], cam: cam.position.toArray().map((v) => +v.toFixed(1)), tv: TV(), free: FREE() });
 if (TRACE) window.__forceRestart = (N) => { MT.next = N; MT.st = 'dead'; MT.stT = 0.75; if (owning()) { cancelOwnerAction(B.owner); BP.release(B, B.owner, simT, 0.3, false); } }; // проверка расстановки стандартов
 if (TRACE) window.__gkGot = (j) => { MT.restart = null; gkGot(j); };
