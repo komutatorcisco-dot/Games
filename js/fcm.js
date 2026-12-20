@@ -165,7 +165,7 @@ const FCM = (() => {
     const road = D.START.map((st0, k) => { const w = D.WEEK[k];
       return `<div class="dr-n ${k === i ? 'on' : ''} ${k < i ? 'done' : ''} ${k > i ? 'next' : ''}" data-k="${k}">
         ${k === i ? `<span class="dr-b">${dvBadge(k, true)}</span>` : `<img class="dr-i" src="${dvImg(k)}" alt="" loading="lazy">`}
-        <b>${k >= 9 ? 'Элита' : D.num(k)}</b><em><img src="img/packs/angry-160.webp?v=a2" alt="">×${w[0]}</em></div>`; }).join('');
+        <b>${k >= 9 ? 'Элита' : 'Дивизион ' + D.num(k)}</b><em><img src="img/packs/angry-160.webp?v=a2" alt="">×${w[0]}</em></div>`; }).join('');
     return `<div class="dv2">
       ${L ? `<div class="dv-res ${L.res}"><b>${L.res === 'win' ? 'Победа' : L.res === 'draw' ? 'Ничья' : 'Поражение'} ${L.score[0]}:${L.score[1]}</b><span>${L.dp >= 0 ? '+' : ''}${L.dp} очков${L.tro ? ` · +${L.tro} ${cup}` : ''}${L.up ? ' · <u>Новый дивизион!</u>' : ''}</span></div>` : ''}
       <div class="dr-road"><i class="dr-line"><u style="width:${Math.round(100 * i / 9)}%"></u></i>${road}</div>
@@ -441,7 +441,13 @@ const FCM = (() => {
       P.forEach((q) => { x0 = Math.min(x0, q.x - cw * q.k / 2); x1 = Math.max(x1, q.x + cw * q.k / 2); y0 = Math.min(y0, q.y - ch * 0.92 * q.k); y1 = Math.max(y1, q.y + ch * 0.08 * q.k + 16); });
       const sc = Math.min(prt ? 1.7 : 1, (R - L) / (x1 - x0), (B - T) / (y1 - y0));
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, tx = Math.min(Math.max(cx, L + (x1 - x0) * sc / 2), R - (x1 - x0) * sc / 2), ty = Math.min(Math.max(cy, T + (y1 - y0) * sc / 2), B - (y1 - y0) * sc / 2);
-      P.forEach((q) => { q.x = tx + (q.x - cx) * sc; q.y = ty + (q.y - cy) * sc; q.k *= sc; });
+      if (prt) { // 19.12: стоя — карточки крупные и одного размера, схема растянута на всё поле под панелью
+        const kk = Math.min(1.3, (R - L) / 5.3 / cw), hw = cw * kk / 2, top = ch * kk * 0.92, bot = ch * kk * 0.08 + 16;
+        let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; P.forEach((q) => { a0 = Math.min(a0, q.x); a1 = Math.max(a1, q.x); b0 = Math.min(b0, q.y); b1 = Math.max(b1, q.y); });
+        const X0 = L + hw, X1 = R - hw, Y0 = T + top, Y1 = B - bot, sx = (X1 - X0) / Math.max(1, a1 - a0), sy = Math.min((Y1 - Y0) / Math.max(1, b1 - b0), sx * 1.6);
+        const yc = (Y0 + Y1) / 2, bc = (b0 + b1) / 2;
+        P.forEach((q) => { q.x = X0 + (q.x - a0) * sx; q.y = yc + (q.y - bc) * sy; q.k = kk; });
+      } else P.forEach((q) => { q.x = tx + (q.x - cx) * sc; q.y = ty + (q.y - cy) * sc; q.k *= sc; });
     }
     // 23.11: выбранный игрок не летит за камерой (раньше на «›» карточка выезжала из угла экрана) — стоит на своём месте
     // слева от окна игрока; туда он плавно переезжает один раз (transition только у него)
@@ -856,7 +862,7 @@ const FCM = (() => {
     let L = collList(), i = L.findIndex((c) => c.key === key); if (i < 0) { L = [Cards.get(key)].filter(Boolean); i = 0; } // не из текущего списка (галерея, главная) — только эта карточка
     const el = document.createElement('div'); el.className = 'fm-sheet fm-cv-w';
     const draw = () => { const c = L[i] || Cards.get(key), has = own(c), gk = c.pos === 'ВРТ', N = gk ? ['НЫР', 'РУК', 'УДР', 'РЕА', 'СКР', 'ПОЗ'] : ['СКР', 'УДР', 'ПАС', 'ДРБ', 'ЗАЩ', 'ФИЗ'], st = (Cards.stats ? Cards.stats(c) : c.st) || Array(6).fill(c.r);
-      const big = Math.min(220, Math.floor((innerHeight - 100) / 1.5));
+      const big = innerHeight > innerWidth ? Math.min(230, Math.floor(innerWidth * 0.58), Math.floor((innerHeight - 400) / 1.5)) : Math.min(220, Math.floor((innerHeight - 100) / 1.5)); // 19.12: стоя — карточка сверху, цифры под ней
       el.innerHTML = `<div class="fm-cv ${esc(c.rar)}">
         <div class="fm-cv-stage"><i class="fm-st-rays"></i><div class="fm-cv-card">${Cards.html(c, { w: big, locked: !has })}</div></div>
         <div class="fm-cv-info">

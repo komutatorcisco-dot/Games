@@ -52,6 +52,7 @@
   .fm-st-top { grid-template-columns: minmax(0, 1fr) !important; height: auto !important; min-height: 0 !important; }
   .fm-st-hero { min-height: 170px; grid-template-columns: 130px minmax(0, 1fr) !important; }
   .fm-st-hero img { height: 130px !important; }
+  .fm-st-hero b { font-size: 26px !important; overflow-wrap: anywhere; }
   .fm-st-col { grid-template-rows: none !important; }
 
   /* ---------- События: вкладки строкой, глава сверху, задания ниже ---------- */
@@ -84,16 +85,19 @@
   .fm-team.focus .fm-tside { transform: translateY(-30px) !important; }
 
   /* ---------- Дивизионы: дорога вертикально (Элита сверху), снизу очки и кнопки ---------- */
-  .dv2 { grid-template-rows: minmax(0, 1fr) auto !important; }
-  .dr-road { grid-row: 1; display: flex !important; flex-direction: column-reverse; align-items: stretch !important; gap: 6px; overflow-y: auto; padding: 6px 4px !important; }
+  .dv2 { grid-template-rows: auto minmax(0, 1fr) auto !important; }
+  .dr-road { grid-row: 2; display: flex !important; flex-direction: column-reverse; align-items: stretch !important; gap: 6px; overflow-y: auto; padding: 6px 4px !important; }
   .dr-line { display: none; }
   .dr-n { display: flex !important; align-items: center; gap: 14px; align-self: stretch !important; flex: none; height: auto !important; min-height: 0 !important; padding: 2px 14px; border-radius: 14px; background: rgba(10,18,36,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
   .dr-n .dr-i { width: 46px !important; }
   .dr-n em { margin: 0 0 0 auto !important; font-size: 15px !important; } .dr-n em img { width: 22px !important; height: 22px !important; }
   .dr-n.on { padding: 8px 14px; background: linear-gradient(90deg, rgba(255,210,60,.28), rgba(10,18,36,.6)); box-shadow: inset 0 0 0 2px rgba(255,210,60,.6); }
   .dr-n.on .dvb2.big { width: 110px !important; margin: -6px -10px; }
-  .dv2 > :not(.dr-road):not(.dv2-b) { display: none; }
-  .dv2-b { grid-row: 2; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+  .dr-n b { display: block !important; font: 900 17px "Inter Tight", sans-serif !important; color: #cfdcef !important; text-transform: uppercase; }
+  .dr-n.on b { font-size: 20px !important; color: #ffd23c !important; white-space: nowrap; }
+  .dr-n.next { opacity: .85; }
+  .dv2 > .dv-res { grid-row: 1; }
+  .dv2-b { grid-row: 3; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
   .dv2-b > .dv2-p, .dv2-b > .dv2-w { grid-column: 1 / -1; }
   .dv2-p { grid-template-columns: auto minmax(0, 1fr) auto !important; }
   .dv2-p b { grid-column: auto !important; white-space: nowrap; }
@@ -124,4 +128,35 @@
   .dvs-mid i { font-size: 44px !important; }
   .dvs-btns { width: calc(100vw - 32px); display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px; }
   .dvs-btns .fm-btn { height: 52px; width: 100%; font-size: 16px !important; white-space: nowrap; padding: 0 6px !important; }
+
+  /* ---------- 20.12 проход по размерам ---------- */
+  /* карьера: дорога заданий помещается по ширине, задание — компактно, без пустоты */
+  .cr3-road { padding: 10px 10px !important; gap: 2px; overflow: hidden; }
+  .cr3-n { width: 38px !important; flex: none; }
+  .cr3-n:first-child { width: 52px !important; }
+  .cr3-task { padding: 14px 16px !important; align-content: start !important; }
+  .cr3-r { grid-template-rows: auto auto !important; }
+  .cr3-l { padding: 10px 12px 12px !important; }
+  /* ежедневные: сетка 2 в ряд, картинки крупно */
+  .fm-grid.fm-all { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .fm-grid.fm-all .fm-gc { min-height: 112px; }
+  .fm-grid.fm-all .fm-gc img { width: 60px !important; height: 60px !important; }
+  .fm-grid.fm-all .fm-gc b { font-size: 13px !important; width: auto !important; text-align: center; white-space: normal !important; }
+  /* задания: одна колонка — значок, название и полоса, справа награда и кнопка */
+  body.fcm-on .fm-qs { grid-template-columns: minmax(0, 1fr) !important; }
+  body.fcm-on .fm-q .fm-btn.sm { white-space: nowrap; }
+  /* пропуск и путь трофеев: ячейки крупнее, лента занимает экран */
+  .ps2-col { --ch: clamp(96px, calc((100dvh - var(--fm-b, 0px) - 330px) / 2), 170px) !important; }
+  /* «Соперник найден»: кнопки в одну строку */
+  .dvs-btns .fm-btn { font-size: 15px !important; }
+  /* узкие телефоны */
+  @media (max-width: 380px) { .fm-team.is3d .fm-tside > .fm-btn { font-size: 11px !important; } .fm-top .fm-title { font-size: 17px !important; } .hm2 .hm-t-tx b { font-size: 12.5px !important; white-space: normal !important; line-height: 1.05 !important; text-align: center; } .fm-st-hero b { font-size: 22px !important; } .hm2 .hm-ht > b { font-size: 26px !important; } }
+  .hm2 .hm-emb .dvb2.big { width: 120px !important; margin: -12px -8px -12px 0 !important; }
+  .hm2 .hm-ht { min-width: 0; } .hm2 .hm-ht > b { white-space: nowrap; }
+  /* окно карточки: карточка сверху, имя, цифры и кнопки под ней */
+  .fm-cv { grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; width: calc(100vw - 24px) !important; padding: 16px 16px 14px !important; }
+  .fm-cv-info { justify-items: stretch; text-align: center; }
+  .fm-cv-info > b { font-size: 26px !important; }
+  .fm-cv-act { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; } .fm-cv-act .fm-btn { min-height: 46px; }
+  .fm-cv-act .fm-btn:only-child { grid-column: 1 / -1; }
 }
