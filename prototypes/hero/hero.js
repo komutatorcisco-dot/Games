@@ -85,10 +85,13 @@
       const base = new THREE.Mesh(new THREE.BoxGeometry(w, 1.4, 0.6), new THREE.MeshStandardMaterial({ color: 0x0f1830 })); base.position.set(x0, 0.7, z0 + Math.cos(ry) * 7.6 + 0); base.rotation.y = ry; };
     stand(130, 0, -14, 0); stand(110, -HW - 14, 40, Math.PI / 2); stand(110, HW + 14, 40, -Math.PI / 2);
     // щиты
-    const ad = document.createElement('canvas'); ad.width = 1024; ad.height = 64; const ax = ad.getContext('2d'); const gr = ax.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#1a2f78'); gr.addColorStop(1, '#0c1a4a'); ax.fillStyle = gr; ax.fillRect(0, 0, 1024, 64);
-    ax.font = '900 38px "Inter Tight", sans-serif'; ax.textBaseline = 'middle'; for (let i = 0; i < 3; i++) { ax.fillStyle = i % 2 ? '#c6ff3d' : '#ffd23c'; ax.fillText('JACKSON GAMES · @OLDJACKSONS', 18 + i * 360, 34); }
-    const adT = new THREE.CanvasTexture(ad); adT.encoding = THREE.sRGBEncoding; adT.wrapS = THREE.RepeatWrapping;
-    const board = (w, x0, z0, ry) => { const t = adT.clone(); t.needsUpdate = true; t.repeat.set(w / 60, 1); const b = new THREE.Mesh(new THREE.PlaneGeometry(w, 1), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); b.position.set(x0, 0.5, z0); b.rotation.y = ry; scene.add(b); };
+    const boards = [];
+    const ad = document.createElement('canvas'); ad.width = 2048; ad.height = 128; const ax = ad.getContext('2d');
+    const adT = new THREE.CanvasTexture(ad); adT.encoding = THREE.sRGBEncoding; adT.wrapS = THREE.RepeatWrapping; adT.anisotropy = 8;
+    const adDraw = () => { const gr = ax.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#1a2f78'); gr.addColorStop(1, '#0c1a4a'); ax.fillStyle = gr; ax.fillRect(0, 0, 2048, 128);
+      ax.font = '900 64px "Inter Tight", "Arial Black", sans-serif'; ax.textBaseline = 'middle'; ['JACKSON GAMES', '@OLDJACKSONS'].forEach((t, i) => { ax.fillStyle = i ? '#c6ff3d' : '#ffd23c'; const w = ax.measureText(t).width, sc = Math.min(1, 940 / w); ax.save(); ax.translate(40 + i * 1024, 68); ax.scale(sc, 1); ax.fillText(t, 0, 0); ax.restore(); }); adT.needsUpdate = true; boards.forEach((t) => { t.needsUpdate = true; }); };
+    adDraw(); if (document.fonts) document.fonts.load('900 64px "Inter Tight"').then(adDraw).catch(() => {});
+    const board = (w, x0, z0, ry) => { const t = adT.clone(); t.needsUpdate = true; t.repeat.set(w / 16, 1); boards.push(t); const b = new THREE.Mesh(new THREE.PlaneGeometry(w, 1), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); b.position.set(x0, 0.5, z0); b.rotation.y = ry; scene.add(b); };
     // за щитами — тёмная дорожка до трибун (без неё светилась земля)
     [[0, -8.5, 140, 9, 0], [-HW - 9, 40, 9, 120, 0], [HW + 9, 40, 9, 120, 0]].forEach(([x0, z0, w, d]) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: 0x0c1526, roughness: 1, envMapIntensity: 0 })); f.rotation.x = -Math.PI / 2; f.position.set(x0, 0.01, z0); scene.add(f); });
     board(80, 0, -4, 0); board(70, -HW - 4, 30, Math.PI / 2); board(70, HW + 4, 30, -Math.PI / 2);
@@ -407,10 +410,23 @@
     requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000) * (window.__slow || 1); last = now; // __slow — замедление для проверки
     tick(dt); celeTick(dt); [...us, ...them, gk].forEach((p) => { if (!p || !p.userData.mixer) return; p.userData.mixer.update(dt); if (p.userData.back > 0) { p.userData.back -= dt; if (p.userData.back <= 0.2 && !(p === gk && phase === 'over') && !(cele && cele.p === p)) { p.userData.back = 0; anim(p, idleOf(p), { loop: true, fade: 0.25 }); } } });
     ring.scale.setScalar(1 + Math.sin(now / 250) * 0.08);
-    if (L) frameCam(false);
+    if (L && phase !== 'poster') frameCam(false);
     ren.render(scene, cam);
   }
-  window.__hero = { dbg: () => [...us, ...them].map((p) => { const v = new THREE.Vector3(); let n = 0, vis = 0, bb = new THREE.Box3(); p.traverse((o) => { if (o.isMesh) { n++; if (o.visible) vis++; } }); p.getWorldPosition(v); const hips = p.getObjectByName('Hips'); const h = new THREE.Vector3(); if (hips) hips.getWorldPosition(h); return [p.userData.team, v.toArray().map((x) => +x.toFixed(1)), h.toArray().map((x) => +x.toFixed(1)), n, vis]; }), start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), release: (pts) => release(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))) };
+  // ---------- постеры режимов (tools: ?poster): сцена по описанию, движения на паузе в нужной позе ----------
+  function poster(cfg) {
+    clearLevel(); cele = null; L = { a: [[0, 0]], o: [], par: 0, need: 0 }; phase = 'poster';
+    const put = (team, [x, z, an, t, yaw]) => { const p = man(team, 0); p.position.set(x, 0, z); p.rotation.y = yaw || 0; if (an && C) { const A = anim(p, an, { fade: 0, at: t || 0 }); if (A) A.paused = true; } p.userData.back = 0; return p; };
+    us = (cfg.us || []).map((u) => put('us', u)); them = (cfg.them || []).map((u) => put('them', u)); gk = cfg.gk ? put('gk', cfg.gk) : put('gk', [0, 0.8, 'gk_idle', 0, 0]);
+    if (cfg.gkScaleX && gk.userData.model) gk.userData.model.scale.x = cfg.gkScaleX;
+    [...us, ...them, gk].forEach((p) => { if (p.userData.mixer) p.userData.mixer.update(0); });
+    ball.position.set(...(cfg.ball || [0, R, 20])); ring.visible = false;
+    cam.position.set(...cfg.cam.p); cam.fov = cfg.cam.fov || 40; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); cam.lookAt(new THREE.Vector3(...cfg.cam.l));
+    camP.copy(cam.position); camL.set(...cfg.cam.l); scene.fog.near = 60; scene.fog.far = 200;
+    document.body.classList.add('poster'); $('#map').classList.remove('on'); $('#res').classList.remove('on');
+    path = cfg.line ? cfg.line.map(([x, z]) => new THREE.Vector3(x, 0, z)) : null; drawInk(); path = null;
+  }
+  window.__hero = { poster, dbg: () => [...us, ...them].map((p) => { const v = new THREE.Vector3(); let n = 0, vis = 0, bb = new THREE.Box3(); p.traverse((o) => { if (o.isMesh) { n++; if (o.visible) vis++; } }); p.getWorldPosition(v); const hips = p.getObjectByName('Hips'); const h = new THREE.Vector3(); if (hips) hips.getWorldPosition(h); return [p.userData.team, v.toArray().map((x) => +x.toFixed(1)), h.toArray().map((x) => +x.toFixed(1)), n, vis]; }), start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), release: (pts) => release(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))) };
   // модель игроков грузится — пока карта уровней
   loadCh38().catch((e) => { console.warn('player.glb', e); C = null; }).then(() => { showMap(); requestAnimationFrame(loop); });
 })();

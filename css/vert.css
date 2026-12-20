@@ -272,3 +272,8 @@
   .hm-t.hero { --tc: 255,190,40; box-shadow: inset 0 0 0 2px rgba(255,210,60,.7), 0 0 18px -4px rgba(255,210,60,.6) !important; }
   .hm-t.hero .hm-n { background: #ffd23c; color: #2a1a00; font-size: 9px; }
 }
+/* 20.12: картинки режимов — кадры из 3D-игры во всю плитку, название поверх затемнения снизу (и стоя, и лёжа) */
+.fm-plate:has(.fm-pl-img.full) { grid-template-rows: 1fr !important; }
+.fm-pl-img.full { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; object-fit: cover; object-position: 50% 78%; transform: none; }
+.fm-plate:has(.fm-pl-img.full) .fm-pl-t { position: relative; z-index: 1; align-self: end; background: linear-gradient(180deg, rgba(4,10,24,0), rgba(4,10,24,.88) 45%) !important; padding-top: 26px !important; }
+.fm-plate:has(.fm-pl-img.full) .fm-pl-glow { display: none; }

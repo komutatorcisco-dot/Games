@@ -167,22 +167,28 @@ const Arena3D = (() => {
   }
 
   // ---------- рекламные борта с бегущей строкой ----------
+  // щиты вокруг поля: текст рисуется один раз (после загрузки шрифта), у каждого щита своя копия текстуры с повтором
+  // по длине — буквы не растягиваются; бегущая строка — сдвигом текстуры, без перерисовки канвы
   function adBoards(scene, text, fg, bg) {
-    const c = cv(2048, 64), x = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-    let off = 0;
+    const c = cv(2048, 128), x = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.wrapS = THREE.RepeatWrapping;
     const draw = () => {
-      x.fillStyle = bg; x.fillRect(0, 0, 2048, 64); x.fillStyle = fg; x.font = '900 40px Rubik, Arial Black, sans-serif'; x.textBaseline = 'middle';
-      const w = x.measureText(text).width || 600; for (let p = -(off % w); p < 2048; p += w) x.fillText(text, p, 34); tex.needsUpdate = true;
+      const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, bg); g.addColorStop(1, '#0a1230'); x.fillStyle = g; x.fillRect(0, 0, 2048, 128);
+      x.fillStyle = fg; x.font = '900 72px "Inter Tight", "Arial Black", sans-serif'; x.textBaseline = 'middle';
+      const w = x.measureText(text).width || 600, n = Math.max(1, Math.round(2048 / w)), sc = 2048 / (w * n); // целое число повторов на канве — стык без шва
+      x.save(); x.scale(sc, 1); for (let k = 0; k < n; k++) x.fillText(text, k * w, 68); x.restore();
+      clones.forEach((t) => { t.needsUpdate = true; });
     };
-    draw();
-    const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x15183a });
+    const clones = [];
+    const dark = new THREE.MeshStandardMaterial({ color: 0x15183a });
     [[0, H / 2 + 5, W + 12, 0], [0, -H / 2 - 5, W + 12, Math.PI], [W / 2 + 5, 0, H + 10, -Math.PI / 2], [-W / 2 - 5, 0, H + 10, Math.PI / 2]].forEach(([px, pz, len, ry]) => {
+      const t = tex.clone(); t.repeat.set(len / (0.9 * 16), 1); t.anisotropy = 8; clones.push(t);
+      const mat = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55 });
       const b = new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.2), [dark, dark, dark, dark, mat, mat]); b.position.set(px, 0.45, pz); b.rotation.y = ry; scene.add(b);
     });
-    return (dt) => { off += dt * 120; draw(); };
+    draw(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+    return (dt) => { clones.forEach((t) => { t.offset.x = (t.offset.x + dt * 0.12) % 1; }); };
   }
 
-  // ---------- большая чаша: два яруса по скруглённому прямоугольнику, полупрозрачная крыша ----------
   function bowl(scene, homeColor) {
     const N = 96, n = 4, A0 = W / 2 + 9, B0 = H / 2 + 9;
     const path = [], nrm = [];
@@ -233,9 +239,11 @@ const Arena3D = (() => {
     const fans = new THREE.Mesh(fgeo, new THREE.MeshLambertMaterial({ map: fanT, side: THREE.DoubleSide }));
     scene.add(fans);
     // реклама по проходу между ярусами
-    const adC = cv(1024, 32), ax = adC.getContext('2d'); ax.fillStyle = '#1a2560'; ax.fillRect(0, 0, 1024, 32);
-    ['СТАРИКИ ДЖЕКСОНЫ', '@OLDJACKSONS', 'ДЖЕКСОНЫ АРЕНА', 'ИГРАЙ В БОТЕ'].forEach((t, i) => { ax.fillStyle = i % 2 ? '#ffc21f' : '#ffffff'; ax.font = '900 20px Rubik, Arial Black, sans-serif'; ax.fillText(t, 20 + i * 256, 23); });
-    const adT = new THREE.CanvasTexture(adC); adT.wrapS = THREE.RepeatWrapping; adT.repeat.set(10, 1); adT.encoding = THREE.sRGBEncoding;
+    // реклама по проходу между ярусами: канва вчетверо крупнее, шрифт игры (после загрузки), без растяжения
+    const adC = cv(2048, 64), ax = adC.getContext('2d');
+    const adT = new THREE.CanvasTexture(adC); adT.wrapS = THREE.RepeatWrapping; adT.repeat.set(10, 1); adT.encoding = THREE.sRGBEncoding; adT.anisotropy = 8;
+    const adDraw = () => { ax.fillStyle = '#1a2560'; ax.fillRect(0, 0, 2048, 64); ['СТАРИКИ ДЖЕКСОНЫ', '@OLDJACKSONS', 'ДЖЕКСОНЫ АРЕНА', 'ИГРАЙ В БОТЕ'].forEach((t, i) => { ax.fillStyle = i % 2 ? '#ffc21f' : '#ffffff'; ax.font = '900 38px "Inter Tight", "Arial Black", sans-serif'; ax.textBaseline = 'middle'; const w = ax.measureText(t).width, sc = Math.min(1, 480 / w); ax.save(); ax.translate(32 + i * 512, 34); ax.scale(sc, 1); ax.fillText(t, 0, 0); ax.restore(); }); adT.needsUpdate = true; };
+    adDraw(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(adDraw);
     const band = []; const bi = []; const buv = [];
     for (let i = 0; i <= N; i++) { const j = i % N, [x0, z0] = path[j], [nx, nz] = nrm[j]; band.push(x0 + nx * (ad[0] - 0.05), ad[1] - 0.7, z0 + nz * (ad[0] - 0.05), x0 + nx * (ad[0] - 0.05), ad[1] + 0.7, z0 + nz * (ad[0] - 0.05)); buv.push(i / N, 0, i / N, 1); }
     for (let i = 0; i < N; i++) { const a = i * 2; bi.push(a, a + 2, a + 1, a + 2, a + 3, a + 1); }
@@ -696,7 +704,7 @@ const Arena3D = (() => {
       { const prt = (host.clientHeight || 1) > (host.clientWidth || 1), v = (prt && VIEWS_P[view]) || VIEWS[view] || VIEWS.play; if (v.still && cp.distanceTo(tp) < 0.02 && cl.distanceTo(tl) < 0.02 && !api.busy && V.canvas.width === lastCW && V.canvas.height === lastCH) { if (++stillF > 2) return; } else stillF = 0; lastCW = V.canvas.width; lastCH = V.canvas.height; } // размер холста сменился — WebGL его очистил, рисуем
       beams.forEach((b) => { const f = RM ? 1 : 0.85 + Math.sin(t * 1.3 + b.ph) * 0.15; b.cone.material.opacity = 0.045 * f; b.halo.scale.setScalar(15 + f * 3); });
       if (!RM) { const a = pg.attributes.position.array; for (let i = 0; i < N; i++) { a[i * 3 + 1] += dt * (0.4 + (i % 5) * 0.12); a[i * 3] += Math.sin(t * 0.5 + i) * dt * 0.3; if (a[i * 3 + 1] > 26) a[i * 3 + 1] = 0; } pg.attributes.position.needsUpdate = true; }
-      adT += dt; if (adT > 0.08) { ads(adT * 0.5); adT = 0; } // бегущая строка — реже, текстура большая
+      adT += dt; if (adT > 0.05) { ads(adT); adT = 0; } // бегущая строка — реже, текстура большая
       if (typeof PlayerKit !== 'undefined' && PlayerKit.lodTick) PlayerKit.lodTick(camera);   // дальние игроки — без глаз и бровей
       renderer.render(scene, camera);
       if (api.onFrame) try { api.onFrame(); } catch (e) { /* карточки — не повод ронять фон */ }
