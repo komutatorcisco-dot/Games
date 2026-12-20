@@ -435,7 +435,7 @@ const FCM = (() => {
     if (focusI < 0 && !up) {
       const side = root.querySelector('.fm-tside'), topb = root.querySelector('.fm-top'), navb = root.querySelector('.fm-nav');
       const prt = innerHeight > innerWidth; // 19.12: стоя панель — полосой сверху, схема под ней во всю ширину
-      const L = prt ? 8 : (side ? side.getBoundingClientRect().right : 0) + 10, T = (prt && side ? stableBottom(side) : topb ? topb.getBoundingClientRect().bottom : 0) + (prt ? 10 : 4), B = (navb ? navb.getBoundingClientRect().top : innerHeight) - 6, R = innerWidth - 8;
+      const L = prt ? 8 : (side ? side.getBoundingClientRect().right : 0) + 10, T = (prt && side ? stableBottom(side, topb) : topb ? topb.getBoundingClientRect().bottom : 0) + (prt ? 10 : 4), B = (navb ? navb.getBoundingClientRect().top : innerHeight) - 6, R = innerWidth - 8;
       const cw = 64, ch = 64 * 1.45 + 20; // ширина карточки и высота с подписью позиции
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       P.forEach((q) => { x0 = Math.min(x0, q.x - cw * q.k / 2); x1 = Math.max(x1, q.x + cw * q.k / 2); y0 = Math.min(y0, q.y - ch * 0.92 * q.k); y1 = Math.max(y1, q.y + ch * 0.08 * q.k + 16); });
@@ -460,12 +460,17 @@ const FCM = (() => {
     P.forEach((q) => { q.el.classList.toggle('pin', q.sel && focusI >= 0 && !!q.el.style.transform); // нет прежнего места — встаёт сразу, без полёта из угла
       q.el.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px) translate(-50%, ${up && q.on ? -100 : -92}%) scale(${q.k.toFixed(3)})`;
       q.el.style.zIndex = String(Math.round(1000 - q.d)); q.el.classList.toggle('hid', !!(up && q.sel)); });
-    if (entryPend && focusI < 0) { entryPend = false; entryAnim(P); }
+    if (entryPend && focusI < 0) { // ждём, пока места встанут (Telegram меняет высоту экрана, вкладка въезжает) — потом появление
+      const sig = P.map((q) => `${Math.round(q.x / 4)},${Math.round(q.y / 4)}`).join(';');
+      if (sig === entrySig || performance.now() - entryT0 > 900) { entryPend = false; entryAnim(P); } else { entrySig = sig; lastPlace = ''; } }
   }
   // появление состава: рядами от вратаря к нападающим, каждая карточка поднимается, разворачивается и мягко садится на место
-  let entryPend = false;
+  let entryPend = false, entrySig = '', entryT0 = 0;
   // низ панели без её анимации появления (transform): иначе, пока панель въезжает, весь состав едет за ней
-  const stableBottom = (el) => { const op = el.offsetParent; return op ? op.getBoundingClientRect().top + el.offsetTop + el.offsetHeight : el.getBoundingClientRect().bottom; };
+  // 20.12: от шапки (она не двигается) — вкладка при входе выезжает снизу, и всё, что внутри неё, первые кадры ниже своего места
+  const stableBottom = (el, topb) => { const main = root.querySelector('.fm-main'), pt = main ? parseFloat(getComputedStyle(main).paddingTop) || 0 : 8;
+    let y = el.offsetTop, e = el.offsetParent; while (e && e !== main && main && main.contains(e)) { y += e.offsetTop; e = e.offsetParent; }
+    return (topb ? topb.getBoundingClientRect().bottom : 0) + (e === main ? y : pt) + el.offsetHeight - (main ? main.scrollTop : 0); };
   function entryAnim(P) {
     const tm = root.querySelector('.fm-team'); if (tm) tm.classList.remove('fm-pre');
     const ys = [...new Set(P.map((q) => Math.round(q.y / 30)))].sort((a, b) => b - a); // ряды снизу вверх
@@ -932,7 +937,7 @@ const FCM = (() => {
     // опускаются сверху с прозрачности, чуть «пружинят» и садятся на место.
     // 20.12 (переписано): появление состава запускает placeCards, когда места карточек уже посчитаны (раньше анимация шла
     // с мест до расчёта, и карточки «прыгали»). До этого карточки скрыты классом fm-pre.
-    if (entering && tab === 'team' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const tm = root.querySelector('.fm-team'); if (tm) { tm.classList.add('fm-pre'); entryPend = true; lastPlace = ''; if (bg3) placeCards(); } }
+    if (entering && tab === 'team' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const tm = root.querySelector('.fm-team'); if (tm) { tm.classList.add('fm-pre'); entryPend = true; entrySig = ''; entryT0 = performance.now(); lastPlace = ''; if (bg3) placeCards(); } }
     { const h3 = tab === 'play' && root.querySelector('.hm-star-3d'); if (h3 && typeof Hero3D !== 'undefined') Hero3D.mount(h3, Cards.get(h3.dataset.key)); } // 23.11: звезда команды — 3D-игрок чеканит мяч
     if (tab === 'market') Market.load();
     if (!render.pre && typeof Squad !== 'undefined' && Cards.preload) { render.pre = 1; const go = () => { try { Cards.preload(Squad.S().xi); } catch (e) { /* нет состава */ } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 1500); }

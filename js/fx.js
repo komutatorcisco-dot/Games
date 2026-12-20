@@ -60,7 +60,8 @@ const FX = (() => {
   function onRender(root) {
     const v = root.dataset.view || '';
     const main = root.querySelector('.fm-main');
-    if (main && v !== view && !calm()) {
+    // 20.12: «Команда» — без въезда: perspective у .fm-main сдвигала слой карточек (position: fixed), и состав прыгал вверх
+    if (main && v !== view && !calm() && !main.querySelector('.fm-team')) {
       const els = main.querySelectorAll(STAG); let i = 0;
       els.forEach((el) => { if (i < 28) { el.style.setProperty('--fi', i++); el.classList.add('fx-in'); } });
       main.classList.add('fx-enter'); setTimeout(() => { main.classList.remove('fx-enter'); els.forEach((el) => el.classList.remove('fx-in')); }, 1100);
