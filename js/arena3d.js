@@ -616,6 +616,11 @@ const Arena3D = (() => {
     store: { p: [-W / 2 + 6, 7, 24], l: [-W / 2 - 40, 14, -30], orbit: 6 },
     coll: { p: [0, 9, -H / 2 + 6], l: [0, 16, -H / 2 - 40], orbit: 10 },
   };
+  // 19.12: стоя — свои виды (экран узкий и высокий): «Команда» — сверху из-за своих ворот, вся схема по ширине экрана
+  const VIEWS_P = {
+    play: { p: [0, 18, 52], l: [0, 4, 0], orbit: 10 },
+    team: { p: [-W / 2 - 26, 92, 0], l: [-2, 0, 0], still: true, fov: 50 },
+  };
   let bd = null;
   async function backdrop(host, visible) {
     if (!supported()) return null;
@@ -655,7 +660,7 @@ const Arena3D = (() => {
     const cp = new THREE.Vector3(...VIEWS.play.p), cl = new THREE.Vector3(...VIEWS.play.l), tp = new THREE.Vector3(), tl = new THREE.Vector3();
     let shift = 0, sy = 0, stillF = 0, lastCW = 0, lastCH = 0;
     function place(dt, t) {
-      const v = VIEWS[view] || VIEWS.play, o = RM ? 0 : Math.sin(t * 0.07) * (v.orbit || 0);
+      const prt = (host.clientHeight || 1) > (host.clientWidth || 1), v = (prt && VIEWS_P[view]) || VIEWS[view] || VIEWS.play, o = RM ? 0 : Math.sin(t * 0.07) * (v.orbit || 0);
       const bob = RM || v.still ? 0 : Math.sin(t * 0.11) * 0.8; // в «Команде» камера стоит (still): иначе карточки над игроками двигались каждый кадр
       tp.set(v.p[0] + o, v.p[1] + bob, v.p[2] + (RM ? 0 : Math.cos(t * 0.07) * (v.orbit || 0) * 0.3)); tl.set(...v.l);
       const k = dt ? 1 - Math.exp(-dt * 2.4) : 1; cp.lerp(tp, k); cl.lerp(tl, k); shift += ((v.shift || 0) - shift) * k; sy += ((v.sy || 0) - sy) * k;
@@ -665,7 +670,7 @@ const Arena3D = (() => {
       camera.position.copy(cp); camera.lookAt(cl);
       const w = host.clientWidth || 1, h = host.clientHeight || 1;
       if (Math.abs(shift) > 0.002 || Math.abs(sy) > 0.002) camera.setViewOffset(w, h, -shift * w, -sy * h, w, h); else camera.clearViewOffset();
-      camera.fov = 42; camera.far = 600; camera.updateProjectionMatrix();
+      camera.fov = v.fov || 42; camera.far = 600; camera.updateProjectionMatrix();
     }
     const api = {
       canvas: V.canvas, size: () => { stillF = 0; V.size(); }, onFrame: null, redraw: () => { stillF = 0; },
@@ -688,7 +693,7 @@ const Arena3D = (() => {
       place(dt, t);
       // 23.11: камера стоит («Команда», still) и встала на место — кадр не меняется: не перерисовываем стадион
       // (раньше 30 полных кадров в секунду под неподвижным меню — главная причина лагов «Команды» на телефоне)
-      { const v = VIEWS[view] || VIEWS.play; if (v.still && cp.distanceTo(tp) < 0.02 && cl.distanceTo(tl) < 0.02 && !api.busy && V.canvas.width === lastCW && V.canvas.height === lastCH) { if (++stillF > 2) return; } else stillF = 0; lastCW = V.canvas.width; lastCH = V.canvas.height; } // размер холста сменился — WebGL его очистил, рисуем
+      { const prt = (host.clientHeight || 1) > (host.clientWidth || 1), v = (prt && VIEWS_P[view]) || VIEWS[view] || VIEWS.play; if (v.still && cp.distanceTo(tp) < 0.02 && cl.distanceTo(tl) < 0.02 && !api.busy && V.canvas.width === lastCW && V.canvas.height === lastCH) { if (++stillF > 2) return; } else stillF = 0; lastCW = V.canvas.width; lastCH = V.canvas.height; } // размер холста сменился — WebGL его очистил, рисуем
       beams.forEach((b) => { const f = RM ? 1 : 0.85 + Math.sin(t * 1.3 + b.ph) * 0.15; b.cone.material.opacity = 0.045 * f; b.halo.scale.setScalar(15 + f * 3); });
       if (!RM) { const a = pg.attributes.position.array; for (let i = 0; i < N; i++) { a[i * 3 + 1] += dt * (0.4 + (i % 5) * 0.12); a[i * 3] += Math.sin(t * 0.5 + i) * dt * 0.3; if (a[i * 3 + 1] > 26) a[i * 3 + 1] = 0; } pg.attributes.position.needsUpdate = true; }
       adT += dt; if (adT > 0.08) { ads(adT * 0.5); adT = 0; } // бегущая строка — реже, текстура большая

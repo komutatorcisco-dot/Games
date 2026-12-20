@@ -1,6 +1,6 @@
 /* 23.11: «Задания» и «События» удобнее — крупные плитки заданий (значок игры, название, полоса, награда, большая кнопка),
    без лишней полосы пропуска в списке (у пропуска своя вкладка); событие «Джексон» — в тех же синих панелях, что карьера. */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all { /* 19.12: новый вид и стоя, и лёжа (вертикальные правки — css/vert.css) */
   /* ---- задания ---- */
   body.fcm-on .fm-qbody > .fm-qpass { display: none !important; }
   body.fcm-on .fm-qh { padding: 6px 12px !important; }

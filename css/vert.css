@@ -1,0 +1,120 @@
+/* 19.12: вертикальный экран для нового вида (по слову пользователя «всё стоя»).
+   Общие стили (панели, кнопки, цвета) — из fcm/skin/clean и др., здесь только раскладка под высокий узкий экран.
+   Подключается последним. */
+@media (orientation: portrait) {
+  /* ---------- оболочка ---------- */
+  .fcm { grid-template-columns: minmax(0, 1fr); }
+  .fm-top > * { flex-shrink: 0; } .fm-top .fm-title { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fm-top:has(.fm-back) .fm-lime { display: none; } /* в разделах лаймовые очки не нужны — место под название */
+  .fm-top .fm-title { font-size: 20px !important; letter-spacing: 0 !important; }
+  .fm-top { gap: 6px; height: 44px; }
+  .fm-who b { max-width: 24vw; font-size: 15px; }
+  .fm-who small { display: none; }
+  .fm-cur { height: 26px; padding: 0 7px 0 3px; font-size: 13px !important; gap: 3px; } .fm-cur .coin, .fm-cur .lime, .fm-cur img { width: 17px !important; height: 17px !important; } .fm-cur svg { width: 15px !important; height: 15px !important; }
+  .fm-title { font-size: 22px !important; }
+  .fm-nav { height: calc(62px + var(--fm-b)); grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .fm-tab { flex-direction: column; gap: 3px !important; padding: 0 !important; box-shadow: none !important; }
+  .fm-tab b { font-size: 11px !important; letter-spacing: .02em !important; white-space: nowrap; }
+  .fm-tab .fm-ti, .fm-tab svg { width: 24px; height: 24px; }
+  .fm-tab.on { box-shadow: inset 0 -3px 0 var(--fm-lime) !important; }
+  .fm-dot { top: 6px; right: 18%; }
+
+  /* ---------- главная: плитки сверху, звезда по центру, дивизион и «Играть» внизу у большого пальца ---------- */
+  .hm.hm2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 4px 0 10px; }
+  .hm2 .hm-r { order: 1; grid-row: 1; align-self: start; height: auto !important; grid-auto-rows: auto; align-content: start; grid-template-rows: none !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .hm2 .hm-t { grid-template-columns: none !important; grid-template-rows: 64px auto; justify-items: center; gap: 4px; padding: 8px 4px 10px !important; border-radius: 16px; text-align: center !important; }
+  .hm2 .hm-t::before { background: linear-gradient(180deg, rgba(var(--tc, 40,70,170), .55), rgba(var(--tc, 40,70,170), 0) 75%); }
+  .hm2 .hm-t-art .pl-ball { height: 60px !important; }
+  .hm2 .hm-t-art.col img { width: 34px !important; height: 34px !important; }
+  .hm2 .hm-t-tx { justify-items: center; }
+  .hm2 .hm-t-tx small { display: none; }
+  .hm2 .hm-t-tx b { font-size: 14px !important; white-space: nowrap; }
+  .hm2 .hm-t .hm-n { top: 5px; right: 5px; }
+  .hm-star { order: 2; grid-row: 2; align-self: stretch !important; justify-self: center; width: 100% !important; min-height: 0; }
+  .hm-star-3d { width: min(80vw, 340px) !important; height: 100% !important; top: 50% !important; }
+  .hm-star-rays { width: min(110vw, 460px) !important; top: 50% !important; }
+  .hm2 .hm-c { order: 3; grid-row: 3; }
+  .hm2 .hm-hero { grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 0 4px; }
+  .hm2 .hm-emb .dvb2.big, .hm2 .hm-emb .dvb.big { width: 96px; }
+  .hm2 .hm-ht > b { font-size: 30px !important; }
+  .hm2 .hm-bar { width: 100%; }
+  .hm2 .hm-play { width: 100%; justify-content: center; height: 62px; font-size: 28px; padding: 0 !important; }
+
+  /* ---------- разделы с меню слева (Задания, Магазин, Мини-игры): меню — строкой сверху, листается вбок ---------- */
+  .fm-split { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+  .fm-rail { display: flex !important; gap: 6px; overflow-x: auto; scrollbar-width: none; position: sticky; top: 0; z-index: 3; margin: 0 calc(-1 * var(--fm-r)) 0 calc(-1 * var(--fm-l)); padding: 2px var(--fm-r) 4px var(--fm-l); }
+  .fm-rail::-webkit-scrollbar { display: none; }
+  .fm-rail button { flex: none; display: flex !important; align-items: center; gap: 6px; padding: 0 14px !important; height: 38px; white-space: nowrap; }
+  .fm-rail b { font-size: 14px !important; }
+  .fm-rail small { font-size: 11px !important; }
+
+  /* ---------- Магазин: главный пак сверху, остальные паки списком ниже ---------- */
+  .fm-st-top { grid-template-columns: minmax(0, 1fr) !important; height: auto !important; min-height: 0 !important; }
+  .fm-st-hero { min-height: 170px; grid-template-columns: 130px minmax(0, 1fr) !important; }
+  .fm-st-hero img { height: 130px !important; }
+  .fm-st-col { grid-template-rows: none !important; }
+
+  /* ---------- События: вкладки строкой, глава сверху, задания ниже ---------- */
+  .fm-evw { min-width: 0; grid-template-columns: minmax(0, 1fr) !important; }
+  .fm-evtabs, .cr-chs { overflow-x: auto; scrollbar-width: none; min-width: 0; }
+  .fm-evtabs::-webkit-scrollbar, .cr-chs::-webkit-scrollbar { display: none; }
+  .fm-evw > *, .cr, .cr3-main { min-width: 0; grid-template-columns: minmax(0, 1fr) !important; }
+  .cr3-main { grid-template-rows: auto auto !important; height: auto !important; }
+  .cr3-l, .cr3-r { min-height: 0 !important; height: auto !important; }
+
+  /* ---------- Играть (мини-игры): глава Джексона сверху, режимы сеткой ---------- */
+  .fm-playhub { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto auto; height: auto !important; }
+  .fm-phero { min-height: 220px; height: auto !important; }
+  .fm-plates { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-rows: 150px; grid-auto-flow: row !important; height: auto !important; }
+
+  /* ---------- Команда: панель клуба — полосой сверху (рейтинг · схема/химия/состав · три кнопки), схема под ней ---------- */
+  .fm-team.is3d .fm-tside { width: auto !important; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; gap: 6px 6px !important; padding: 8px !important; }
+  .fm-team.is3d .fm-tside .fm-club { grid-column: span 2; border: 0; padding: 0; justify-content: flex-start; }
+  .fm-team.is3d .fm-tside .ov3-t { display: none !important; }
+  .fm-team.is3d .fm-tside .fm-stats { grid-column: span 4; }
+  .fm-team.is3d .fm-tside > .fm-btn { grid-column: span 2; height: 36px; padding: 0 4px !important; font-size: 12px !important; white-space: nowrap; }
+  /* окно игрока — снизу во всю ширину, карточка крупно над ним */
+  .fm-pinfo { top: auto !important; bottom: 8px; left: var(--fm-l); right: var(--fm-r) !important; width: auto !important; transform: none !important; padding: 14px 16px !important; animation: fm-up .4s cubic-bezier(.2,.8,.2,1) !important; }
+  @keyframes fm-up { from { opacity: 0; transform: translateY(40px); } }
+  .fm-pi-r { font-size: 44px !important; }
+  .fm-pi-h span b { font-size: 24px !important; }
+  .fm-pi-st { gap: 8px 18px !important; }
+  .fm-pi-st b { font-size: 17px !important; }
+  .fm-pi-btn { grid-template-columns: 52px 1fr 52px !important; } .fm-pi-btn .fm-btn { min-height: 46px !important; }
+  .fm-team.focus .fm-tside { transform: translateY(-30px) !important; }
+
+  /* ---------- Дивизионы: дорога вертикально (Элита сверху), снизу очки и кнопки ---------- */
+  .dv2 { grid-template-rows: minmax(0, 1fr) auto !important; }
+  .dr-road { grid-row: 1; display: flex !important; flex-direction: column-reverse; align-items: stretch !important; gap: 6px; overflow-y: auto; padding: 6px 4px !important; }
+  .dr-line { display: none; }
+  .dr-n { display: flex !important; align-items: center; gap: 14px; align-self: stretch !important; flex: none; height: auto !important; min-height: 0 !important; padding: 2px 14px; border-radius: 14px; background: rgba(10,18,36,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .dr-n .dr-i { width: 46px !important; }
+  .dr-n em { margin: 0 0 0 auto !important; font-size: 15px !important; } .dr-n em img { width: 22px !important; height: 22px !important; }
+  .dr-n.on { padding: 8px 14px; background: linear-gradient(90deg, rgba(255,210,60,.28), rgba(10,18,36,.6)); box-shadow: inset 0 0 0 2px rgba(255,210,60,.6); }
+  .dr-n.on .dvb2.big { width: 110px !important; margin: -6px -10px; }
+  .dv2 > :not(.dr-road):not(.dv2-b) { display: none; }
+  .dv2-b { grid-row: 2; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+  .dv2-b > .dv2-p, .dv2-b > .dv2-w { grid-column: 1 / -1; }
+  .dv2-p { grid-template-columns: auto minmax(0, 1fr) auto !important; }
+  .dv2-p b { grid-column: auto !important; white-space: nowrap; }
+  .dv2-w { justify-content: center; }
+  .dv2-team, .dv2-go { width: 100%; }
+
+  /* ---------- Лига: награды за места — строками ---------- */
+  .lg { grid-template-columns: minmax(0, 1fr) !important; }
+  .lg-pzs { grid-template-columns: minmax(0, 1fr) !important; grid-auto-rows: auto; height: auto !important; }
+  .lg-pz { display: flex !important; align-items: center; gap: 12px; min-height: 0 !important; height: auto !important; padding: 10px 14px !important; text-align: left !important; }
+  .lg-pz b { flex: none; min-width: 52px; font-size: 20px !important; }
+  .lg-pz small { font-size: 13px !important; line-height: 1.25 !important; }
+  .lg-empty { min-height: 0 !important; height: auto !important; padding: 18px 14px !important; }
+
+  /* ---------- Коллекция: пак коллекции во всю ширину, под ним счёт ---------- */
+  .fm-gal { grid-template-columns: minmax(0, 1fr) auto !important; }
+  .fm-gal .fm-clpk { grid-column: 1 / -1; grid-row: 1; width: 100% !important; justify-self: stretch; }
+  .gl-tools { min-width: 0; } .gl-tools .gl-q { flex: 1 1 auto; min-width: 0; width: auto !important; } .gl-tools .gl-q input { min-width: 0; width: 100%; }
+  .fm-gal .cl-head { grid-column: 1; grid-row: 2; }
+  .fm-gal .cl-bar { grid-column: 1 / -1; }
+
+  /* ---------- открытие пака: итог по центру экрана ---------- */
+  body.fcm-on .po-stage:has(.po-grid) { align-items: center !important; }
+}

@@ -1,5 +1,5 @@
 /* Движение и объём нового вида (js/fx.js). Только transform/opacity. */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all { /* 19.12: новый вид и стоя, и лёжа (вертикальные правки — css/vert.css) */
   /* наклон за пальцем: плитка поворачивается к пальцу, блик бежит за ним */
   .fcm .fx-tilt { transform: perspective(760px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0) !important; transition: transform .12s ease-out !important; z-index: 3; }
   .fcm :is(.fm-feat, .fm-club, .fm-playt, .fm-lt, .fm-pk, .fm-q, .mk-lot, .fm-ps-c, .fm-mode, .fm-gc, .fm-of, .fm-st-hero, .fm-daypk, .fm-qpass) { transition: transform .55s cubic-bezier(.2,1.6,.4,1); transform-style: preserve-3d; }
@@ -41,20 +41,20 @@
 }
 @media (prefers-reduced-motion: reduce) { .fx-sheen, .fx-bit, .fx-ring { display: none !important; } .fm-main .fx-in, .fm-pf img, .fm-sl-card > .cc { animation: none !important; } }
 /* окна и открытие пака — не под кнопками Telegram, вырезом камеры и полоской «домой» */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-sheet, #modal { box-sizing: border-box; padding: var(--fm-t, 6px) var(--fm-r, 10px) var(--fm-b, 0px) var(--fm-l, 10px) !important; }
   .po { padding: 0 var(--fm-r, 10px) var(--fm-b, 0px) var(--fm-l, 10px); box-sizing: border-box; }
   .po-top { margin-top: var(--fm-t, 6px); }
 }
 /* «Команда»: карточки ждут, пока камера доедет, потом выпрыгивают по очереди (только inner .cc — позицию не трогаем) */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-team.fx-wait .fm-slot3 { visibility: hidden; }
   .fm-team.fx-pop .fm-slot3 > * { animation: fx-card-in .5s cubic-bezier(.2,1.5,.4,1) both; animation-delay: calc(var(--k, 0) * 40ms); }
   @keyframes fx-card-in { from { opacity: 0; transform: translateY(26px) scale(.7) rotateX(30deg); } }
 }
 /* Открытие пака (3.11, макеты 4 + 5): чёрный фон, свет цвета редкости, огромное название контуром за паком, световая черта,
    сверху шкала редкости; пак всегда целиком по высоте, подсказка снизу справа — не на паке; крестик не под кнопками Telegram */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .po { --top: max(8px, calc(var(--fm-sa, 0px) + var(--fm-ca, 0px))); }
   body .po[data-phase="pack"] .po-bg, body.fcm-on.fm3d .po[data-phase="pack"] .po-bg { background: radial-gradient(42% 60% at 50% 52%, color-mix(in srgb, var(--rc) 34%, transparent), transparent 72%), #000 !important; }
   .po[data-phase="pack"] .po-rays { opacity: .18 !important; }
@@ -83,13 +83,13 @@
   .po[data-phase="pack"] .po-x:not([hidden]) ~ .po-logo, .po:has(.po-x:not([hidden])) .po-logo { left: calc(var(--fm-l, 10px) + 56px); }
 }
 /* окно пака в магазине (3.11, макет 2): пак в 3D-повороте с кольцом света */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-sh-art { perspective: 700px; }
   .fm-sh-art::before { content: ''; position: absolute; left: 50%; top: 50%; width: 82%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid color-mix(in srgb, var(--pc) 40%, transparent); box-shadow: inset 0 0 60px color-mix(in srgb, var(--pc) 22%, transparent), 0 0 30px color-mix(in srgb, var(--pc) 18%, transparent); pointer-events: none; }
   .fm-sh-art img { animation: fx-pk3d 4.2s ease-in-out infinite !important; transform-origin: 50% 60%; }
 }
 /* одна карточка из пака (5.11): лёжа заголовок слева, карточка по центру во всю высоту, кнопка и подсказка справа внизу — ничего не налезает */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   body.fcm-on .po:has(.po-walk) .po-top { position: absolute !important; left: calc(var(--fm-l, 10px) + 24px); top: 50%; transform: translateY(-50%); display: grid !important; justify-items: start !important; text-align: left !important; padding: 0 !important; max-width: 26vw; z-index: 3; }
   body.fcm-on .po:has(.po-walk) .po-name { font-size: clamp(26px, 5vw, 44px) !important; text-align: left; line-height: 1 !important; }
   body.fcm-on .po:has(.po-walk) .po-stage { position: absolute; inset: calc(var(--fm-t, 6px) + 8px) 0 calc(var(--fm-b, 0px) + 8px) 0; display: grid; place-items: center; z-index: 2; }
@@ -99,7 +99,7 @@
   body.fcm-on .po:has(.po-walk) .po-take { width: 100%; }
 }
 /* экран мяча (5.11): без букв за мячом, без подписей по углам и логотипа; редкость — надписью под шкалой; кольцо «жми» вокруг мяча */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .po[data-phase="pack"] .po-ghost, .po[data-phase="pack"] .po-logo, .po[data-phase="pack"] .po-k, .po[data-phase="pack"] .po-hint, .po[data-phase="pack"] .po-streak { display: none !important; }
   .po[data-phase="pack"] .po-top { display: grid !important; justify-items: center; gap: 8px !important; }
   .po[data-phase="pack"] .po-name { display: block !important; order: 2; font: 900 22px/1 "Inter Tight", sans-serif !important; letter-spacing: .08em; text-transform: uppercase; color: var(--rc) !important; text-shadow: 0 0 14px color-mix(in srgb, var(--rc) 60%, transparent); }
@@ -114,22 +114,22 @@
   filter: drop-shadow(0 0 2px var(--rc, #fff)) drop-shadow(0 0 5px var(--rc, #fff)); transition: stroke-dashoffset .22s ease-out; }
 /* 23.11: появление состава — одно плавное движение всей расстановки: карточки вместе проявляются и мягко опускаются на газон
    (без пружины, поворотов и очереди), стадион чуть светлеет вместе с ними */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-team.fx-pop .fm-slot3 > * { animation: fxSquadIn .6s cubic-bezier(.22,.8,.3,1) both !important; animation-delay: 0s !important; }
   @keyframes fxSquadIn { from { opacity: 0; transform: translateY(-18px) scale(.94); filter: brightness(1.6); } 60% { opacity: 1; } to { opacity: 1; transform: none; filter: none; } }
 }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-slot3.pin { transition: transform .45s cubic-bezier(.22,.8,.3,1), opacity .35s !important; z-index: 2000 !important; }
   /* вход в «Команду»: без ожидания трёх кадров — карточки сразу начинают плавно проявляться */
   .fm-team.fx-wait .fm-slot3 { visibility: visible !important; opacity: 0; }
 }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-slot3.swapin > * { animation: fxSwapIn .35s cubic-bezier(.22,.8,.3,1) both; }
   @keyframes fxSwapIn { from { opacity: 0; transform: translateX(24px) rotateY(-30deg); } to { opacity: 1; transform: none; } }
 }
 /* 23.11: появление состава — только opacity и transform (их ведёт видеокарта, 60 кадров); без filter — он перерисовывал
    11 карточек на каждом кадре и давал рывки на телефоне */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-team.fx-pop .fm-slot3 > * { animation: fxSquadIn2 .7s cubic-bezier(.22,.8,.3,1) both !important; will-change: transform, opacity; backface-visibility: hidden; }
   @keyframes fxSquadIn2 { from { opacity: 0; transform: translate3d(0, -16px, 0) scale(.96); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
 }

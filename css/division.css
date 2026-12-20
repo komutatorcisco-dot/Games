@@ -24,7 +24,7 @@
 @keyframes dvbGlow { 50% { opacity: .55; transform: scale(.92); } }
 @keyframes ov3Shine { 0%, 55% { left: -60%; } 85%, 100% { left: 130%; } }
 
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all { /* 19.12: новый вид и стоя, и лёжа (вертикальные правки — css/vert.css) */
   /* баннер на главной */
   .fm-sl.dvh { background: radial-gradient(60% 90% at 22% 50%, rgba(255,210,60,.28), transparent 70%), linear-gradient(120deg, #13203c, #0a1224 60%, #1b1406) !important; }
   .fm-sl.dvh { display: grid !important; grid-template-columns: 38% minmax(0, 1fr) !important; align-items: center; }
@@ -108,7 +108,7 @@
 .dv-lad .dvl.done { filter: none; opacity: .75; }
 .dv-lad .dvl.on { width: 46px; height: 55px; filter: drop-shadow(0 0 10px rgba(255,210,60,.65)); }
 /* 23.11: экран дивизионов — дорога значков 10 → Элита, текущий крупно; снизу очки, награда недели и «Играть» */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .dv2 { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; height: 100%; min-height: 0; }
   .dv2 .dv-res { justify-self: center; }
   .dr-road { position: relative; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-items: center; min-height: 0; padding: 0 6px; }
@@ -135,7 +135,7 @@
   .dv2-team { height: 48px; } .dv2-go { height: 52px; font-size: 22px !important; }
 }
 @media (prefers-reduced-motion: reduce) { .dr-n.on .dvb2.big { animation: none; } }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .dr-road { align-items: end; padding: 10px 6px 0; }
   .dr-n { align-self: end; }
   .dr-n b { display: none; }
@@ -158,7 +158,7 @@
 @keyframes prNew { from { opacity: 0; transform: perspective(600px) rotateY(540deg) scale(.2); } to { opacity: 1; transform: perspective(600px) rotateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .promo *, .promo { animation-duration: .01s !important; animation-delay: 0s !important; } }
 /* 23.11: новый значок шире (крылья) — крупнее на главной и на дороге */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .hm2 .hm-emb .dvb2.big { width: clamp(150px, 22vw, 230px) !important; margin: -20px -14px; }
   .dr-n.on .dvb2.big { width: clamp(110px, 17vw, 160px) !important; }
   .dr-i { width: clamp(52px, 9vw, 80px) !important; }

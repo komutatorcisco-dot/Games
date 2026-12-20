@@ -1,5 +1,5 @@
 /* Лига канала (22.11, leagueView в js/fcm.js): слева твоё место крупно и соседи, справа награды за места и таблица недели */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all { /* 19.12: новый вид и стоя, и лёжа (вертикальные правки — css/vert.css) */
   .lg { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.6fr); gap: 12px; height: 100%; min-height: 0; }
   .lg-empty { grid-column: 1 / -1; padding: 18px; border-radius: 14px; background: rgba(8,16,32,.86); text-align: center; font: 700 14px "Inter Tight", sans-serif; color: #cfdcef; }
   .lg-l { display: grid; align-content: start; gap: 8px; min-height: 0; overflow: auto; }
@@ -46,7 +46,7 @@
   .hm-lg-pl { display: grid; place-items: center; width: clamp(48px, 16vh, 64px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3b0, #ffc533 45%, #9a5a00); color: #2a1500; box-shadow: 0 4px 12px rgba(0,0,0,.45), 0 0 16px rgba(255,200,60,.5); }
   .hm-lg-pl small { font: 800 8px/1 "Inter Tight", sans-serif; text-transform: uppercase; margin-top: 4px; } .hm-lg-pl b { font: 900 clamp(18px, 6vh, 24px)/1 "Inter Tight", sans-serif; margin-top: -6px; }
 }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .hm2 .hm-r:has(.hm-t.lg) .hm-t { grid-template-columns: 36% minmax(0, 1fr); }
   .hm2 .hm-r:has(.hm-t.lg) .hm-t-art .pl-ball { height: clamp(44px, 16vh, 76px); }
   .hm2 .hm-r:has(.hm-t.lg) .hm-t-tx b { font-size: clamp(14px, 2vw, 20px); }

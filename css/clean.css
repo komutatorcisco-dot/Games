@@ -1,6 +1,6 @@
 /* 22.11 (по просьбе пользователя): без мелких пояснительных подписей — только главное: названия, числа, кнопки.
    Скрываются вторые строки-пояснения («3 карты», «до 90: прокачай игроков», описания игр и паков, «очков до уровня…»). */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all { /* 19.12: новый вид и стоя, и лёжа (вертикальные правки — css/vert.css) */
   body.fcm-on :is(
     .ov3-t em, .fm-club > small,                                  /* Команда: «до 90: прокачай игроков» */
     .fm-st-hero em, .fm-st-hero small, .fm-daypk small, .fm-pk .fm-chips, .fm-st-mini .fm-chips, /* Магазин */
@@ -27,7 +27,7 @@ html:has(body.fcm-on), body.fcm-on { background: #05070d !important; }
 body.fcm-on:is(:not([data-scr]), [data-scr="hub"]) #app { visibility: hidden; }
 /* окна и всплывашки живут внутри #app — их не прятать (иначе окно ника у новичка было невидимым и держало 3D-стадион выключенным) */
 body.fcm-on:is(:not([data-scr]), [data-scr="hub"]) #app > :is(#modal, #toast) { visibility: visible; }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   /* открытие: без кольца «жми» (стояло мимо мяча) и без плашки за названием редкости */
   .po[data-phase="pack"] .po-pack::after { display: none !important; }
   .po .po-name { background: none !important; box-shadow: none !important; }
@@ -35,7 +35,7 @@ body.fcm-on:is(:not([data-scr]), [data-scr="hub"]) #app > :is(#modal, #toast) { 
   .po[data-phase="walk"] :is(.po-k, .po-name), .po[data-phase="cards"] :is(.po-k, .po-name) { display: none !important; }
 }
 /* 22.11: все игры в «Ежедневных» — плотная сетка; закрытые — тёмные, с замком и числом трофеев */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-grid.fm-all { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; overflow: auto; min-height: 0; align-content: start; }
   .fm-grid.fm-all .fm-gc { position: relative; padding: 8px 6px !important; gap: 4px; }
   .fm-grid.fm-all .fm-gc img { width: clamp(48px, 15vh, 64px) !important; height: clamp(48px, 15vh, 64px) !important; }
@@ -47,7 +47,7 @@ body.fcm-on:is(:not([data-scr]), [data-scr="hub"]) #app > :is(#modal, #toast) { 
   .fm-gm { position: relative; }
 }
 /* 22.11: полоса пропуска и пути трофеев — ровные квадратные ячейки, все значки одного размера, без подписей у паков */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .ps2-note { display: none !important; }
   .ps2-col { --ch: clamp(64px, calc((100dvh - var(--fm-b, 0px) - 200px) / 2), 104px); flex: 0 0 calc(var(--ch) + 10px) !important; grid-template-rows: var(--ch) 26px var(--ch) !important; gap: 4px !important; padding: 0 5px !important; }
   .ps2-c { grid-template-rows: minmax(0, 1fr) !important; padding: 0 !important; border-radius: 16px !important; aspect-ratio: 1; }
@@ -65,7 +65,7 @@ body.fcm-on:is(:not([data-scr]), [data-scr="hub"]) #app > :is(#modal, #toast) { 
   .ps2-col::before { height: 6px !important; margin-top: -3px !important; border-radius: 3px; }
 }
 /* 22.11: карьера — «путь главы» (ClubPath.view) */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .cr3 { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; height: 100%; min-height: 0; }
   .cr3-main { display: grid; grid-template-columns: minmax(200px, .75fr) minmax(0, 1.7fr); gap: 12px; min-height: 0; }
   .cr3-l { position: relative; overflow: hidden; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; justify-items: center; gap: 4px; padding: 10px 12px; border-radius: 18px; text-align: center;
@@ -103,7 +103,7 @@ body.fcm-on:is(:not([data-scr]), [data-scr="hub"]) #app > :is(#modal, #toast) { 
   .cr3-prize { overflow: hidden; } .cr3-prize img { max-height: 100%; }
   .cr3-s { width: 34px; height: 34px; } .cr3-s span, .cr3-s img { width: 26px; height: 26px; } .cr3-tk { margin-bottom: 6px; }
 }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .cr3-prize { position: relative; width: 100%; } .cr3-prize img { position: absolute; left: 50%; top: 50%; height: 100% !important; max-height: 140px; transform: translate(-50%, -50%); animation: none; }
 }
 /* 22.11: 3D-иконки наград (tools/art/items.html → img/items) вместо плоских кружков: монета, лаймовое очко, кубок трофеев */
@@ -113,7 +113,7 @@ body.fcm-on :is(.coin, .lime)::before { display: none !important; }
 body.fcm-on .fm-cur :is(.coin, .lime) { width: 22px !important; height: 22px !important; }
 body.fcm-on .fm-cur.fm-tr svg { visibility: hidden; width: 22px; height: 22px; background: url(../img/items/cup-96.webp) center / contain no-repeat; }
 body.fcm-on .fm-cur.fm-tr svg { visibility: visible; } body.fcm-on .fm-cur.fm-tr svg * { opacity: 0; }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   /* пропуск и путь трофеев: ячейки крупнее (по высоте экрана), значки почти во всю ячейку */
   .ps2-col { --ch: clamp(64px, calc((100dvh - var(--fm-b, 0px) - 222px) / 2), 130px) !important; }
   .ps2-a > :is(.ps2-pk, .ps2-ic) { width: 86% !important; height: 86% !important; }
@@ -139,7 +139,7 @@ body.fcm-on .mk-get { margin: 0; font: 800 18px "Inter Tight", sans-serif; displ
 body.fcm-on .mk-row small { font-size: 15px !important; color: #fff !important; font-weight: 800; }
 body.fcm-on .mk-sh { overflow: auto; }
 /* 23.11: рынок — сетка крупных карточек, под каждой цена; фильтры — одной строкой */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   body.fcm-on .mk-grid { grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)) !important; gap: 10px 8px !important; }
   body.fcm-on .mk-lot.v2 { grid-template-columns: 1fr !important; grid-template-rows: auto auto !important; height: auto !important; position: relative; display: grid !important; justify-items: center; gap: 6px; padding: 6px 4px 8px !important; border: 0; border-radius: 16px; background: linear-gradient(180deg, rgba(30,48,88,.6), rgba(12,20,40,.85)) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
   body.fcm-on .mk-lot.v2:active { transform: scale(.97); }
@@ -150,9 +150,9 @@ body.fcm-on .mk-sh { overflow: auto; }
   body.fcm-on .mk-flt { display: flex !important; gap: 6px !important; flex-wrap: nowrap !important; align-items: center; overflow-x: auto; }
   body.fcm-on .mk-flt .mk-pos { display: none !important; } body.fcm-on .mk-flt .mk-q { width: 140px; flex: none; }
 }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) { body.fcm-on .fm-swc em { display: none !important; } } /* «не его позиция» — карточка и так приглушена */
+@media all { body.fcm-on .fm-swc em { display: none !important; } } /* «не его позиция» — карточка и так приглушена */
 /* 23.11: пак коллекции в галерее */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-clpk { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; margin: 6px 0; padding: 6px 10px 6px 6px !important; border: 0; border-radius: 14px;
     background: linear-gradient(90deg, rgba(127,224,160,.3), rgba(12,20,40,.9) 70%) !important; box-shadow: inset 0 0 0 1.5px rgba(127,224,160,.55), 0 4px 0 rgba(0,0,0,.35); color: #fff; text-align: left !important; }
   .fm-clpk img { width: 44px; height: 44px; object-fit: cover; object-position: 50% 76%; filter: drop-shadow(0 0 8px rgba(127,224,160,.7)); }
@@ -161,12 +161,12 @@ body.fcm-on .mk-sh { overflow: auto; }
   .fm-clpk em .coin { width: 16px !important; height: 16px !important; }
   .fm-clpk:active { transform: translateY(2px); }
 }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-clpk { grid-template-columns: auto minmax(0, 1fr) !important; grid-template-rows: auto auto; row-gap: 4px; }
   .fm-clpk img { grid-row: 1 / 3; } .fm-clpk b { font-size: 13px !important; white-space: nowrap; } .fm-clpk em { justify-self: start; padding: 3px 8px !important; }
 }
 /* 23.11: галерея (Cards.album) в новом виде лёжа — шире сетки, синие панели, наш шрифт */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-gal { display: grid; gap: 8px; align-content: start; padding-bottom: 12px; }
   .fm-gal .fm-clpk { width: auto; justify-self: start; min-width: 280px; margin: 0; }
   .fm-gal :is(b, small, span, button, h3, p, input) { font-family: "Inter Tight", sans-serif !important; }
@@ -183,7 +183,7 @@ body.fcm-on .mk-sh { overflow: auto; }
   .fm-gal .gl-back { border: 0; border-radius: 12px; padding: 8px 14px; background: linear-gradient(180deg, #3f7de0, #2152ad) !important; box-shadow: inset 0 -3px 0 #173f8c; color: #fff; font-weight: 900; }
   .fm-gal .rw-note { display: none; }
 }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-gal { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; }
   .fm-gal > * { grid-column: 1 / -1; }
   .fm-gal > .fm-clpk { grid-column: 2; grid-row: 1 / 3; align-self: center; min-width: 230px; }

@@ -1,7 +1,7 @@
 /* Главная (15.11, play() в js/fcm.js): дивизион поверх 3D-стадиона с большой кнопкой «Играть», стеклянные чипы,
    справа три одинаковые плитки, слева круглые кнопки. «Стекло» — полупрозрачные градиенты без backdrop-filter:
    под главной всё время рисуется 3D-стадион, размытие десятка элементов тормозило бы слабые телефоны. */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all { /* 19.12: новый вид и стоя, и лёжа (вертикальные правки — css/vert.css) */
   .hm { --gl: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 60%), rgba(10,16,28,.62); --ed: inset 0 0 0 1.5px rgba(255,255,255,.16);
     display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(200px, 31%); gap: 12px; height: 100%; min-height: 0; padding: 4px 0 6px; }
   /* слева: круглые кнопки */
@@ -62,7 +62,7 @@
   .hm-t:active { transform: scale(.98); }
 }
 /* 21.11: главная проще — без левой колонки и чипов: значок + «Играть» слева, две плитки справа */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .hm.hm2 { grid-template-columns: minmax(0, 1fr) minmax(210px, 30%); gap: 16px; padding: 2px 0 8px; }
   .hm2 .hm-c { grid-template-rows: minmax(0, 1fr); align-items: center; }
   .hm2 .hm-hero { gap: clamp(14px, 3vw, 28px); padding: 0 0 0 clamp(4px, 2vw, 20px); }
@@ -82,16 +82,16 @@
 }
 @keyframes hmPulse { 0%, 100% { box-shadow: inset 0 2px 0 rgba(255,255,255,.6), inset 0 -4px 0 rgba(0,60,0,.35), 0 8px 22px rgba(150,230,40,.45); } 50% { box-shadow: inset 0 2px 0 rgba(255,255,255,.6), inset 0 -4px 0 rgba(0,60,0,.35), 0 8px 34px rgba(150,230,40,.8); } }
 @media (prefers-reduced-motion: reduce) { .hm-play, .hm-t-art .pl-ball { animation: none !important; } }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .hm2 .hm-t-tx b { white-space: nowrap; -webkit-line-clamp: 1; font-size: clamp(16px, 5.6vh, 22px); }
 }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .hm2 .hm-t { grid-template-columns: 40% minmax(0, 1fr); }
   .hm2 .hm-t-tx b { font-size: clamp(15px, 2.3vw, 22px); }
   .hm2 .hm-t-art.col img { width: clamp(28px, 4.4vw, 46px); height: clamp(28px, 4.4vw, 46px); margin-left: -12px; }
 }
 /* 21.11: звезда команды на главной — крупная карточка лучшего игрока, покачивается в 3D, за ней лучи */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .hm.hm2 { grid-template-columns: minmax(0, 1fr) auto minmax(200px, 28%); }
   .hm-star { position: relative; align-self: center; display: grid; justify-items: center; gap: 8px; padding: 0 !important; border: 0; background: none !important; perspective: 700px; }
   .hm-star-rays { position: absolute; left: 50%; top: 44%; width: 300px; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none;
@@ -104,13 +104,13 @@
 @media (orientation: landscape) and (max-height: 360px) { .hm-star .cc { zoom: .82; } }
 @keyframes hmStar { 0%, 100% { transform: rotateY(-14deg) rotateX(4deg) translateY(0); } 50% { transform: rotateY(14deg) rotateX(-2deg) translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .hm-star-c, .hm-star-rays { animation: none !important; } }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .hm2 .hm-ht > b { font-size: clamp(24px, 3.6vw, 44px); white-space: nowrap; }
   .hm2 .hm-emb .dvb2.big { width: clamp(110px, 16vw, 180px); }
   .hm2 .hm-play { padding: 0 32px 0 24px !important; }
 }
 /* 23.11: звезда команды — 3D-игрок чеканит мяч (js/hero3d.js); пока модель не загрузилась — карточка */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .hm-star-3d { position: absolute; left: 50%; top: 46%; width: clamp(150px, 26vw, 230px); height: clamp(220px, 72vh, 330px); transform: translate(-50%, -50%); pointer-events: none; }
   .hm-star-3d:not(.on3d), .hm-star-r { display: none; }
   .hm-star:has(.on3d) { width: clamp(150px, 24vw, 220px); align-self: stretch; }
@@ -123,7 +123,7 @@
 .kick-flash { position: fixed; z-index: 9989; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff, rgba(198,255,61,.8) 40%, transparent 70%); animation: kickFl .4s ease-out forwards; }
 @keyframes kickFl { to { transform: scale(18); opacity: 0; } }
 /* 23.11: 3D-звезда только в своей колонке — не залезает на «Дивизион 10» и кнопку; надписи плиток не обрезаются */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .hm-star:has(.on3d) { width: clamp(120px, 17vw, 180px); }
   .hm-star-3d { left: 0 !important; width: 100% !important; transform: translateY(-50%) !important; overflow: hidden; }
   .hm2 .hm-t-tx b { white-space: normal !important; font-size: clamp(14px, 1.9vw, 20px) !important; overflow-wrap: anywhere; }

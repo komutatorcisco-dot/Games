@@ -9,7 +9,7 @@
 .cc.v2 .cc-up { position: absolute; left: 1.35em; top: 6.4em; z-index: 3; padding: .25em .6em; border-radius: .8em; background: linear-gradient(180deg, #d8ff6a, #6fbf10); color: #0b1a00;
   font: 900 1.5em/1 "Roboto Condensed", "Oswald", sans-serif; box-shadow: 0 .15em .4em rgba(0,0,0,.45), 0 0 .6em rgba(198,255,61,.6); }
 
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all { /* 19.12: новый вид и стоя, и лёжа (вертикальные правки — css/vert.css) */
   .fm-lime b { color: #d8ff6a; }
   .fm-btn.limeb { color: #0b1a00 !important; background: linear-gradient(180deg, #eaffa0, #8fe61e) !important; box-shadow: 0 0 14px rgba(198,255,61,.45); }
   .lm-sheet { position: fixed; inset: 0; z-index: 9600; display: grid; place-items: center; background: rgba(2,6,14,.72); opacity: 0; transition: opacity .25s; }
@@ -73,14 +73,14 @@
 .pz-pk { height: 100%; width: auto; aspect-ratio: 1; object-fit: cover; object-position: 50% 76%; }
 .pz-n { position: relative; font: 900 min(12vh, 56px)/1 "Inter Tight", sans-serif; color: #fff; text-shadow: 0 0 20px color-mix(in srgb, var(--rc) 70%, transparent); }
 .po-prize small { position: relative; font: 800 14px "Inter Tight", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--rc); }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .po.prize .po-stage { position: absolute; inset: calc(var(--top, 0px) + 24px) 0 calc(var(--fm-b, 0px) + 64px) 0; display: grid; place-items: center; z-index: 2; }
   body .po.prize .po-top, body.fcm-on .po.prize[data-phase] .po-top { display: none !important; }
   .po.prize .po-foot { position: absolute; left: 0; right: 0; bottom: calc(var(--fm-b, 0px) + 12px); display: grid; justify-items: center; z-index: 3; }
   .po.prize .po-take { width: min(320px, 60vw); }
 }
 /* главная: плитка «Мячи» вместо «Паки», пока есть неоткрытые мячи */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-balls { position: relative; overflow: hidden; background: radial-gradient(60% 70% at 60% 55%, rgba(198,255,61,.35), transparent 70%), linear-gradient(160deg, #13220c, #05080a) !important; box-shadow: inset 0 0 0 1.5px rgba(198,255,61,.5), 0 0 22px rgba(198,255,61,.25) !important; }
   .fm-balls.angry { background: radial-gradient(60% 70% at 60% 55%, rgba(255,59,59,.4), transparent 70%), linear-gradient(160deg, #2a0708, #070304) !important; box-shadow: inset 0 0 0 1.5px rgba(255,80,80,.6), 0 0 22px rgba(255,59,59,.3) !important; }
   .fm-balls::before { content: ''; position: absolute; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; transform: translate(-50%, -50%); background: repeating-conic-gradient(rgba(255,255,255,.08) 0 8deg, transparent 8deg 22deg); animation: lmSpin 18s linear infinite; pointer-events: none; }
@@ -93,7 +93,7 @@
   .po.angry .po-rays { filter: hue-rotate(-40deg) saturate(1.4); }
 }
 /* админка превью (js/fcm.js adminSheet) */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-prf.adm { display: grid; gap: 10px; width: min(640px, calc(100vw - 32px)); }
   .adm-g { display: grid; gap: 6px; } .adm-g > small { font: 800 11px "Inter Tight", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #9fb2cc; }
   .adm-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -105,7 +105,7 @@
 .po.angry2 .fpk-img { filter: hue-rotate(var(--ah, 120deg)) saturate(1.25); transition: filter .35s; }
 .po.angry2 .po-rays { filter: none; }
 .po.angry2 .po-bg { background: radial-gradient(70% 80% at 50% 55%, color-mix(in srgb, var(--rc) 45%, transparent), transparent 70%), #05070b !important; transition: background .35s; }
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   .fm-hl.n4 { grid-auto-rows: 52px !important; gap: 7px !important; } .fm-hl.n4 .fm-lt { height: 52px; }
   .fm-angry { background: radial-gradient(70% 70% at 50% 40%, rgba(63,217,74,.45), transparent 70%), linear-gradient(160deg, #0f2a10, #050805) !important; box-shadow: inset 0 0 0 1.5px rgba(63,217,74,.7), 0 0 14px rgba(63,217,74,.35) !important; }
   .fm-angry .fm-lt-i img { height: 30px; aspect-ratio: 1; width: auto; object-fit: cover; object-position: 50% 76%; filter: hue-rotate(120deg) saturate(1.25); animation: fpkBall 2s ease-in-out infinite; }

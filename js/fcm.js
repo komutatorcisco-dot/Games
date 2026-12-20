@@ -434,11 +434,12 @@ const FCM = (() => {
     // (с игроками так нельзя — карточки уехали бы с голов)
     if (focusI < 0 && !up) {
       const side = root.querySelector('.fm-tside'), topb = root.querySelector('.fm-top'), navb = root.querySelector('.fm-nav');
-      const L = (side ? side.getBoundingClientRect().right : 0) + 10, T = (topb ? topb.getBoundingClientRect().bottom : 0) + 4, B = (navb ? navb.getBoundingClientRect().top : innerHeight) - 6, R = innerWidth - 8;
+      const prt = innerHeight > innerWidth; // 19.12: стоя панель — полосой сверху, схема под ней во всю ширину
+      const L = prt ? 8 : (side ? side.getBoundingClientRect().right : 0) + 10, T = (prt && side ? side.getBoundingClientRect().bottom : topb ? topb.getBoundingClientRect().bottom : 0) + (prt ? 10 : 4), B = (navb ? navb.getBoundingClientRect().top : innerHeight) - 6, R = innerWidth - 8;
       const cw = 64, ch = 64 * 1.45 + 20; // ширина карточки и высота с подписью позиции
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       P.forEach((q) => { x0 = Math.min(x0, q.x - cw * q.k / 2); x1 = Math.max(x1, q.x + cw * q.k / 2); y0 = Math.min(y0, q.y - ch * 0.92 * q.k); y1 = Math.max(y1, q.y + ch * 0.08 * q.k + 16); });
-      const sc = Math.min(1, (R - L) / (x1 - x0), (B - T) / (y1 - y0));
+      const sc = Math.min(prt ? 1.7 : 1, (R - L) / (x1 - x0), (B - T) / (y1 - y0));
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, tx = Math.min(Math.max(cx, L + (x1 - x0) * sc / 2), R - (x1 - x0) * sc / 2), ty = Math.min(Math.max(cy, T + (y1 - y0) * sc / 2), B - (y1 - y0) * sc / 2);
       P.forEach((q) => { q.x = tx + (q.x - cx) * sc; q.y = ty + (q.y - cy) * sc; q.k *= sc; });
     }
@@ -446,7 +447,10 @@ const FCM = (() => {
     // слева от окна игрока; туда он плавно переезжает один раз (transition только у него)
     if (focusI >= 0) { const pi = root.querySelector('.fm-pinfo'), nav = root.querySelector('.fm-nav'), top = root.querySelector('.fm-top');
       const R = pi ? pi.getBoundingClientRect().left : innerWidth * 0.55, T = top ? top.getBoundingClientRect().bottom : 40, B = nav ? nav.getBoundingClientRect().top : innerHeight;
-      P.forEach((q) => { if (!q.sel) return; q.x = R / 2; q.k = Math.min(1.7, (B - T - 40) / (64 * 1.45 + 20)); q.y = T + (B - T) / 2 + (64 * 1.45 + 20) * q.k * 0.42; }); }
+      if (innerHeight > innerWidth) { // 19.12: стоя — карточка по центру между шапкой и окном игрока снизу
+        const B2 = pi ? pi.getBoundingClientRect().top : innerHeight * 0.6;
+        P.forEach((q) => { if (!q.sel) return; q.x = innerWidth / 2; q.k = Math.min(2.6, (B2 - T - 30) / (64 * 1.45 + 20)); q.y = T + (B2 - T) / 2 + (64 * 1.45 + 20) * q.k * 0.42; });
+      } else P.forEach((q) => { if (!q.sel) return; q.x = R / 2; q.k = Math.min(1.7, (B - T - 40) / (64 * 1.45 + 20)); q.y = T + (B - T) / 2 + (64 * 1.45 + 20) * q.k * 0.42; }); }
     P.forEach((q) => { q.el.classList.toggle('pin', q.sel && focusI >= 0 && !!q.el.style.transform); // нет прежнего места — встаёт сразу, без полёта из угла
       q.el.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px) translate(-50%, ${up && q.on ? -100 : -92}%) scale(${q.k.toFixed(3)})`;
       q.el.style.zIndex = String(Math.round(1000 - q.d)); q.el.classList.toggle('hid', !!(up && q.sel)); });
@@ -937,7 +941,7 @@ const FCM = (() => {
     document.body.appendChild(bgHost);
     document.body.appendChild(root);
     document.body.classList.toggle('fcm-on', on());
-    const land = window.matchMedia ? matchMedia('(orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px)') : { matches: true };
+    const land = { matches: true }; // 19.12: новый вид и стоя
     const shown = () => on() && land.matches && (!document.body.dataset.scr || document.body.dataset.scr === 'hub') && !(typeof Modal !== 'undefined' && Modal.isOpen);
     if (typeof Arena3D !== 'undefined') Arena3D.backdrop(bgHost, shown).then((b) => {
       if (b) { bg3 = b; b.view(tab, true); document.body.classList.add('fm3d'); render(); }
