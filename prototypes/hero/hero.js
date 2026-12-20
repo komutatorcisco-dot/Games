@@ -66,7 +66,7 @@
     const dot = (cx, cz) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), lineM); m.rotation.x = -Math.PI / 2; m.position.set(cx, Y, cz); scene.add(m); };
     rect(-HW, 0, HW * 2, 52.5); rect(-20.16, 0, 40.32, 16.5); rect(-9.16, 0, 18.32, 5.5); dot(0, 11); dot(0, 52.5);
     // RingGeometry лежит в плоскости XY; после поворота на −90° по X угол θ смотрит: 0 — вдоль +x, π/2 — к −z (к воротам)
-    const a = Math.acos(5.5 / 9.15); arc(0, 11, 9.15, -Math.PI / 2 - (Math.PI / 2 - a), -Math.PI / 2 + (Math.PI / 2 - a));
+    const a = Math.acos(5.5 / 9.15); arc(0, 11, 9.15, -Math.PI / 2 - a, -Math.PI / 2 + a); // концы ровно на линии штрафной (z = 16,5)
     arc(0, 52.5, 9.15, 0, Math.PI); arc(-HW, 0, 1, -Math.PI / 2, 0); arc(HW, 0, 1, Math.PI, Math.PI * 1.5);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 12, HL + 12), grassMat); m.rotation.x = -Math.PI / 2; m.position.set(0, 0, HL / 2); m.receiveShadow = true; scene.add(m);
     const g = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0x163a1d, roughness: 1, envMapIntensity: 0.15 })); g.rotation.x = -Math.PI / 2; g.position.set(0, -0.03, 60); g.receiveShadow = true; scene.add(g);
@@ -127,22 +127,53 @@
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 40), new THREE.MeshBasicMaterial({ color: 0xc6ff3d, transparent: true, opacity: 0.85, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring);
 
-  // ---------- игроки ----------
-  let G = null; // модель игрока (PlayerKit)
-  const KIT = { us: { pattern: 'plain', c1: '#c6ff3d', c2: '#0a1a00', shorts: '#0a1a00', socks: '#c6ff3d' }, them: { pattern: 'stripes', c1: '#d8263c', c2: '#ffffff', shorts: '#ffffff', socks: '#d8263c' }, gk: { pattern: 'plain', c1: '#ffd23c', c2: '#111111', shorts: '#111111', socks: '#ffd23c' } };
-  function man(team, i) {
-    let p;
-    if (G) { p = PlayerKit.make(G, PlayerKit.random ? PlayerKit.random(team.length * 31 + i * 7, PlayerKit.kit(KIT[team]), team === 'gk' ? 'ВРТ' : 'ЦП') : PlayerKit.kit(KIT[team]), 'stand'); PlayerKit.play(p, team === 'gk' ? 'gk_idle' : 'idle', { fade: 0, loop: true }) || PlayerKit.play(p, 'stand', { fade: 0 }); }
-    else { p = new THREE.Group(); const b = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.3, 1.1, 4, 8) : new THREE.CylinderGeometry(0.3, 0.3, 1.7, 10), new THREE.MeshStandardMaterial({ color: KIT[team].c1 })); b.position.y = 0.9; p.add(b); }
-    p.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-    if (p.userData.lod) p.userData.lod.pin = true;
-    scene.add(p); return p;
+  // ---------- игроки: модель матча 3 на 3 (Mixamo Ch38, ../shot/assets/player.glb) с записанными движениями ----------
+  // Форма перекрашивается умножением цвета футболки, шорт и гетр (складки из текстуры остаются). Движения с перемещением
+  // (разбег, сейв) сделаны «на месте»: перемещение таза вынуто, игрока двигаем сами — так он точно приходит к мячу.
+  let C = null; // { scene, clips: {имя: клип}, hit: {имя: {t, d}} }
+  const KIT = { us: { shirt: '#c6ff3d', shorts: '#16241a', socks: '#c6ff3d' }, them: { shirt: '#d8263c', shorts: '#f2f2f2', socks: '#d8263c' }, gk: { shirt: '#ffd23c', shorts: '#1a1d26', socks: '#ffd23c' } };
+  const PART = { Ch38_Shirt: 'shirt', Ch38_Shorts: 'shorts', Ch38_Socks: 'socks' };
+  async function loadCh38() {
+    await PlayerKit.load('../../'); // загрузчики GLTF и SkeletonUtils
+    const { MeshoptDecoder } = await import('../balotelli/vendor/meshopt_decoder.module.js'); await MeshoptDecoder.ready;
+    const g = await new Promise((ok, bad) => new THREE.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('../shot/assets/player.glb', ok, undefined, bad));
+    const src = (n) => g.animations.find((a) => a.name === n);
+    const inPlace = (c, axes) => { c = c.clone(); const hp = c.tracks.find((t) => /Hips\.position$/.test(t.name)); if (hp) { const v = hp.values; for (let i = 3; i < v.length; i += 3) axes.forEach((k) => { v[i + k] = v[k]; }); } return c; };
+    const fwd = (c, t) => { const hp = c.tracks.find((tr) => /Hips\.position$/.test(tr.name)), T = hp.times, v = hp.values; let i = T.findIndex((x) => x >= t); if (i < 0) i = T.length - 1; return (v[i * 3 + 1] - v[1]) * 0.01; };
+    const clips = {}, hit = {};
+    const add = (name, from, axes) => { const c = src(from); if (c) { clips[name] = inPlace(c, axes); clips[name].name = name; } return c; };
+    add('idle', 'soccer_idle', [0, 1]); add('gk_idle', 'goalkeeper_idle', [0, 1]) || add('gk_idle', 'soccer_idle', [0, 1]);
+    const st = add('strike', 'strike_foward_jog', [0, 1]); if (st) hit.strike = { t: 0.48, d: fwd(st, 0.48) };
+    add('pass', 'kick_soccerball_2', [0, 1]); hit.pass = { t: 0.44, d: 0 };
+    add('receive', 'receive_soccerball', [0, 1]); add('jog', 'jog_forward', [0, 1]);
+    add('dive', 'goalkeeper_diving_save', [0, 1]); hit.dive = { t: 0.8 };
+    g.scene.traverse((o) => { if (o.isMesh) { o.material.metalness = 0; o.material.metalnessMap = null; o.material.roughness = 0.75; o.material.envMapIntensity = 0.6; } });
+    C = { scene: g.scene, clips, hit };
   }
-  const play = (p, n, o) => { if (G && p.userData.mixer) PlayerKit.play(p, n, Object.assign({ fade: 0.15 }, o)); };
+  function man(team, i) {
+    const p = new THREE.Group();
+    if (C) {
+      const m = THREE.SkeletonUtils.clone(C.scene), kit = KIT[team];
+      m.traverse((o) => { if (!o.isMesh) return; o.material = o.material.clone(); const part = PART[o.name]; if (part) o.material.color.set(kit[part]); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; });
+      p.add(m); p.userData.model = m; p.userData.mixer = new THREE.AnimationMixer(m); p.userData.act = {};
+      anim(p, team === 'gk' ? 'gk_idle' : 'idle', { loop: true, fade: 0, at: (i * 1.7) % 5 });
+    } else { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 10), new THREE.MeshStandardMaterial({ color: KIT[team].shirt })); b.position.y = 0.9; b.castShadow = true; p.add(b); }
+    p.userData.team = team; scene.add(p); return p;
+  }
+  // включить движение: плавный переход от прежнего; once — после конца вернуться к стойке
+  function anim(p, name, { loop = false, fade = 0.15, at = 0, speed = 1 } = {}) {
+    const mx = p.userData.mixer; if (!mx || !C.clips[name]) return null;
+    const A = p.userData.act[name] || (p.userData.act[name] = mx.clipAction(C.clips[name]));
+    const prev = p.userData.cur; A.reset(); A.time = at; A.timeScale = speed; A.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); A.clampWhenFinished = true; A.enabled = true; A.play();
+    if (prev && prev !== A) { if (fade) prev.crossFadeTo(A, fade, false); else prev.stop(); }
+    p.userData.cur = A; p.userData.back = loop ? 0 : (C.clips[name].duration - at) / speed; return A;
+  }
+  const idleOf = (p) => (p.userData.team === 'gk' ? 'gk_idle' : 'idle');
+  const play = (p, n, o) => (C ? anim(p, n, o) : null);
 
   // ---------- состояние уровня ----------
   let L = null, us = [], them = [], gk = null, holder = 0, passes = 0, phase = 'aim', flight = null, gkDive = null, lvI = 0;
-  function clearLevel() { [...us, ...them, gk].forEach((p) => { if (p) { scene.remove(p); if (G && PlayerKit.dispose) PlayerKit.dispose(p); } }); us = []; them = []; gk = null; }
+  function clearLevel() { [...us, ...them, gk].forEach((p) => { if (p) { scene.remove(p); if (p.userData.mixer) p.userData.mixer.stopAllAction(); } }); us = []; them = []; gk = null; }
   function start(i) {
     clearLevel(); lvI = i; L = LEVELS[i]; passes = 0; phase = 'aim'; flight = null; gkDive = null; holder = 0;
     L.a.forEach(([x, z], k) => { const p = man('us', k); p.position.set(x, 0, z); us.push(p); });
@@ -161,7 +192,7 @@
     them.forEach((p) => p.lookAt(b.x, 0, b.z));
     gk.lookAt(b.x, 0, b.z);
   }
-  function putBall() { const p = us[holder].position; ball.position.set(p.x + 0.1, R, p.z - 0.55); ring.position.set(p.x, 0.02, p.z); ring.visible = true; }
+  function putBall() { const p = us[holder].position; ball.position.set(p.x + 0.12, R, p.z - 0.5); ring.position.set(p.x, 0.02, p.z); ring.visible = true; }
 
   // ---------- камера: за спиной атаки, ворота сверху ----------
   const camP = new THREE.Vector3(), camL = new THREE.Vector3();
@@ -171,7 +202,7 @@
   function camFor() {
     const b = phase === 'fly' ? ball.position : us[holder].position;
     const pts = [new THREE.Vector3(b.x, 0, b.z + 2.2), new THREE.Vector3(b.x, 1.8, b.z), new THREE.Vector3(-GW - 1, GH, -1), new THREE.Vector3(GW + 1, GH, -1)];
-    us.forEach((p) => { if (p.position.z <= b.z + 1 && Math.hypot(p.position.x - b.x, p.position.z - b.z) < 26) pts.push(new THREE.Vector3(p.position.x, 1.8, p.position.z), new THREE.Vector3(p.position.x, 0, p.position.z + 1)); });
+    us.forEach((p) => { if (p.position.z <= b.z + 1 && Math.hypot(p.position.x - b.x, p.position.z - b.z) < 40) pts.push(new THREE.Vector3(p.position.x, 1.8, p.position.z), new THREE.Vector3(p.position.x, 0, p.position.z + 1)); });
     const c = pts.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / pts.length); c.y = 0;
     fitCam.copy(cam); const pitch = THREE.MathUtils.degToRad(36);
     // направление атаки: от мяча к воротам (на угловом — вдоль линии ворот), с примесью «прямо к воротам»
@@ -237,20 +268,31 @@
   }
   function release(P0) {
     let P = smooth(P0); const end = P[P.length - 1], m = mateAt(end);
-    if (m >= 0) { P[P.length - 1] = new THREE.Vector3(us[m].position.x, 0, us[m].position.z - 0.5); return fly(P, { kind: 'pass', to: m }); }
+    if (m >= 0) { P[P.length - 1] = new THREE.Vector3(us[m].position.x, 0, us[m].position.z - 0.5); return kick(P, { kind: 'pass', to: m }); }
     // удар: линию продолжаем по её последнему направлению до линии ворот
     const a = P[Math.max(0, P.length - 4)], dir = end.clone().sub(a); dir.y = 0;
     if (dir.z >= -0.05) { tip('Веди линию к воротам или к партнёру'); return; }
     if (passes < L.need) { tip(`Сначала пас партнёру (${L.need - passes})`); return; }
     dir.normalize(); const ext = end.clone(); let guard = 0; while (ext.z > -1.5 && guard++ < 400) { ext.addScaledVector(dir, 0.5); P.push(ext.clone()); }
-    fly(P, { kind: 'shot' });
+    kick(P, { kind: 'shot' });
+  }
+  // разбег и удар: игрок встаёт за мячом по направлению линии и в момент касания ногой мяч улетает
+  let kickS = null;
+  function kick(P, how) {
+    phase = 'kick'; ring.visible = false;
+    const p = us[holder], b = new THREE.Vector3(ball.position.x, 0, ball.position.z), k = P.findIndex((v) => v.distanceTo(b) > 1.2), dir = (k > 0 ? P[k] : P[P.length - 1]).clone().sub(b); dir.y = 0; dir.normalize();
+    const name = how.kind === 'shot' ? 'strike' : 'pass', H = C && C.hit[name] ? C.hit[name] : { t: 0.25, d: 0 };
+    const reach = how.kind === 'shot' ? 0.42 : 0.5, from = b.clone().addScaledVector(dir, -(H.d + reach)), to = b.clone().addScaledVector(dir, -reach);
+    p.position.copy(from); p.lookAt(p.position.x + dir.x, 0, p.position.z + dir.z);
+    play(p, name, { fade: 0.08 });
+    kickS = { t: 0, hit: H.t, from, to, p, P, how };
+    if (how.kind === 'pass') us[how.to].lookAt(b.x, 0, b.z); // принимающий заранее разворачивается к мячу
   }
   function fly(P, how) {
-    phase = 'fly'; ring.visible = false;
+    phase = 'fly'; ring.visible = false; kickS = null;
     let len = 0; const cum = [0]; for (let i = 1; i < P.length; i++) { len += P[i].distanceTo(P[i - 1]); cum.push(len); }
     const speed = how.kind === 'shot' ? 26 : len > 22 ? 19 : 15, lob = how.kind === 'pass' && len > 22;
     flight = { P, cum, len, t: 0, dur: len / speed, how, lob, cut: null };
-    play(us[holder], how.kind === 'shot' ? 'strike' : 'pass', { at: 0.1 });
     // перехват: соперник рядом с линией (навес — только у самого конца)
     for (const o of them) for (let i = 0; i < P.length; i++) {
       const d = Math.hypot(P[i].x - o.position.x, P[i].z - o.position.z), frac = cum[i] / len;
@@ -267,6 +309,7 @@
     }
   }
   function tick(dt) {
+    if (phase === 'kick' && kickS) { const K = kickS; K.t += dt; const w = Math.min(1, K.t / K.hit); K.p.position.lerpVectors(K.from, K.to, w); if (K.t >= K.hit) { fly(K.P, K.how); } return; }
     if (phase !== 'fly' || !flight) return;
     const F = flight; F.t += dt; let s = Math.min(F.len, (F.t / F.dur) * F.len);
     if (F.cut && s >= F.cut.at) { s = F.cut.at; return end('cut'); }
@@ -275,7 +318,7 @@
     const u = s / F.len;
     ball.position.y = R + (F.lob ? Math.sin(Math.PI * u) * Math.min(6, F.len * 0.16) : F.how.kind === 'shot' ? Math.sin(Math.PI * Math.min(1, u * 0.9)) * 1.1 + u * 0.6 : 0);
     ball.rotation.x -= dt * 18;
-    if (gkDive) { const g = gkDive, w = Math.max(0, Math.min(1, (F.t - g.t0) / (g.t1 - g.t0))); gk.position.x = g.from + (g.to - g.from) * (1 - Math.pow(1 - w, 2)); if (w > 0.05 && !g.anim) { g.anim = true; play(gk, 'gk_dive', { at: 0.2 }); } }
+    if (gkDive) { const g = gkDive, w = Math.max(0, Math.min(1, (F.t - g.t0) / (g.t1 - g.t0))); gk.position.x = g.from + (g.to - g.from) * (1 - Math.pow(1 - w, 2)); if (!g.anim && C && F.t >= g.t1 - C.hit.dive.t * 0.75) { g.anim = true; const m = gk.userData.model; if (m) m.scale.x = (g.to - g.from) * (gk.getWorldDirection(new THREE.Vector3()).z > 0 ? 1 : -1) < 0 ? -1 : 1; play(gk, 'dive', { at: 0.25, speed: 1.25 }); } }
     if (F.how.kind === 'shot' && ball.position.z <= 0.2) {
       const gx = ball.position.x;
       if (Math.abs(gx) > GW) return end('wide');
@@ -286,7 +329,7 @@
   }
   function end(r) {
     const F = flight; flight = null;
-    if (r === 'recv') { holder = F.how.to; passes++; phase = 'aim'; play(us[holder], 'receive', { at: 0 }); faceAll(); putBall(); tip(passes < L.need ? `Ещё пас (${L.need - passes})` : 'Теперь бей по воротам'); return; }
+    if (r === 'recv') { holder = F.how.to; passes++; phase = 'aim'; play(us[holder], 'receive', { at: 0.15, speed: 1.2 }); faceAll(); putBall(); tip(passes < L.need ? `Ещё пас (${L.need - passes})` : 'Теперь бей по воротам'); return; }
     phase = 'over';
     if (r === 'goal') { ball.position.z = -1.2; flash('ГОЛ!', '#c6ff3d'); setTimeout(() => result(true), 1100); return; }
     flash(r === 'save' ? 'СЕЙВ' : r === 'cut' ? 'ПЕРЕХВАТ' : 'МИМО', '#ff4f66'); setTimeout(() => result(false, r), 1100);
@@ -316,13 +359,13 @@
   // ---------- цикл ----------
   let last = performance.now();
   function loop(now) {
-    requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    tick(dt); [...us, ...them, gk].forEach((p) => { if (p && p.userData.mixer) p.userData.mixer.update(dt); });
+    requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000) * (window.__slow || 1); last = now; // __slow — замедление для проверки
+    tick(dt); [...us, ...them, gk].forEach((p) => { if (!p || !p.userData.mixer) return; p.userData.mixer.update(dt); if (p.userData.back > 0) { p.userData.back -= dt; if (p.userData.back <= 0.2 && !(p === gk && phase === 'over')) { p.userData.back = 0; anim(p, idleOf(p), { loop: true, fade: 0.25 }); } } });
     ring.scale.setScalar(1 + Math.sin(now / 250) * 0.08);
     if (L) frameCam(false);
     ren.render(scene, cam);
   }
-  window.__hero = { start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), release: (pts) => release(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))) };
+  window.__hero = { dbg: () => [...us, ...them].map((p) => { const v = new THREE.Vector3(); let n = 0, vis = 0, bb = new THREE.Box3(); p.traverse((o) => { if (o.isMesh) { n++; if (o.visible) vis++; } }); p.getWorldPosition(v); const hips = p.getObjectByName('Hips'); const h = new THREE.Vector3(); if (hips) hips.getWorldPosition(h); return [p.userData.team, v.toArray().map((x) => +x.toFixed(1)), h.toArray().map((x) => +x.toFixed(1)), n, vis]; }), start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), release: (pts) => release(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))) };
   // модель игроков грузится — пока карта уровней
-  PlayerKit.load('../../').then((g) => { G = g; }).catch(() => { G = null; }).then(() => { showMap(); requestAnimationFrame(loop); });
+  loadCh38().catch((e) => { console.warn('player.glb', e); C = null; }).then(() => { showMap(); requestAnimationFrame(loop); });
 })();
