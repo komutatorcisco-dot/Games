@@ -212,7 +212,8 @@ const FCM = (() => {
       <div class="hm-r">
         <button class="hm-t ${T.c}" ${T.a}><span class="hm-t-art"><img class="pl-ball" src="${T.img}" alt=""></span><span class="hm-t-tx"><small>${T.s}</small><b>${T.t}</b></span>${T.n ? `<em class="hm-n">${T.n}</em>` : ''}</button>
         <button class="hm-t lg" data-fm-tab="league"><span class="hm-t-art"><span class="hm-lg-pl">${lgP ? `<small>место</small><b>${lgP}</b>` : '<b>🏆</b>'}</span></span><span class="hm-t-tx"><small>Неделя · награды</small><b>Лига канала</b></span>${lgPrize ? '<em class="hm-n">!</em>' : ''}</button>
-        <button class="hm-t mini" data-fm-go="modes:guess"><span class="hm-t-art col">${GM.map((g) => `<img src="${g}" alt="">`).join('')}</span><span class="hm-t-tx"><small>48 игр</small><b>Мини-игры</b></span></button>
+        <button class="hm-t hero" data-fm-mode="hero"><span class="hm-t-art"><img class="pl-ball" src="img/packs/pk3-360.webp?v=b5" alt=""></span><span class="hm-t-tx"><small>Новое</small><b>Голевой момент</b></span><em class="hm-n">NEW</em></button>
+        <button class="hm-t mini" data-fm-tab="modes"><span class="hm-t-art col">${GM.map((g) => `<img src="${g}" alt="">`).join('')}</span><span class="hm-t-tx"><small>48 игр</small><b>Мини-игры</b></span></button>
       </div>
     </div>`;
   }
@@ -765,7 +766,7 @@ const FCM = (() => {
     const el = document.createElement('div'); el.className = 'fm-sheet fm-adm';
     const draw = () => { const R = Rewards.S(); el.innerHTML = `<div class="fm-prf adm">
         <div class="fm-pf-me"><span class="fm-ava big">🛠</span><span><b>Админка</b><small>Меняет только твой аккаунт · проверочный сервер</small></span></div>
-        <div class="adm-g"><small>Трофеи</small><div class="adm-row"><button class="fm-btn" data-adm="tro:-1000">−1000</button><input id="adm-tro" type="number" min="0" max="15000" step="100" value="${R.trophies}"><button class="fm-btn" data-adm="tro:1000">+1000</button><button class="fm-btn gold" data-adm="tro-save">Сохранить</button></div></div>
+        <div class="adm-g"><small>Трофеи</small><button class="fm-btn gold" data-adm="tro-max" style="width:100%;margin-bottom:6px">Все трофеи (15 000)</button><div class="adm-row"><button class="fm-btn" data-adm="tro:-1000">−1000</button><input id="adm-tro" type="number" min="0" max="15000" step="100" value="${R.trophies}"><button class="fm-btn" data-adm="tro:1000">+1000</button><button class="fm-btn gold" data-adm="tro-save">Сохранить</button></div></div>
         <div class="adm-g"><small>Выдать себе</small><div class="adm-row">
           <button class="fm-btn" data-adm="coins">${coin} +10 000</button><button class="fm-btn limeb" data-adm="lime">${Lime.ico()} +1 000</button>
           <button class="fm-btn" data-adm="balls">Мяч-дроп +5</button><button class="fm-btn" data-adm="angry">Злой мяч +3</button><button class="fm-btn" data-adm="pass">Пропуск +5 ур.</button></div></div>
@@ -779,6 +780,7 @@ const FCM = (() => {
       if (a.startsWith('tro:')) { inp.value = Math.max(0, Math.min(15000, (+inp.value || 0) + +a.split(':')[1])); return; }
       b.disabled = true;
       try {
+        if (a === 'tro-max') { inp.value = 15000; const r = await Eco.post('a_tro', { tro: 15000 }); if (!r || !r.ok) throw new Error(r && r.error); Rewards.S().trophies = r.tro; Store.save(); toast(`Трофеи: ${r.tro}`); }
         if (a === 'tro-save') { const r = await Eco.post('a_tro', { tro: +inp.value || 0 }); if (!r || !r.ok) throw new Error(r && r.error); Rewards.S().trophies = r.tro; Store.save(); toast(`Трофеи: ${r.tro}`); }
         if (a === 'coins' || a === 'lime') { const r = await Eco.post('a_give', a === 'coins' ? { coins: 10000 } : { lime: 1000 }); if (!r || !r.ok) throw new Error(r && r.error); Eco.apply(r); toast('Готово'); }
         if (a === 'balls') { Rewards.S().pending = (Rewards.S().pending || 0) + 5; Store.save(); toast('+5 мяч-дропов — открой на главной'); }
