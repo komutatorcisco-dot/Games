@@ -248,6 +248,7 @@ const FCM = (() => {
   // плашка футбола запускает режим, плашка разделов (Угадай, Викторины…) открывает его игры. Назад — снова сюда.
   const PLATES = [
     { go: 'data-fm-mode="3"', t: 'Матч 3 на 3', d: 'Против ботов · 2 минуты', img: 'img/fcm/plate-three.webp?v=2', c: '#2b6cff' },
+    { go: 'data-fm-mode="hero"', t: 'Голевой момент', d: 'Новое · рисуй пас пальцем', img: 'img/fcm/plate-mom.webp?v=2', c: '#ffd23c' },
     { go: 'data-fm-mode="mom"', t: 'Моменты', d: 'Забей в коротких атаках', img: 'img/fcm/plate-mom.webp?v=2', c: '#c6ff3d' },
     { go: 'data-fm-mode="4"', t: 'Матч 4 на 4', d: 'Трое в поле и вратарь', img: 'img/fcm/plate-eleven.webp?v=2', c: '#19d3b0' },
     { go: 'data-act="xdraft"', t: 'Драфт', d: 'Собери состав и пройди турнир', img: 'img/fcm/plate-draft.webp?v=2', c: '#b98bff' },
@@ -301,6 +302,7 @@ const FCM = (() => {
   }
   function startMode(id) {
     if (id === 'mgr') return Squad.play();
+    if (id === 'hero') { location.href = 'prototypes/hero/index.html?from=game'; return; } // 20.12: прототип «Голевой момент»
     if (id === 'train') return App.openFootball('fk', 'basics');
     const d = Store.d; if (!d.fb || typeof d.fb !== 'object') d.fb = {};
     d.fb.fmt = id === 'mom' ? 'mom' : +id; Store.save();

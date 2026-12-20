@@ -145,7 +145,7 @@
     add('idle', 'soccer_idle', [0, 1]); add('gk_idle', 'goalkeeper_idle', [0, 1]) || add('gk_idle', 'soccer_idle', [0, 1]);
     const st = add('strike', 'strike_foward_jog', [0, 1]); if (st) hit.strike = { t: 0.48, d: fwd(st, 0.48) };
     add('pass', 'kick_soccerball_2', [0, 1]); hit.pass = { t: 0.44, d: 0 };
-    add('receive', 'receive_soccerball', [0, 1]); add('jog', 'jog_forward', [0, 1]);
+    add('receive', 'receive_soccerball', [0, 1]); add('jog', 'jog_forward', [0, 1]); add('slide', 'soccer_tackle', [0, 1, 2]) || add('slide', 'soccer_tackle_2', [0, 1, 2]);
     add('dive', 'goalkeeper_diving_save', [0, 1]); hit.dive = { t: 0.8 };
     g.scene.traverse((o) => { if (o.isMesh) { o.material.metalness = 0; o.material.metalnessMap = null; o.material.roughness = 0.75; o.material.envMapIntensity = 0.6; } });
     C = { scene: g.scene, clips, hit };
@@ -171,11 +171,54 @@
   const idleOf = (p) => (p.userData.team === 'gk' ? 'gk_idle' : 'idle');
   const play = (p, n, o) => (C ? anim(p, n, o) : null);
 
+  // ---------- звук: синтез WebAudio (без файлов) — удар, пас, сетка, свисток, рёв трибун ----------
+  const SFX = (() => {
+    let ac = null, noiseB = null, crowd = null;
+    const ctx = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); const n = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; noiseB = n; } if (ac.state === 'suspended') ac.resume(); return ac; };
+    const noise = (a, t, dur, f0, f1, q, vol, type = 'bandpass') => { const s = a.createBufferSource(); s.buffer = noiseB; const f = a.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(f); f.connect(g); g.connect(a.destination); s.start(t, Math.random()); s.stop(t + dur + 0.05); };
+    const tone = (a, t, dur, f0, f1, vol, type = 'sine') => { const o = a.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.05); };
+    return {
+      unlock: () => ctx(),
+      kick(power = 1) { const a = ctx(); if (!a) return; const t = a.currentTime; tone(a, t, 0.16, 150 * power + 60, 45, 0.9 * power); noise(a, t, 0.07, 2600, 700, 1.2, 0.5 * power); noise(a, t, 0.03, 6000, 3000, 0.8, 0.25); },
+      net() { const a = ctx(); if (!a) return; const t = a.currentTime; noise(a, t, 0.45, 5200, 900, 0.7, 0.35); noise(a, t + 0.04, 0.3, 1800, 600, 1, 0.25); },
+      whistle() { const a = ctx(); if (!a) return; const t = a.currentTime; [0, 0.32].forEach((d, i) => { const o = a.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(2900, t + d); const l = a.createOscillator(); l.frequency.value = 38; const lg = a.createGain(); lg.gain.value = 90; l.connect(lg); lg.connect(o.frequency); const g = a.createGain(); g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.22, t + d + 0.02); g.gain.setValueAtTime(0.22, t + d + (i ? 0.5 : 0.2)); g.gain.linearRampToValueAtTime(0, t + d + (i ? 0.56 : 0.25)); o.connect(g); g.connect(a.destination); o.start(t + d); l.start(t + d); o.stop(t + d + 0.6); l.stop(t + d + 0.6); }); },
+      roar(big = true) { const a = ctx(); if (!a) return; const t = a.currentTime, dur = big ? 3.4 : 1.4; const s = a.createBufferSource(); s.buffer = noiseB; s.loop = true; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.6; const f2 = a.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = 2400;
+        const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(big ? 0.55 : 0.18, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(f); f.connect(f2); f2.connect(g); g.connect(a.destination); s.start(t); s.stop(t + dur + 0.1); },
+      groan() { const a = ctx(); if (!a) return; const t = a.currentTime; noise(a, t, 1.2, 500, 260, 0.8, 0.28); },
+    };
+  })();
+  addEventListener('pointerdown', () => SFX.unlock(), { once: true });
+
+  // ---------- празднование гола: автор бежит к угловому флажку и скользит на коленях, партнёры бегут к нему, конфетти ----------
+  let cele = null;
+  function celebrate() {
+    const p = us[holder], side = ball.position.x >= 0 ? 1 : -1, spot = new THREE.Vector3(side * 18, 0, 9);
+    cele = { t: 0, p, spot, slid: false, from: p.position.clone() };
+    p.lookAt(spot.x, 0, spot.z); play(p, 'jog', { loop: true, fade: 0.2, speed: 1.35 });
+    us.forEach((m) => { if (m === p) return; m.userData.celeFrom = m.position.clone(); m.lookAt(spot.x, 0, spot.z); play(m, 'jog', { loop: true, fade: 0.25, speed: 1.2 }); });
+    them.forEach((o) => { if (o.userData.model) play(o, 'idle', { loop: true, fade: 0.3, speed: 0.6 }); });
+    confetti();
+  }
+  function celeTick(dt) {
+    if (!cele) return; const c = cele; c.t += dt;
+    const runT = 1.6, k = Math.min(1, c.t / runT), to = c.spot.clone().addScaledVector(c.spot.clone().sub(c.from).normalize(), -1.8);
+    if (!c.slid) { c.p.position.lerpVectors(c.from, to, k); if (k >= 1) { c.slid = true; play(c.p, 'slide', { fade: 0.1 }); c.slideFrom = c.p.position.clone(); } }
+    else { const s = Math.min(1, (c.t - runT) / 0.7); c.p.position.lerpVectors(c.slideFrom, c.spot, 1 - Math.pow(1 - s, 2)); }
+    us.forEach((m) => { if (m === c.p || !m.userData.celeFrom) return; const d = m.userData.celeFrom.distanceTo(c.spot), w = Math.min(1, c.t * 6.5 / Math.max(1, d - 2.2)); m.position.lerpVectors(m.userData.celeFrom, c.spot.clone().add(new THREE.Vector3((m.userData.celeFrom.x > c.spot.x ? 1 : -1) * 1.4, 0, 1.2)), w); if (w >= 1 && !m.userData.celeStop) { m.userData.celeStop = true; m.lookAt(c.spot.x, 0, c.spot.z); play(m, 'idle', { loop: true, fade: 0.3, speed: 1.6 }); } });
+  }
+  function confetti() {
+    const cv = $('#conf'), x = cv.getContext('2d'), W = cv.width = innerWidth * devicePixelRatio, H = cv.height = innerHeight * devicePixelRatio, C2 = ['#c6ff3d', '#ffd23c', '#ffffff', '#2f5bd8', '#d8263c'];
+    const ps = Array.from({ length: 160 }, () => ({ x: W * (0.2 + Math.random() * 0.6), y: H * 0.42, vx: (Math.random() - 0.5) * 18, vy: -8 - Math.random() * 16, r: 4 + Math.random() * 6, c: C2[(Math.random() * C2.length) | 0], a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4 }));
+    let t0 = performance.now();
+    const step = (now) => { const t = (now - t0) / 1000; x.clearRect(0, 0, W, H); ps.forEach((p) => { p.vy += 0.55; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.r, -p.r * 0.4, p.r * 2, p.r * 0.8); x.restore(); }); if (t < 2.6) requestAnimationFrame(step); else x.clearRect(0, 0, W, H); };
+    requestAnimationFrame(step);
+  }
+
   // ---------- состояние уровня ----------
   let L = null, us = [], them = [], gk = null, holder = 0, passes = 0, phase = 'aim', flight = null, gkDive = null, lvI = 0;
   function clearLevel() { [...us, ...them, gk].forEach((p) => { if (p) { scene.remove(p); if (p.userData.mixer) p.userData.mixer.stopAllAction(); } }); us = []; them = []; gk = null; }
   function start(i) {
-    clearLevel(); lvI = i; L = LEVELS[i]; passes = 0; phase = 'aim'; flight = null; gkDive = null; holder = 0;
+    clearLevel(); cele = null; lvI = i; L = LEVELS[i]; passes = 0; phase = 'aim'; flight = null; gkDive = null; holder = 0;
     L.a.forEach(([x, z], k) => { const p = man('us', k); p.position.set(x, 0, z); us.push(p); });
     L.o.forEach(([x, z], k) => { const p = man('them', k); p.position.set(x, 0, z); them.push(p); });
     gk = man('gk', 0); gk.position.set(0, 0, 0.8);
@@ -218,9 +261,10 @@
     scene.fog.near = d * 1.4; scene.fog.far = d * 3.5;
     return { P: fitCam.position.clone(), L: c };
   }
+  function celeCam() { const c = cele.p.position, L2 = new THREE.Vector3(c.x, 0.9, c.z); return { P: new THREE.Vector3(c.x * 0.7, 4.2, c.z + 8.5), L: L2 }; }
   function frameCam(snap) {
-    const T = camFor();
-    if (snap) { camP.copy(T.P); camL.copy(T.L); } else { camP.lerp(T.P, 0.04); camL.lerp(T.L, 0.04); }
+    const T = cele ? celeCam() : camFor();
+    const kk = cele ? 0.14 : 0.04; if (snap) { camP.copy(T.P); camL.copy(T.L); } else { camP.lerp(T.P, kk); camL.lerp(T.L, kk); }
     cam.position.copy(camP); cam.lookAt(camL);
   }
   function size() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 40; cam.updateProjectionMatrix(); ink.width = w * devicePixelRatio; ink.height = h * devicePixelRatio; }
@@ -309,7 +353,7 @@
     }
   }
   function tick(dt) {
-    if (phase === 'kick' && kickS) { const K = kickS; K.t += dt; const w = Math.min(1, K.t / K.hit); K.p.position.lerpVectors(K.from, K.to, w); if (K.t >= K.hit) { fly(K.P, K.how); } return; }
+    if (phase === 'kick' && kickS) { const K = kickS; K.t += dt; const w = Math.min(1, K.t / K.hit); K.p.position.lerpVectors(K.from, K.to, w); if (K.t >= K.hit) { SFX.kick(K.how.kind === 'shot' ? 1 : 0.6); fly(K.P, K.how); } return; }
     if (phase !== 'fly' || !flight) return;
     const F = flight; F.t += dt; let s = Math.min(F.len, (F.t / F.dur) * F.len);
     if (F.cut && s >= F.cut.at) { s = F.cut.at; return end('cut'); }
@@ -331,7 +375,8 @@
     const F = flight; flight = null;
     if (r === 'recv') { holder = F.how.to; passes++; phase = 'aim'; play(us[holder], 'receive', { at: 0.15, speed: 1.2 }); faceAll(); putBall(); tip(passes < L.need ? `Ещё пас (${L.need - passes})` : 'Теперь бей по воротам'); return; }
     phase = 'over';
-    if (r === 'goal') { ball.position.z = -1.2; flash('ГОЛ!', '#c6ff3d'); setTimeout(() => result(true), 1100); return; }
+    if (r === 'goal') { ball.position.z = -1.2; SFX.net(); SFX.roar(true); setTimeout(() => SFX.whistle(), 400); flash('ГОЛ!', '#c6ff3d'); celebrate(); setTimeout(() => result(true), 4200); return; }
+    SFX.groan();
     flash(r === 'save' ? 'СЕЙВ' : r === 'cut' ? 'ПЕРЕХВАТ' : 'МИМО', '#ff4f66'); setTimeout(() => result(false, r), 1100);
   }
   function result(win, why) {
@@ -360,7 +405,7 @@
   let last = performance.now();
   function loop(now) {
     requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000) * (window.__slow || 1); last = now; // __slow — замедление для проверки
-    tick(dt); [...us, ...them, gk].forEach((p) => { if (!p || !p.userData.mixer) return; p.userData.mixer.update(dt); if (p.userData.back > 0) { p.userData.back -= dt; if (p.userData.back <= 0.2 && !(p === gk && phase === 'over')) { p.userData.back = 0; anim(p, idleOf(p), { loop: true, fade: 0.25 }); } } });
+    tick(dt); celeTick(dt); [...us, ...them, gk].forEach((p) => { if (!p || !p.userData.mixer) return; p.userData.mixer.update(dt); if (p.userData.back > 0) { p.userData.back -= dt; if (p.userData.back <= 0.2 && !(p === gk && phase === 'over') && !(cele && cele.p === p)) { p.userData.back = 0; anim(p, idleOf(p), { loop: true, fade: 0.25 }); } } });
     ring.scale.setScalar(1 + Math.sin(now / 250) * 0.08);
     if (L) frameCam(false);
     ren.render(scene, cam);
