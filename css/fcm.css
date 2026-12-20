@@ -647,16 +647,7 @@
   .fm-cv-info .fm-cv-own { font-weight: 700; color: #fff; }
 }
 
-/* ---------- Телефон стоя в Telegram (28.10): только экран «Поверни телефон», ничего старого под ним ---------- */
-@media (orientation: portrait) {
-  body.tgmob :is(#app, .tabbar, .fcm, .fcm-bg, .fm-sheet, .safe-cap) { display: none !important; }
-  body.tgmob .rot-hint { position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 99998 !important; display: grid !important; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center;
-    background: radial-gradient(70% 45% at 50% 105%, rgba(60,200,90,.35), transparent 70%), radial-gradient(60% 40% at 50% -5%, rgba(80,170,255,.3), transparent 70%), linear-gradient(180deg, #0b1830, #060a1c 75%) !important; color: #fff; }
-  body.tgmob .rot-hint img { width: 120px; height: auto; filter: drop-shadow(0 12px 20px rgba(0,0,0,.6)) drop-shadow(0 0 22px rgba(80,140,255,.45)); }
-  body.tgmob .rot-hint i { width: 54px; height: 90px; border: 4px solid #c6ff3d; border-radius: 12px; box-shadow: 0 0 22px rgba(198,255,61,.45); animation: rotHint 2.2s ease-in-out infinite; }
-  body.tgmob .rot-hint b { font: italic 900 26px/1.1 "Rubik", sans-serif; text-transform: uppercase; background: linear-gradient(180deg, #fff, #b9bdcc); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  body.tgmob .rot-hint small { font: 500 14px/1.35 "Rubik", sans-serif; color: rgba(255,255,255,.75); max-width: 260px; }
-}
+/* 19.12: стоя — обычная игра (раньше здесь был только экран «Поверни телефон») */
 
 /* ---------- замена игрока в «Команде» (28.10): лента карточек снизу поверх газона ---------- */
 @media all {
@@ -883,8 +874,6 @@
   .fcm .fm-playt .fm-pt-ball { top: auto !important; bottom: -24% !important; right: -20% !important; width: 82% !important; }
   .fcm .fm-playt > b { top: 12% !important; left: 9% !important; }
 }
-/* «Поверни телефон» — логотип канала на чёрном */
-@media (orientation: portrait) { body.tgmob .rot-hint { background: #000 !important; } body.tgmob .rot-hint img { width: 72vw !important; max-width: 320px; filter: none !important; } body.tgmob .rot-hint i { border-color: #fff !important; box-shadow: none !important; } body.tgmob .rot-hint b { background: none !important; color: #fff !important; -webkit-background-clip: border-box !important; } }
 
 /* ---------- шрифт игры (29.10): Inter Tight — прямой жирный гротеск, как логотип канала; без наклона ---------- */
 @media all {

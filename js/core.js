@@ -72,7 +72,7 @@ const TG_MOBILE = !!(TG && ['ios', 'android'].includes(TG.platform));
 if (TG_MOBILE) {
   document.documentElement.classList.add('tgmob'); document.addEventListener('DOMContentLoaded', () => document.body.classList.add('tgmob'));
   try { if (TG.requestFullscreen && !TG.isFullscreen && (!TG.isVersionAtLeast || TG.isVersionAtLeast('8.0'))) TG.requestFullscreen(); } catch (e) { /* старый Telegram */ }
-  const relock = () => { try { if (innerWidth > innerHeight && TG.lockOrientation) TG.lockOrientation(); } catch (e) { /* старый Telegram */ } };
+  const relock = () => { try { if (innerHeight > innerWidth && TG.lockOrientation) TG.lockOrientation(); } catch (e) { /* старый Telegram */ } }; // 19.12: игра стоя — закрепляем вертикальный экран
   addEventListener('resize', relock); relock();
 }
 try { if (TG && TG.onEvent) ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged', 'viewportChanged'].forEach((ev) => TG.onEvent(ev, syncSafeTop)); } catch (e) { /* старый Telegram */ }

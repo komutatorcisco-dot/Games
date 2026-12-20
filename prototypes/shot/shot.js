@@ -142,9 +142,9 @@ const DUO_OLD = Q.get('cam') === 'old', TV = () => (MODE === 'duo' || MATCH_ON |
 const CAM_TV = { side: 48.8, h: 44, fov: 14, look: 0, ahead: 7, rate: 2.6, zMin: 1 }; // ~66 м, ~42°: над трибуной; узкий угол — линии поля почти не сходятся
 // для подбора (только с ?trace=1): ?tv=side,h,fov,look — камера, ?sun=высота,азимут — солнце «2 на 1»
 if (Q.get('trace') === '1' && Q.get('tv')) { const [a, b, c, d] = Q.get('tv').split(',').map(Number); Object.assign(CAM_TV, { side: a, h: b, fov: c, look: d }); }
-const fov = () => (innerWidth > innerHeight ? (TV() ? CAM_TV.fov : LESSON === 'targets' ? 27 : { pen: 33, fk: 37, run: 44, duo: 44, match: 44 }[MODE]) : 48); // мишени — уже кадр: ворота крупнее
+const fov = () => (innerWidth > innerHeight ? (TV() ? CAM_TV.fov : LESSON === 'targets' ? 27 : { pen: 33, fk: 37, run: 44, duo: 44, match: 44 }[MODE]) : TV() ? CAM_TV.fov : 48); // мишени — уже кадр: ворота крупнее
 const cam = new THREE.PerspectiveCamera(fov(), innerWidth / innerHeight, 0.1, 400);
-addEventListener('resize', () => { ren.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.fov = fov(); cam.updateProjectionMatrix(); fitSwipe(); });
+addEventListener('resize', () => { ren.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; if (typeof TV_CAMS !== 'undefined' && TV()) { Object.assign(CAM_TV, TV_CAMS[camKey()]); smallClip(); } cam.fov = fov(); cam.updateProjectionMatrix(); fitSwipe(); });
 // Страница не прокручивается и не «тянется» (иначе вертикальный свайп может свернуть окно). Ловушки истории нет:
 // «Назад» браузера работает как обычно; в Telegram «Назад» — его кнопка (см. «пауза, настройки, выход»).
 document.addEventListener('touchmove', (e) => { if (e.touches.length) e.preventDefault(); }, { passive: false });
@@ -238,7 +238,7 @@ let training = null;
 function tvLook() {
   const L = TVL();
   if (!CAM_TV_OLD.side) Object.assign(CAM_TV_OLD, CAM_TV);
-  Object.assign(CAM_TV, CAM_TV_OLD, TV() ? TV_CAMS[tvCamSel] : null); // камера — по выбору «Камера», не по пресету вида
+  Object.assign(CAM_TV, CAM_TV_OLD, TV() ? TV_CAMS[camKey()] : null); // камера — по выбору «Камера», не по пресету вида
   cam.fov = fov(); cam.updateProjectionMatrix();
   ren.toneMappingExposure = L ? L.exposure : LOOK.exposure; scene.environmentIntensity = L ? L.env : LOOK.env; hemi.intensity = NIGHT ? 0.9 : L ? L.hemi : 0.18;
   if (!NIGHT) { key.color.set(L ? L.sun.color : LOOK.sun.color); key.intensity = L ? L.sun.intensity : LOOK.sun.intensity; }
@@ -452,7 +452,7 @@ if (gfxBtn) gfxBtn.addEventListener('click', () => {
 });
 let autoQ = null;
 const CLIP = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 999)];
-function smallClip() { if (!SMALL) return; const yaw = (TV_CAMS[tvCamSel] && TV_CAMS[tvCamSel].yaw) || 0; // камера сбоку — убираем ближнюю боковую трибуну, сзади ворот — трибуну за спиной
+function smallClip() { if (!SMALL) return; const yaw = (TV_CAMS[camKey()] && TV_CAMS[camKey()].yaw) || 0; // камера сбоку — убираем ближнюю боковую трибуну, сзади ворот — трибуну за спиной
   if (yaw > 60) CLIP[0].set(new THREE.Vector3(0, 0, -1), MATCH.L + 3); else CLIP[0].set(new THREE.Vector3(-1, 0, 0), MATCH.HW + 3); }
 function stadium() {
   STADIUM = buildStadium(scene, { aniso: Math.min(PQ.aniso, ren.capabilities.getMaxAnisotropy()), ledBrightness: LOOK.led.brightness, ledSpeed: LOOK.led.speed });
@@ -1406,7 +1406,11 @@ const TV_CAMS = {
   behind: { label: 'Сверху', yaw: 90, side: 22, h: 27.5, fov: 26, ahead: 7, zMin: 0.5, near: 7, far: 9, right: 2.5, left: 12 },  // ~46° сверху, ~35 м
   side: { label: 'Сбоку', yaw: 0, side: 27.5, h: 30.5, fov: 20, ahead: 7, zMin: 1, near: 4.5, far: 6.5, right: 4, left: 11 },       // ~48° сверху, ~41 м
   diag: { label: 'Диагональ', yaw: 25, side: 29.5, h: 28, fov: 20, ahead: 7, zMin: 1, near: 4.5, far: 6.5, right: 6, left: 12 },
+  // 19.12: телефон стоя — камера за спиной своей команды, атака снизу вверх (поле вдоль экрана)
+  vert: { label: 'Стоя', yaw: 90, side: 26, h: 30, fov: 44, lead: 6, ahead: 7, zMin: 0.5, near: 9, far: 12, right: 4, left: 4 },
 };
+const PORTRAIT = () => innerHeight > innerWidth;
+const camKey = () => (PORTRAIT() ? 'vert' : tvCamSel); // стоя — всегда своя камера, выбор «Камера» — для лёжа
 // маленькое поле: камеры ближе и ниже (поле в 2,5 раза меньше, трибуны придвинуты)
 if (SMALL) Object.assign(TV_CAMS, { // маленькое поле: все камеры видят почти всё поле (подобрано по кадру 844×390)
   tv: { ...TV_CAMS.tv, side: 30, h: 13, fov: 30, near: 5, far: 6, right: 5, left: 9, lead: 3, ahead: 4 },
@@ -3604,7 +3608,7 @@ function matchGoal(end) {
   // празднует автор гола (последний ударивший из забившей команды, иначе ближайший к мячу), партнёр бежит к нему
   const A = actors(), mine = A.filter((a) => a.team === team);
   let hero = mine.find((a) => a.pl === MT.kicker) || mine.reduce((x, y) => (Math.hypot(y.P.p.x - B.p.x, y.P.p.z - B.p.z) < Math.hypot(x.P.p.x - B.p.x, x.P.p.z - B.p.z) ? y : x));
-  const gz = attackZ(team), sx = TV_CAMS[tvCamSel].yaw < 60 ? 1 : Math.sign(hero.P.p.x) || 1; // к угловому флажку со стороны камеры
+  const gz = attackZ(team), sx = TV_CAMS[camKey()].yaw < 60 ? 1 : Math.sign(hero.P.p.x) || 1; // к угловому флажку со стороны камеры
   MST().goals.push({ team, how: MT.shotHow, from: MT.shotFrom, min: matchMin(), name: (team === 0 ? hero.pl.nick : null) || (team === 0 ? 'Игрок клуба' : 'Соперник') });
   MT.cele = { team, hero: hero.pl, t: 0, jumped: false, spot: { x: sx * (MATCH.HW - 4), z: gz + (team === 0 ? 7 : -7) } };
   sfx.roar(); sfx.buzz('heavy'); shake = 0.12; matchBanner('ГОЛ!', true); matchHud(true);
@@ -3726,7 +3730,7 @@ function resetMatch() {
   $('#end').classList.remove('on'); defShown = null;
   $('#who').textContent = 'Джексоны'; $('#dots').textContent = ONAME || 'Гости';
   state = 'play'; celebrate = -1; if (MOM) momReset(); else kickoff(0, true); matchHud(true); matchButtons();
-  $('#hint').textContent = 'Джойстик слева. «Удар»: держи — сила, оттяни вбок — подкрутка, вверх — переброс. «Пас» — тому, кто в сторону джойстика, зажми и потяни вверх — верхом. «На ход» — в разрез, вверх — верхом за спину защитникам. Мяч у соперника: «Отбор» — коротко, «Прессинг» — держи, «Подкат» — скольжение к мячу (до 5 м). Пас назад к своим воротам — вратарю (он примет ногой). Мяч у нашего вратаря — одна кнопка «Отдать пас»: джойстик — кому, вверх — далеко. Навес в штрафную — удар головой сам.';
+  $('#hint').textContent = PORTRAIT() ? 'Джойстик — бег. Справа: удар, пас и рывок. Держи «Удар» — сильнее.' : 'Джойстик слева. «Удар»: держи — сила, оттяни вбок — подкрутка, вверх — переброс. «Пас» — тому, кто в сторону джойстика, зажми и потяни вверх — верхом. «На ход» — в разрез, вверх — верхом за спину защитникам. Мяч у соперника: «Отбор» — коротко, «Прессинг» — держи, «Подкат» — скольжение к мячу (до 5 м). Пас назад к своим воротам — вратарю (он примет ногой). Мяч у нашего вратаря — одна кнопка «Отдать пас»: джойстик — кому, вверх — далеко. Навес в штрафную — удар головой сам.';
   let seen = false; try { seen = localStorage.getItem('shot.match.hint1') === '1'; localStorage.setItem('shot.match.hint1', '1'); } catch (e) { /* без памяти */ }
   $('#hint').style.opacity = seen ? 0 : 1;
 }

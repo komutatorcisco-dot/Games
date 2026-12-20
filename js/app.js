@@ -392,7 +392,7 @@ const App = (() => {
     else for (const [k, v] of Object.entries(Football.params())) q.set(k, v); // состав, размер команды, сложность
     if (extra) for (const [k, v] of Object.entries(extra)) q.set(k, v);
     const fr = $('#football-frame'); fr.onload = fbInsets; fr.src = 'prototypes/shot/index.html?' + q;
-    try { if (TG && TG.unlockOrientation) TG.unlockOrientation(); } catch (e) { /* старый Telegram */ } // игра горизонтальная — экран должен поворачиваться
+    /* 19.12: матч тоже стоя — экран не отпускаем */ // игра горизонтальная — экран должен поворачиваться
     // на телефоне матч — во весь экран Telegram, без верхней панели; при выходе панель вернётся
     try { if (TG && TG.requestFullscreen && TG.isFullscreen === false && ['ios', 'android'].includes(TG.platform) && (!TG.isVersionAtLeast || TG.isVersionAtLeast('8.0'))) { TG.requestFullscreen(); fbFull = true; } } catch (e) { /* старый Telegram */ }
     Screens.show('football');

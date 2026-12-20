@@ -117,4 +117,11 @@
 
   /* ---------- открытие пака: итог по центру экрана ---------- */
   body.fcm-on .po-stage:has(.po-grid) { align-items: center !important; }
+
+  /* ---------- «Соперник найден»: ты сверху, VS посередине, соперник снизу ---------- */
+  .dvs-box { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto auto auto; gap: 12px !important; width: calc(100vw - 32px) !important; }
+  .dvs-mid { display: flex !important; align-items: center; justify-content: center; gap: 14px; }
+  .dvs-mid i { font-size: 44px !important; }
+  .dvs-btns { width: calc(100vw - 32px); display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dvs-btns .fm-btn { height: 52px; width: 100%; font-size: 16px !important; white-space: nowrap; padding: 0 6px !important; }
 }
