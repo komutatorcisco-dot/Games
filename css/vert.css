@@ -162,4 +162,24 @@
   .fm-cv-info > b { font-size: 26px !important; }
   .fm-cv-act { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; } .fm-cv-act .fm-btn { min-height: 46px; }
   .fm-cv-act .fm-btn:only-child { grid-column: 1 / -1; }
+  /* окна поверх меню (узел события, пак в магазине): во всю ширину, одной колонкой */
+  .fm-task-w { justify-items: center !important; padding: 0 12px !important; }
+  .fm-task { width: calc(100vw - 24px) !important; }
+  .fm-sh-card { grid-template-columns: minmax(0, 1fr) !important; width: calc(100vw - 24px) !important; max-height: calc(100dvh - 120px) !important; overflow: auto !important; }
+  .fm-sh-art img { height: 150px !important; }
+  .fm-sh-info { text-align: center; justify-items: center; }
+  .fm-sh-buy { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; } .fm-sh-buy .fm-btn { width: 100%; min-height: 50px; }
+  .fm-sh-buy .fm-btn:only-child { grid-column: 1 / -1; }
 }
+/* открытие пака: ударная волна цвета редкости при разрыве мяча (js/packs.js, crack) */
+.po-ring { position: fixed; z-index: 6; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 6px var(--rc, #fff), 0 0 30px 8px var(--rc, #fff), inset 0 0 20px var(--rc, #fff); opacity: 0; animation: poRing .85s cubic-bezier(.15,.7,.3,1) forwards; }
+@keyframes poRing { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(14); opacity: 0; } }
+.po-cell { backface-visibility: hidden; }
+@media (orientation: portrait) {
+  .po[data-phase="pack"] .po-pack .fpk { --ph: min(470px, 56dvh) !important; }
+  body.fcm-on .po-wi-pos { font-size: min(24vw, 150px) !important; }
+  body.fcm-on .po-wi-flag { font-size: min(40vw, 170px) !important; }
+}
+/* состав скрыт, пока не посчитаны места карточек (entryAnim в js/fcm.js) — и стоя, и лёжа */
+.fm-team.fm-pre .fm-slot3 > * { opacity: 0; }

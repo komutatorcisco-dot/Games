@@ -1024,7 +1024,7 @@
   .cr-main { min-height: 0; overflow: hidden; } .fm-evw:has(.cr) { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; }
 }
 /* Драфт лёжа (30.10): слева поле во всю высоту, справа рейтинг, скамейка, резерв и кнопки — без длинной прокрутки */
-@media all {
+@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
   body.fcm-on #xd-body:has(> .xd-pitch) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-rows: min-content; gap: 6px 14px; align-items: start; padding-top: 4px; }
   body.fcm-on #xd-body:has(> .xd-pitch) > .xd-pitch { grid-column: 1; grid-row: 1 / span 6; height: calc(100dvh - var(--fm-t, 6px) - 64px); width: auto; aspect-ratio: .7; margin: 0; }
   body.fcm-on #xd-body:has(> .xd-pitch) > :not(.xd-pitch) { grid-column: 2; margin-top: 0; margin-bottom: 0; }
@@ -1036,7 +1036,7 @@
   body.fcm-on #xd-body .xd-bar { margin-bottom: 0; }
 }
 /* выбор игрока в драфте лёжа: пять карточек ровно в ряд, рамка — по карточке; выбранная крупнее с цифрами, кнопка всегда видна */
-@media all {
+@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
   body.fcm-on #xd-pick.xp { gap: 6px !important; padding: var(--fm-t, 6px) var(--fm-r, 10px) calc(var(--fm-b, 0px) + 6px) var(--fm-l, 10px) !important; grid-template-rows: auto auto minmax(0, 1fr) auto !important; }
   body.fcm-on .xp-row5 { grid-template-columns: repeat(5, auto); justify-content: center; gap: clamp(8px, 2.4vw, 22px); }
   body.fcm-on .xp-row5 .xp-c { display: grid !important; justify-items: center; padding: 3px !important; }
@@ -1049,7 +1049,7 @@
   body.fcm-on .xp-foot { grid-template-columns: 1fr minmax(180px, 34%); align-items: center; }
 }
 /* итог драфта и матч лёжа */
-@media all {
+@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
   body.fcm-on #xd-body .xd-res { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-rows: min-content; gap: 6px 14px; align-items: start; }
   body.fcm-on #xd-body .xd-res > .xd-pitch { grid-column: 1; grid-row: 1 / span 5; height: calc(100dvh - var(--fm-t, 6px) - 64px); width: auto; aspect-ratio: .7; margin: 0; }
   body.fcm-on #xd-body .xd-res > :not(.xd-pitch) { grid-column: 2; margin-top: 0; }
@@ -1066,7 +1066,7 @@
   body.fcm-on #xd-body .xm.comm > :not(.xm-bug):not(.xm-stage):not(.xm-ctl):not(.xm-feed):not(.xm-tac):not(.xm-stats) { grid-column: 1 / -1; }
 }
 /* «Кто дороже», «Выше/ниже», «Куда перешёл?» лёжа: карточки и ответы по центру свободного места, а не прижаты кверху с пустым низом */
-@media all {
+@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
   body.fcm-on :is(#compare, #transfer:has(.vs-mid)):not([hidden]) { display: flex !important; flex-direction: column; min-height: calc(100dvh - var(--fm-b, 0px)); }
   body.fcm-on :is(#compare, #transfer:has(.vs-mid)):not([hidden]) > .stage { margin-top: auto !important; }
   body.fcm-on :is(#compare, #transfer:has(.vs-mid)):not([hidden]) > .opts { margin-bottom: auto !important; }
@@ -1074,13 +1074,13 @@
   body.fcm-on #transfer:not([hidden]):not(:has(.vs-mid)) > #transfer-stage { align-self: center; }
 }
 /* «100 к 1» лёжа: толпа узкой полосой, чтобы не налезала на шапку */
-@media all {
+@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
   body.fcm-on .vs-count { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; padding: 8px 12px; }
   body.fcm-on .vs-count > b { font-size: 34px; grid-row: 1; } body.fcm-on .vs-count > span { grid-row: 2; grid-column: 1; }
   body.fcm-on .vs-dots { grid-column: 2; grid-row: 1 / span 2; grid-template-columns: repeat(50, 1fr); gap: 2px; margin: 0; }
 }
 /* «Козыри» лёжа: карта бота той же ширины, карты ниже — подсказка и «Онлайн» помещаются на экран */
-@media all {
+@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
   body.fcm-on .tc-side > .tc-card { width: 100% !important; box-sizing: border-box; }
   body.fcm-on .tc-card .ava-l { width: 46px !important; height: 46px !important; }
   body.fcm-on .tc-card { padding: 6px 8px !important; gap: 2px !important; }
@@ -1090,7 +1090,7 @@
   body.fcm-on .ng-trumps .tc-online { margin: 4px auto 0 !important; padding: 7px 14px !important; }
   body.fcm-on .ng-trumps { gap: 6px !important; }
 }
-@media all {
+@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
   body.fcm-on .ng-trumps .tc-table { height: auto !important; min-height: 0 !important; flex: none !important; }
   body.fcm-on .ng-trumps .tc-side > .tc-card { height: 196px !important; min-height: 0 !important; aspect-ratio: auto !important; }
 }

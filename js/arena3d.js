@@ -674,7 +674,7 @@ const Arena3D = (() => {
     }
     const api = {
       canvas: V.canvas, size: () => { stillF = 0; V.size(); }, onFrame: null, redraw: () => { stillF = 0; },
-      view(name, now) { stillF = 0; if (view === 'focus' && name === 'team') return; view = VIEWS[name] ? name : 'play'; if (now) place(0, tBase); },
+      view(name, now) { stillF = 0; if (view === 'focus' && name === 'team') return; view = VIEWS[name] ? name : 'play'; if (now) { place(0, tBase); camera.updateMatrixWorld(); } }, // 20.12: матрица сразу — иначе project() считал по старой камере и состав «прыгал»
       // наезд камеры на игрока: низко сбоку от его точки, игрок — левее центра, справа место под карточку
       focus(x, z, up) { VIEWS.focus = { p: [x - 20, 10, z * 0.8], l: [x + 2, 2.6, z], shift: up ? 0 : -0.2, sy: up ? -0.14 : 0.08, still: true }; view = 'focus'; }, // up — игрок выше ленты замены
       unfocus() { view = 'team'; },

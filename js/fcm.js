@@ -435,7 +435,7 @@ const FCM = (() => {
     if (focusI < 0 && !up) {
       const side = root.querySelector('.fm-tside'), topb = root.querySelector('.fm-top'), navb = root.querySelector('.fm-nav');
       const prt = innerHeight > innerWidth; // 19.12: стоя панель — полосой сверху, схема под ней во всю ширину
-      const L = prt ? 8 : (side ? side.getBoundingClientRect().right : 0) + 10, T = (prt && side ? side.getBoundingClientRect().bottom : topb ? topb.getBoundingClientRect().bottom : 0) + (prt ? 10 : 4), B = (navb ? navb.getBoundingClientRect().top : innerHeight) - 6, R = innerWidth - 8;
+      const L = prt ? 8 : (side ? side.getBoundingClientRect().right : 0) + 10, T = (prt && side ? stableBottom(side) : topb ? topb.getBoundingClientRect().bottom : 0) + (prt ? 10 : 4), B = (navb ? navb.getBoundingClientRect().top : innerHeight) - 6, R = innerWidth - 8;
       const cw = 64, ch = 64 * 1.45 + 20; // ширина карточки и высота с подписью позиции
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       P.forEach((q) => { x0 = Math.min(x0, q.x - cw * q.k / 2); x1 = Math.max(x1, q.x + cw * q.k / 2); y0 = Math.min(y0, q.y - ch * 0.92 * q.k); y1 = Math.max(y1, q.y + ch * 0.08 * q.k + 16); });
@@ -454,12 +454,27 @@ const FCM = (() => {
     if (focusI >= 0) { const pi = root.querySelector('.fm-pinfo'), nav = root.querySelector('.fm-nav'), top = root.querySelector('.fm-top');
       const R = pi ? pi.getBoundingClientRect().left : innerWidth * 0.55, T = top ? top.getBoundingClientRect().bottom : 40, B = nav ? nav.getBoundingClientRect().top : innerHeight;
       if (innerHeight > innerWidth) { // 19.12: стоя — карточка по центру между шапкой и окном игрока снизу
-        const B2 = pi ? pi.getBoundingClientRect().top : innerHeight * 0.6;
-        P.forEach((q) => { if (!q.sel) return; q.x = innerWidth / 2; q.k = Math.min(2.6, (B2 - T - 30) / (64 * 1.45 + 20)); q.y = T + (B2 - T) / 2 + (64 * 1.45 + 20) * q.k * 0.42; });
+        const sw = root.querySelector('.fm-swap'), box = (e) => e && e.offsetParent && e.getBoundingClientRect(), bb = box(sw) || box(pi), B2 = bb ? bb.top : innerHeight * 0.6;
+        P.forEach((q) => { if (!q.sel) return; q.x = innerWidth / 2; q.k = Math.max(0.7, Math.min(2.6, (B2 - T - 30) / (64 * 1.45 + 20))); q.y = T + (B2 - T) / 2 + (64 * 1.45 + 20) * q.k * 0.42; });
       } else P.forEach((q) => { if (!q.sel) return; q.x = R / 2; q.k = Math.min(1.7, (B - T - 40) / (64 * 1.45 + 20)); q.y = T + (B - T) / 2 + (64 * 1.45 + 20) * q.k * 0.42; }); }
     P.forEach((q) => { q.el.classList.toggle('pin', q.sel && focusI >= 0 && !!q.el.style.transform); // нет прежнего места — встаёт сразу, без полёта из угла
       q.el.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px) translate(-50%, ${up && q.on ? -100 : -92}%) scale(${q.k.toFixed(3)})`;
       q.el.style.zIndex = String(Math.round(1000 - q.d)); q.el.classList.toggle('hid', !!(up && q.sel)); });
+    if (entryPend && focusI < 0) { entryPend = false; entryAnim(P); }
+  }
+  // появление состава: рядами от вратаря к нападающим, каждая карточка поднимается, разворачивается и мягко садится на место
+  let entryPend = false;
+  // низ панели без её анимации появления (transform): иначе, пока панель въезжает, весь состав едет за ней
+  const stableBottom = (el) => { const op = el.offsetParent; return op ? op.getBoundingClientRect().top + el.offsetTop + el.offsetHeight : el.getBoundingClientRect().bottom; };
+  function entryAnim(P) {
+    const tm = root.querySelector('.fm-team'); if (tm) tm.classList.remove('fm-pre');
+    const ys = [...new Set(P.map((q) => Math.round(q.y / 30)))].sort((a, b) => b - a); // ряды снизу вверх
+    P.forEach((q) => { const row = ys.indexOf(Math.round(q.y / 30)), dx = (q.x - innerWidth / 2) / innerWidth;
+      [...q.el.children].forEach((ch) => ch.animate([
+        { opacity: 0, transform: `perspective(600px) translate3d(${(-dx * 40).toFixed(1)}px, 46px, 0) rotateX(55deg) scale(.7)` },
+        { opacity: 1, transform: 'perspective(600px) translate3d(0, -6px, 0) rotateX(-6deg) scale(1.05)', offset: 0.65 },
+        { opacity: 1, transform: 'perspective(600px) translate3d(0, 0, 0) rotateX(0) scale(1)' }],
+        { duration: 560, delay: 60 + row * 110, easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'backwards' })); });
   }
 
   // ---------- События ----------
@@ -527,7 +542,6 @@ const FCM = (() => {
       <div class="fm-task-p"><span>Выполнено 0/1</span></div>
       <p class="fm-task-h">Награда</p>
       <div class="fm-task-rw">${n.fin ? `<span class="fm-task-card">${Cards.get('JG:nicolas-jackson') ? Cards.html(Cards.get('JG:nicolas-jackson'), { w: 70 }) : ''}</span>` : `<span class="fm-task-coin">${n.gift ? ico('gift') : coin}<b>${esc(n.rw)}</b></span>`}</div>
-      <p class="fm-task-n">Макет: прогресс и награды события включим после подтверждения — сейчас узел открывает игру без награды.</p>
       ${act}</div>`;
     document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in'));
     const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 250); };
@@ -916,13 +930,9 @@ const FCM = (() => {
     // 23.11 (переписано): появление состава — Web Animations прямо на каждой карточке (видеокарта, 60 кадров), без классов и CSS-таймеров.
     // Карточки скрыты первые 90 мс (пока экран собирается и встают позиции), затем волной от дальних к ближним:
     // опускаются сверху с прозрачности, чуть «пружинят» и садятся на место.
-    if (entering && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const tm = root.querySelector('.fm-team'); if (tm) {
-      const sl = [...tm.querySelectorAll('.fm-slot3')].map((el) => ({ el, y: +(String(el.style.transform).match(/translate\([^,]+,\s*([\d.-]+)px/) || [0, 0])[1] })).sort((a, b) => a.y - b.y);
-      sl.forEach(({ el }, k) => [...el.children].forEach((ch) => ch.animate([
-        { opacity: 0, transform: 'translate3d(0, -34px, 0) scale(.86)' },
-        { opacity: 1, transform: 'translate3d(0, 3px, 0) scale(1.03)', offset: 0.72 },
-        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }],
-        { duration: 640, delay: 90 + k * 38, easing: 'cubic-bezier(.22,.7,.3,1)', fill: 'backwards' }))); } }
+    // 20.12 (переписано): появление состава запускает placeCards, когда места карточек уже посчитаны (раньше анимация шла
+    // с мест до расчёта, и карточки «прыгали»). До этого карточки скрыты классом fm-pre.
+    if (entering && tab === 'team' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const tm = root.querySelector('.fm-team'); if (tm) { tm.classList.add('fm-pre'); entryPend = true; lastPlace = ''; if (bg3) placeCards(); } }
     { const h3 = tab === 'play' && root.querySelector('.hm-star-3d'); if (h3 && typeof Hero3D !== 'undefined') Hero3D.mount(h3, Cards.get(h3.dataset.key)); } // 23.11: звезда команды — 3D-игрок чеканит мяч
     if (tab === 'market') Market.load();
     if (!render.pre && typeof Squad !== 'undefined' && Cards.preload) { render.pre = 1; const go = () => { try { Cards.preload(Squad.S().xi); } catch (e) { /* нет состава */ } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 1500); }

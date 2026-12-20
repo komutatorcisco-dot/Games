@@ -89,7 +89,7 @@ const PackOpen = (() => {
     el.dataset.phase = 'grid';
     setCol(el, RCOL[top.c.rar]);
     const n = list.length, land = innerWidth > innerHeight; // лёжа — шире ряд, карточки по высоте экрана
-    const cols = land ? (n <= 8 ? n : Math.ceil(n / 2)) : n <= 2 ? n : n === 4 ? 2 : n <= 9 ? 3 : 4; // 19.12: стоя — крупнее, по 3 в ряд // 23.11: лёжа до 8 карт — одним рядом
+    const cols = land ? (n <= 8 ? n : Math.ceil(n / 2)) : n <= 2 ? n : n === 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5; // 19.12: стоя — крупнее, по 3 в ряд // 23.11: лёжа до 8 карт — одним рядом
     const W = Math.min(land ? 1100 : 480, innerWidth - (land ? 120 : 0)) - 32;
     let w = Math.floor((W - (cols - 1) * 8) / cols);
     // лёжа: по высоте свободного места между заголовком и кнопкой (не всего экрана) — иначе карточки обрезаются
@@ -103,14 +103,18 @@ const PackOpen = (() => {
         ${Cards.html(x.c, { w })}
         ${x.isNew ? '<i class="po-new">NEW</i>' : `<i class="po-dup">+${x.coins}</i>`}</div>`).join('')}</div>`;
     if (typeof Photos !== 'undefined' && Photos.hydrate) Photos.hydrate(stage);
-    // Одна короткая анимация сетки вместо двух 3D-анимаций на каждую карту.
-    const grid = $('.po-grid', stage);
-    const entry = anim(grid, [{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'ease-out' });
-    const skip = () => { if (entry) entry.finish(); };
+    // 20.12: карточки раздаются по одной — вылетают из центра, разворачиваются лицом и садятся на место (нажатие — сразу все)
+    const cells = [...stage.querySelectorAll('.po-cell')], sr = stage.getBoundingClientRect(), cx = sr.left + sr.width / 2, cy = sr.top + sr.height / 2;
+    const step = Math.max(35, Math.min(110, 1100 / Math.max(1, cells.length)));
+    const anims = reduce ? [] : cells.map((c, k) => { const r = c.getBoundingClientRect(), dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+      return anim(c, [{ transform: `translate(${dx}px, ${dy}px) rotateY(100deg) scale(.4)`, opacity: 0 },
+        { transform: 'translate(0, -8px) rotateY(-12deg) scale(1.06)', opacity: 1, offset: 0.7 },
+        { transform: 'none', opacity: 1 }], { duration: 520, delay: k * step, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' }); }).filter(Boolean);
+    cells.forEach((c, k) => setTimeout(() => { if (k % 2 === 0) Sound.play('tap'); }, k * step + 200));
+    const skip = () => anims.forEach((a) => a.finish());
     el.addEventListener('pointerdown', skip, { once: true });
-    if (entry) await entry.finished.catch(() => {});
+    if (anims.length) await Promise.all(anims.map((a) => a.finished.catch(() => {})));
     el.removeEventListener('pointerdown', skip);
-    if (entry) entry.cancel();
     return finish(el, list, { onDone, take, coins });
   }
   // три удара перед карточкой: флаг, позиция, эмблема клуба (нажатие пропускает)
@@ -213,7 +217,7 @@ const PackOpen = (() => {
     await tapOnce(el);
     hint.textContent = '';
     await crack(el, packEl);
-    await wait(700);
+    await wait(320);
   }
   // мяч-пак (4.11): тряска с разгорающимися трещинами, потом мяч разлетается на куски со вспышкой
   async function crack(el, packEl) {
@@ -239,6 +243,7 @@ const PackOpen = (() => {
     }
     packEl.classList.remove('charge'); packEl.classList.add('burst'); f.style.visibility = 'hidden';
     flash(el, true); Sound.play('goal'); haptic('ok');
+    if (!reduce) { const r = f.getBoundingClientRect(); [0, 120].forEach((d) => { const rg = document.createElement('i'); rg.className = 'po-ring'; rg.style.left = `${r.left + r.width / 2}px`; rg.style.top = `${r.top + r.height * 0.6}px`; rg.style.animationDelay = `${d}ms`; el.appendChild(rg); setTimeout(() => rg.remove(), 1000 + d); }); }
     if (typeof FX !== 'undefined') { const r = f.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height * 0.6, 26, true); }
   }
   // мяч-дроп (5.11): одна награда — монеты, лаймовые очки, очки пропуска или пак — крупно, с лучами и всплеском
@@ -321,7 +326,7 @@ const PackOpen = (() => {
       // тряска с трещинами, мяч разлетается, вспышка
       await crack(el, packEl);
       const res = commit ? commit(got) : [];
-      await wait(700);
+      await wait(320);
       const done = () => { onTake && onTake(got); onDone && onDone(got); };
       if (single && !res.length && got.prize) return showPrize(el, got.prize, done);
       await showCards(el, res, { coins: got.coins, take: 'Забрать', onDone: done });
