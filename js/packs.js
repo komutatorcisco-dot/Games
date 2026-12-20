@@ -170,6 +170,8 @@ const PackOpen = (() => {
     spot.rotation.x = -Math.PI / 2; spot.position.y = 0.01; scene.add(spot);
     // бег — анимация Mixamo «jog» (есть в модели с 28.10), в старой модели — два кадра run/run2
     const p = PlayerKit.make(g, PlayerKit.forCard(c), 'stand'); scene.add(p);
+    if (p.userData.lod) p.userData.lod.pin = true; // стадион меню считает LOD по своей камере — тут игрок крупно, всегда полная модель
+    if (PlayerKit.photoFace) await Promise.race([PlayerKit.photoFace(p, c).catch(() => false), wait(700)]); // 20.12: лицо, кожа и причёска — с фото карточки
     const has = (n) => !!THREE.AnimationClip.findByName(g.animations, n), live = has('jog');
     if (live) PlayerKit.play(p, 'jog', { fade: 0, speed: 1.35 });
     let last = performance.now();

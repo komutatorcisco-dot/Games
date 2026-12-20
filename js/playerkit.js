@@ -209,7 +209,7 @@ const PlayerKit = (() => {
     const a = lodTick.a || (lodTick.a = new THREE.Vector3()), b = lodTick.b || (lodTick.b = new THREE.Vector3());
     camera.getWorldPosition(a);
     LOD.forEach((e) => {
-      if (!e.root.parent) return;
+      if (!e.root.parent) return; if (e.pin) return; // pin — всегда полная модель (выход игрока из пака: рядом со своей камерой)
       e.root.getWorldPosition(b); e.root.getWorldScale(lodTick.c || (lodTick.c = new THREE.Vector3()));
       const near = a.distanceTo(b) / Math.max(0.01, lodTick.c.x * 1.85) < far;
       if (e.near === near) return; e.near = near;
@@ -418,5 +418,101 @@ const PlayerKit = (() => {
     });
   }
 
-  return { PATTERNS, SKIN, HAIR, STYLES, KITS, kit, apply, random, forCard, fromArena, numberOf, posNumber, clubKit, shirtCanvas, hash, load, make, play, dispose, lodTick, shareSkeleton };
+
+  // ---------- 20.12: лицо с фото карточки ----------
+  // Своей 3D-головы у каждого игрока нет (их тысячи): с фото (img/players/<id>.webp, 128 px, прозрачный фон) берём
+  // цвет кожи, цвет и форму причёски, а само лицо кладём на изогнутую по голове пластину с мягкими краями
+  // (прикреплена к кости головы — двигается вместе с игроком). Нет фото или не загрузилось — обычная модель.
+  const photoCache = new Map();
+  const hairOf = (q) => { const l = q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11, sat = (Math.max(q[0], q[1], q[2]) - Math.min(q[0], q[1], q[2])) / Math.max(1, Math.max(q[0], q[1], q[2]));
+    return l > 150 && sat > 0.25 ? HAIR[4] : l > 110 && sat > 0.3 ? HAIR[3] : l > 70 ? HAIR[2] : l > 40 ? HAIR[1] : HAIR[0]; };
+  const near = (list, rgb) => { let best = 0, bd = 1e9; list.forEach((h, i) => { const c = new THREE.Color(h), d = (c.r * 255 - rgb[0]) ** 2 + (c.g * 255 - rgb[1]) ** 2 + (c.b * 255 - rgb[2]) ** 2; if (d < bd) { bd = d; best = i; } }); return best; };
+  function photoOf(card) {
+    if (!card) return '';
+    if (card.faceUrl) return card.faceUrl;
+    return card.face ? `img/players/${card.face}.webp` : '';
+  }
+  function photoLook(src) {
+    if (!src) return Promise.resolve(null);
+    if (photoCache.has(src)) return photoCache.get(src);
+    const pr = new Promise((ok) => {
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async';
+      im.onload = () => {
+        try {
+          const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.drawImage(im, 0, 0, N, N);
+          const D = x.getImageData(0, 0, N, N).data, px = (u, v) => { const i = ((Math.floor(v * N) * N) + Math.floor(u * N)) * 4; return [D[i], D[i + 1], D[i + 2], D[i + 3]]; };
+          const avg = (u0, u1, v0, v1) => { let r = 0, g = 0, b = 0, n = 0; for (let v = v0; v < v1; v += 1 / N) for (let u = u0; u < u1; u += 1 / N) { const q = px(u, v); if (q[3] > 200) { r += q[0]; g += q[1]; b += q[2]; n++; } } return n ? [r / n, g / n, b / n, n] : null; };
+          const lum = (q) => q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11;
+          const med = (pts) => { const ok = pts.filter((q) => q[3] > 200).sort((a, b) => lum(a) - lum(b)); return ok.length ? ok[Math.floor(ok.length / 2)] : null; };
+          // глаза: самый тёмный ряд в середине лица (брови и глаза) между 28% и 58% высоты
+          let eyeV = 0.45, low = 1e9; const rowL = (v) => { let t = 0, n = 0; for (let u = 0.36; u < 0.64; u += 1 / N) { if (u > 0.46 && u < 0.54) continue; const q = px(u, v); if (q[3] > 200) { t += lum(q); n++; } } return n > 6 ? t / n : 1e9; }; // без середины — там нос
+          for (let v = 0.3; v < 0.53; v += 1 / N) { const l = (rowL(v - 1 / N) + rowL(v) + rowL(v + 1 / N)) / 3; if (l < low) { low = l; eyeV = v; } }
+          let u0 = 1, u1 = 0; for (let u = 0; u < 1; u += 1 / N) if (px(u, eyeV)[3] > 120) { u0 = Math.min(u0, u); u1 = Math.max(u1, u); }
+          const span = Math.max(0.3, Math.min(0.75, u1 - u0)), cu = (u0 + u1) / 2;
+          const sp = []; for (let v = eyeV + 0.08; v < eyeV + 0.18; v += 1 / N) for (const u of [cu - span * 0.25, cu - span * 0.2, cu + span * 0.2, cu + span * 0.25]) sp.push(px(u, v));
+          const skin = med(sp) || [210, 160, 120];
+          let first = 1; for (let v = 0; v < 0.5; v += 1 / N) { if (px(cu, v)[3] > 120) { first = v; break; } }
+          const hp = []; for (let v = first + 0.01; v < first + 0.07; v += 1 / N) for (let u = cu - 0.08; u <= cu + 0.08; u += 2 / N) hp.push(px(u, v));
+          const top = med(hp);
+          let wide = 0; for (let u = 0; u < 1; u += 1 / N) if (px(u, first + 0.12)[3] > 120) wide += 1 / N;
+          const dist = top ? Math.hypot(top[0] - skin[0], top[1] - skin[1], top[2] - skin[2]) : 0;
+          const bald = !top || dist < 40;
+          const style = bald ? 'shaved' : wide > span * 1.25 ? 'afro' : eyeV - first > 0.3 ? 'short' : 'buzz';
+          // лицо по найденным глазам: ширина — голова на уровне глаз, глаза на 36% высоты кадра
+          const T = 256, cv = document.createElement('canvas'); cv.width = T; cv.height = Math.round(T * 1.4); const g = cv.getContext('2d');
+          const cw = span * 0.98, ch = cw * 1.4, sx = (cu - cw / 2) * im.width, sy = (eyeV - ch * 0.36) * im.height, sw = cw * im.width, sh = ch * im.height;
+          g.drawImage(im, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+          g.globalCompositeOperation = 'destination-in';
+          const gr = g.createRadialGradient(cv.width / 2, cv.height * 0.5, cv.width * 0.18, cv.width / 2, cv.height * 0.5, cv.width * 0.52);
+          gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.72, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          g.save(); g.translate(cv.width / 2, cv.height / 2); g.scale(1, cv.height / cv.width); g.translate(-cv.width / 2, -cv.height / 2);
+          g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.width * 1.6); g.restore();
+          const sk = '#' + new THREE.Color(skin[0] / 255, skin[1] / 255, skin[2] / 255).getHexString();
+          ok({ skin: sk, hair: bald ? HAIR[near(HAIR, skin)] : hairOf(top), style, canvas: cv });
+        } catch (e) { ok(null); } // чужой сервер без CORS — без лица
+      };
+      im.onerror = () => ok(null);
+      im.src = src;
+    });
+    photoCache.set(src, pr); return pr;
+  }
+  // средний цвет текстуры кожи (цвет материала её умножает): множитель = цвет кожи с фото / цвет текстуры
+  let texAvg = null;
+  function skinTexAvg(m) {
+    if (texAvg) return texAvg;
+    try { const im = m.map && m.map.image; if (!im || !im.width) return null; const N = 32, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.drawImage(im, 0, 0, N, N);
+      const d = x.getImageData(0, 0, N, N).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+      if (n) texAvg = [r / n, g / n, b / n]; } catch (e) { texAvg = null; }
+    return texAvg;
+  }
+  async function photoFace(p, card) {
+    const L = await photoLook(photoOf(card)); if (!L || !p) return false;
+    const skinMul = new THREE.Color(L.skin), lodM = [];
+    const skinC = new THREE.Color(L.skin), hairC = L.style === 'shaved' ? new THREE.Color(L.skin).lerp(new THREE.Color(L.hair), 0.35) : new THREE.Color(L.hair);
+    p.traverse((o) => {
+      if (o.name && o.name.startsWith('JG_Hair_')) o.visible = o.name === 'JG_Hair_' + L.style;
+      if (o.name === 'JG_Eyes' || o.name === 'JG_Brows') o.visible = false;
+      if (!o.isMesh) return;
+      [].concat(o.material).forEach((m) => { const n = (m.name || '').toLowerCase(); if (n === 'skin') { const t = skinTexAvg(m) || [210, 157, 127]; const q = new THREE.Color(L.skin); lin(m.color.setRGB(Math.min(1.6, q.r * 255 / t[0]), Math.min(1.6, q.g * 255 / t[1]), Math.min(1.6, q.b * 255 / t[2]))); skinMul.copy(m.color); }
+        // упрощённая дальняя модель (LOD) — свои цвета: кожа и волосы те же
+        else if (n === 'jg_lod' && m.userData.u) { lodM.push(m); } else if (n.startsWith('hair')) lin(m.color.copy(hairC)); });
+    });
+    lodM.forEach((m) => { const U = m.userData.u.uCol.value; U[0].copy(skinMul); U[1].copy(hairC); lin(U[1]); });
+    if (p.userData.lod) p.userData.lod.small = []; // глаза и брови — с фото, LOD их больше не включает
+    p.updateMatrixWorld(true);
+    const eyes = p.getObjectByName('JG_Eyes'), head = p.getObjectByName('mixamorigHead'); if (!eyes || !head) return true;
+    const bb = new THREE.Box3().setFromObject(eyes), sc = p.getWorldScale(new THREE.Vector3()).y / 0.956, eyeY = (bb.min.y + bb.max.y) / 2, front = bb.max.z + 0.04 * sc;
+    // выпуклая часть сферы перед лицом: спереди — чуть дальше кончика носа, края уходят назад к щекам, лбу и подбородку
+    const r = 0.12 * sc, h = 0.172 * sc, w = 0.13 * sc, a = w / r, b = h / r;
+    const geo = new THREE.SphereGeometry(r, 22, 18, Math.PI / 2 - a / 2, a, Math.PI / 2 - b / 2, b);
+    const tex = new THREE.CanvasTexture(L.canvas); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.75, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const face = new THREE.Mesh(geo, mat); face.name = 'JG_PhotoFace'; face.renderOrder = 2;
+    // центр пластины: по глазам (глаза на фото чуть выше середины), спереди — по переднему краю глаз
+    face.position.set((bb.min.x + bb.max.x) / 2, eyeY - 0.022 * sc, front - r);
+    face.updateMatrixWorld(true); head.attach(face); face.frustumCulled = false; // точка и размеры — в мировых координатах, attach пересчитает в кость
+    p.userData.photoFace = face;
+    return true;
+  }
+  return { PATTERNS, SKIN, HAIR, STYLES, KITS, kit, apply, random, forCard, fromArena, numberOf, posNumber, clubKit, shirtCanvas, hash, load, make, play, dispose, lodTick, shareSkeleton, photoFace, photoLook };
 })();
