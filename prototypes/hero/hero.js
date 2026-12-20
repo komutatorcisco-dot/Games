@@ -1,0 +1,320 @@
+// «Голевой момент» (прототип, 20.12): режим уровней в духе «нарисуй пас». Телефон стоя, камера за спиной атаки.
+// Палец от мяча: линия к партнёру — пас по этой линии, линия к воротам — удар (изгиб линии = подкрутка).
+// Соперник рядом с линией перехватывает, вратарь прыгает за мячом. Звёзды: гол — 1, в пределах паса — 2, идеально — 3.
+// Поле: x — поперёк (−34…34), z — от линии ворот соперника (0) к центру (52). Ворота 7,32 × 2,44 на z = 0.
+'use strict';
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const HW = 34, HL = 56, GW = 3.66, GH = 2.44, R = 0.11;
+  // ---------- уровни ----------
+  // a — свои игроки [x, z] (первый с мячом), d — соперники, par — пасов для 3 звёзд, need — минимум пасов перед ударом
+  const LEVELS = [
+    { t: 'Первый удар', d: 'Веди линию от мяча в ворота', a: [[0, 24]], o: [], par: 0, need: 0 },
+    { t: 'Обведи защитника', d: 'Изогни линию — мяч закрутится', a: [[-4, 26]], o: [[-2, 17], [2, 18]], par: 0, need: 0 },
+    { t: 'Пас и удар', d: 'Отдай партнёру, потом бей', a: [[-14, 30], [8, 15]], o: [[-6, 20], [2, 9]], par: 1, need: 1 },
+    { t: 'Стенка', d: 'Пас партнёру и обратно — и в ворота', a: [[0, 34], [-10, 24]], o: [[0, 25], [-4, 16], [5, 14]], par: 2, need: 1 },
+    { t: 'Угловой', d: 'Навес в штрафную и удар', a: [[33, 0.6], [-2, 9], [6, 13]], o: [[1, 6], [-5, 8], [4, 10]], par: 1, need: 1 },
+    { t: 'Контратака', d: 'Три паса через всё поле', a: [[-20, 48], [6, 40], [-10, 26], [8, 14]], o: [[-6, 42], [0, 31], [-2, 20], [6, 9], [-6, 10]], par: 3, need: 2 },
+  ];
+  const SAVE = 'hero.proto.v1';
+  const prog = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || { stars: {} }; } catch (e) { return { stars: {} }; } })();
+  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(prog)); } catch (e) { /* без памяти */ } };
+
+  // ---------- сцена: вечерний матч под прожекторами ----------
+  const gl = $('#gl'), ink = $('#ink'), ix = ink.getContext('2d');
+  const ren = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' });
+  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.outputEncoding = THREE.sRGBEncoding; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.0;
+  ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.physicallyCorrectLights = false;
+  const scene = new THREE.Scene(); const SKY = 0x0d1b3a; scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 80, 200);
+  const cam = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
+  // небо: градиентный купол (сумерки) + отражения неба на игроках и мяче (PMREM из sky.webp матча)
+  (() => {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#060b1c'); g.addColorStop(0.42, '#13285a'); g.addColorStop(0.5, '#3c5e9e'); g.addColorStop(0.53, '#1a2a4a'); g.addColorStop(1, '#0a1226');
+    x.fillStyle = g; x.fillRect(0, 0, 16, 256); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); dome.position.y = -20; scene.add(dome);
+    new THREE.TextureLoader().load('../shot/assets/sky.webp', (tx) => { tx.mapping = THREE.EquirectangularReflectionMapping; tx.encoding = THREE.sRGBEncoding; const pm = new THREE.PMREMGenerator(ren); scene.environment = pm.fromEquirectangular(tx).texture; pm.dispose(); });
+  })();
+  // свет: мягкое небо, тёплый «ключ» прожектора с тенью, холодный контровой со стороны ворот
+  scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x23401f, 0.6));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 1.35); sun.position.set(-40, 75, 85); sun.target.position.set(0, 0, 26); scene.add(sun.target); sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 280 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x9fc4ff, 0.55); rim.position.set(30, 40, -40); scene.add(rim);
+
+  // газон: текстура травы (ambientCG Grass003 из матча) + полосы стрижки + разметка, всё в одной канве
+  const grassMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, color: 0xffffff, envMapIntensity: 0.3 });
+  (() => {
+    const c = document.createElement('canvas'); c.width = 2048; c.height = 2048; const x = c.getContext('2d');
+    const sx = c.width / (HW * 2 + 12), sz = c.height / (HL + 12), X = (m) => (m + HW + 6) * sx, Z = (m) => (m + 6) * sz;
+    const paint = (img) => {
+      x.globalAlpha = 1; x.fillStyle = '#2f8f3c'; x.fillRect(0, 0, c.width, c.height);
+      if (img) { const tile = document.createElement('canvas'); tile.width = tile.height = 256; tile.getContext('2d').drawImage(img, 0, 0, 256, 256); x.globalAlpha = 0.9; x.filter = 'saturate(1.25) brightness(.8)'; x.fillStyle = x.createPattern(tile, 'repeat'); x.fillRect(0, 0, c.width, c.height); x.filter = 'none'; }
+      x.globalAlpha = 0.14; for (let i = 0; i < 14; i++) { if (i % 2) continue; x.fillStyle = '#0a2a08'; x.fillRect(0, Z(i * (HL / 14)), c.width, (HL / 14) * sz + 1); }
+      // тёплое пятно прожектора по центру штрафной, к краям темнее
+      x.globalAlpha = 1; const vg = x.createRadialGradient(X(0), Z(14), 40, X(0), Z(20), c.width * 0.75); vg.addColorStop(0, 'rgba(255,240,200,.10)'); vg.addColorStop(1, 'rgba(0,10,0,.35)'); x.fillStyle = vg; x.fillRect(0, 0, c.width, c.height);
+      x.strokeStyle = 'rgba(248,250,245,.95)'; x.lineWidth = 0.13 * sx; x.lineCap = 'round';
+      const rect = (x0, z0, w, h) => x.strokeRect(X(x0), Z(z0), w * sx, h * sz);
+      rect(-HW, 0, HW * 2, 52.5); rect(-20.16, 0, 40.32, 16.5); rect(-9.16, 0, 18.32, 5.5);
+      x.beginPath(); x.ellipse(X(0), Z(11), 0.22 * sx, 0.22 * sz, 0, 0, 7); x.fillStyle = '#f5f8f2'; x.fill();
+      const a = Math.acos(5.5 / 9.15); x.beginPath(); x.ellipse(X(0), Z(11), 9.15 * sx, 9.15 * sz, 0, a, Math.PI - a); x.stroke();
+      x.beginPath(); x.ellipse(X(0), Z(52.5), 9.15 * sx, 9.15 * sz, 0, Math.PI, Math.PI * 2); x.stroke();
+      [-HW, HW].forEach((cx) => { x.beginPath(); x.ellipse(X(cx), Z(0), 1 * sx, 1 * sz, 0, cx < 0 ? -Math.PI / 2 : Math.PI / 2, cx < 0 ? Math.PI / 2 : Math.PI * 1.5, cx > 0); x.stroke(); });
+      grassT.needsUpdate = true;
+    };
+    const grassT = new THREE.CanvasTexture(c); grassT.encoding = THREE.sRGBEncoding; grassT.anisotropy = Math.min(16, ren.capabilities.getMaxAnisotropy());
+    grassMat.map = grassT; paint(null);
+    const im = new Image(); im.onload = () => paint(im); im.src = '../shot/assets/grass3.webp';
+    const nm = new THREE.TextureLoader().load('../shot/assets/grass3_n.webp'); nm.wrapS = nm.wrapT = THREE.RepeatWrapping; nm.repeat.set(26, 22); grassMat.normalMap = nm; grassMat.normalScale.set(0.35, 0.35);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 12, HL + 12), grassMat); m.rotation.x = -Math.PI / 2; m.position.set(0, 0, HL / 2); m.receiveShadow = true; scene.add(m);
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0x163a1d, roughness: 1, envMapIntensity: 0.15 })); g.rotation.x = -Math.PI / 2; g.position.set(0, -0.03, 60); g.receiveShadow = true; scene.add(g);
+  })();
+
+  // стадион: трибуны с болельщиками за воротами и по бокам, рекламные щиты, мачты прожекторов со свечением
+  (() => {
+    const crowd = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#1b2440'; x.fillRect(0, 0, 1024, 256);
+      const PAL = ['#c6ff3d', '#e8e8ea', '#2f5bd8', '#d8263c', '#ffd23c', '#8a93a8', '#f2f2f2', '#3a466a'];
+      for (let r = 0; r < 16; r++) { x.fillStyle = r % 2 ? '#252f50' : '#222b49'; x.fillRect(0, r * 16, 1024, 15);
+        for (let k = 0; k < 120; k++) { if (Math.random() < 0.12) continue; const cx = k * 8.53 + (r % 2) * 4 + Math.random() * 2, cy = r * 16 + 9; x.fillStyle = PAL[(Math.random() * PAL.length) | 0]; x.fillRect(cx - 3, cy - 2, 6, 7); x.fillStyle = '#e0b48c'; x.beginPath(); x.arc(cx, cy - 4, 2.2, 0, 7); x.fill(); } }
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = THREE.RepeatWrapping; return t; })();
+    const stand = (w, x0, z0, ry) => { const t = crowd.clone(); t.needsUpdate = true; t.repeat.set(w / 30, 1);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 20), new THREE.MeshStandardMaterial({ map: t, roughness: 1, color: 0xb8c0d8 }));
+      m.position.set(x0, 9, z0); m.rotation.set(-0.62, ry, 0, 'YXZ'); scene.add(m);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 1.4, 0.6), new THREE.MeshStandardMaterial({ color: 0x0f1830 })); base.position.set(x0, 0.7, z0 + Math.cos(ry) * 7.6 + 0); base.rotation.y = ry; };
+    stand(130, 0, -14, 0); stand(110, -HW - 14, 40, Math.PI / 2); stand(110, HW + 14, 40, -Math.PI / 2);
+    // щиты
+    const ad = document.createElement('canvas'); ad.width = 1024; ad.height = 64; const ax = ad.getContext('2d'); const gr = ax.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#1a2f78'); gr.addColorStop(1, '#0c1a4a'); ax.fillStyle = gr; ax.fillRect(0, 0, 1024, 64);
+    ax.font = '900 38px "Inter Tight", sans-serif'; ax.textBaseline = 'middle'; for (let i = 0; i < 3; i++) { ax.fillStyle = i % 2 ? '#c6ff3d' : '#ffd23c'; ax.fillText('JACKSON GAMES · @OLDJACKSONS', 18 + i * 360, 34); }
+    const adT = new THREE.CanvasTexture(ad); adT.encoding = THREE.sRGBEncoding; adT.wrapS = THREE.RepeatWrapping;
+    const board = (w, x0, z0, ry) => { const t = adT.clone(); t.needsUpdate = true; t.repeat.set(w / 60, 1); const b = new THREE.Mesh(new THREE.PlaneGeometry(w, 1), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); b.position.set(x0, 0.5, z0); b.rotation.y = ry; scene.add(b); };
+    // за щитами — тёмная дорожка до трибун (без неё светилась земля)
+    [[0, -8.5, 140, 9, 0], [-HW - 9, 40, 9, 120, 0], [HW + 9, 40, 9, 120, 0]].forEach(([x0, z0, w, d]) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: 0x0c1526, roughness: 1, envMapIntensity: 0 })); f.rotation.x = -Math.PI / 2; f.position.set(x0, 0.01, z0); scene.add(f); });
+    board(80, 0, -4, 0); board(70, -HW - 4, 30, Math.PI / 2); board(70, HW + 4, 30, -Math.PI / 2);
+    // прожекторы: мачта, яркий диск со свечением (спрайт)
+    const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gx = gc.getContext('2d'), rg = gx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    rg.addColorStop(0, 'rgba(255,252,240,1)'); rg.addColorStop(0.2, 'rgba(255,236,190,.6)'); rg.addColorStop(1, 'rgba(255,220,160,0)'); gx.fillStyle = rg; gx.fillRect(0, 0, 128, 128);
+    const glowT = new THREE.CanvasTexture(gc);
+    [[-HW - 22, -12], [HW + 22, -12], [-HW - 22, 70], [HW + 22, 70]].forEach(([x0, z0]) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 34, 8), new THREE.MeshStandardMaterial({ color: 0x3a4460, metalness: 0.4, roughness: 0.6 })); pole.position.set(x0, 17, z0); scene.add(pole);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(7, 3.4, 0.6), new THREE.MeshBasicMaterial({ color: 0xfff6dc })); panel.position.set(x0, 35, z0); panel.lookAt(0, 0, 26); scene.add(panel);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0xfff2d0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); sp.position.set(x0, 35, z0); sp.scale.set(30, 30, 1); scene.add(sp);
+    });
+  })();
+  // ворота
+  const goalG = new THREE.Group(); scene.add(goalG);
+  (() => {
+    const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }), r = 0.06;
+    const post = (x) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, GH, 10), wm); m.position.set(x, GH / 2, 0); m.castShadow = true; goalG.add(m); };
+    post(-GW); post(GW);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(r, r, GW * 2 + 2 * r, 10), wm); bar.rotation.z = Math.PI / 2; bar.position.set(0, GH, 0); goalG.add(bar);
+    const nc = document.createElement('canvas'); nc.width = nc.height = 64; const nx = nc.getContext('2d'); nx.strokeStyle = 'rgba(255,255,255,.75)'; nx.lineWidth = 2; nx.strokeRect(0, 0, 64, 64);
+    const nt = new THREE.CanvasTexture(nc); nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
+    const net = (w, h, rep) => { const t = nt.clone(); t.needsUpdate = true; t.repeat.set(rep[0], rep[1]); return new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }); };
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(GW * 2, GH), net(0, 0, [24, 8])); back.position.set(0, GH / 2, -2); goalG.add(back);
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(GW * 2, 2), net(0, 0, [24, 7])); top.rotation.x = Math.PI / 2; top.position.set(0, GH, -1); goalG.add(top);
+    [-GW, GW].forEach((x) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(2, GH), net(0, 0, [7, 8])); s.rotation.y = Math.PI / 2; s.position.set(x, GH / 2, -1); goalG.add(s); });
+  })();
+  // мяч
+  const ball = (window.Arena3D && Arena3D.ball) ? Arena3D.ball('classic', R) : new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+  ball.castShadow = true; scene.add(ball);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 40), new THREE.MeshBasicMaterial({ color: 0xc6ff3d, transparent: true, opacity: 0.85, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring);
+
+  // ---------- игроки ----------
+  let G = null; // модель игрока (PlayerKit)
+  const KIT = { us: { pattern: 'plain', c1: '#c6ff3d', c2: '#0a1a00', shorts: '#0a1a00', socks: '#c6ff3d' }, them: { pattern: 'stripes', c1: '#d8263c', c2: '#ffffff', shorts: '#ffffff', socks: '#d8263c' }, gk: { pattern: 'plain', c1: '#ffd23c', c2: '#111111', shorts: '#111111', socks: '#ffd23c' } };
+  function man(team, i) {
+    let p;
+    if (G) { p = PlayerKit.make(G, PlayerKit.random ? PlayerKit.random(team.length * 31 + i * 7, PlayerKit.kit(KIT[team]), team === 'gk' ? 'ВРТ' : 'ЦП') : PlayerKit.kit(KIT[team]), 'stand'); PlayerKit.play(p, team === 'gk' ? 'gk_idle' : 'idle', { fade: 0, loop: true }) || PlayerKit.play(p, 'stand', { fade: 0 }); }
+    else { p = new THREE.Group(); const b = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.3, 1.1, 4, 8) : new THREE.CylinderGeometry(0.3, 0.3, 1.7, 10), new THREE.MeshStandardMaterial({ color: KIT[team].c1 })); b.position.y = 0.9; p.add(b); }
+    p.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    if (p.userData.lod) p.userData.lod.pin = true;
+    scene.add(p); return p;
+  }
+  const play = (p, n, o) => { if (G && p.userData.mixer) PlayerKit.play(p, n, Object.assign({ fade: 0.15 }, o)); };
+
+  // ---------- состояние уровня ----------
+  let L = null, us = [], them = [], gk = null, holder = 0, passes = 0, phase = 'aim', flight = null, gkDive = null, lvI = 0;
+  function clearLevel() { [...us, ...them, gk].forEach((p) => { if (p) { scene.remove(p); if (G && PlayerKit.dispose) PlayerKit.dispose(p); } }); us = []; them = []; gk = null; }
+  function start(i) {
+    clearLevel(); lvI = i; L = LEVELS[i]; passes = 0; phase = 'aim'; flight = null; gkDive = null; holder = 0;
+    L.a.forEach(([x, z], k) => { const p = man('us', k); p.position.set(x, 0, z); us.push(p); });
+    L.o.forEach(([x, z], k) => { const p = man('them', k); p.position.set(x, 0, z); them.push(p); });
+    gk = man('gk', 0); gk.position.set(0, 0, 0.8);
+    faceAll(); putBall();
+    $('#lvn').textContent = i + 1; $('#lvt').textContent = L.t; $('#lvd').textContent = L.d;
+    tip(L.need ? `Сначала пас (${L.need}), потом удар` : 'Веди пальцем от мяча в ворота');
+    $('#res').classList.remove('on'); $('#map').classList.remove('on');
+    frameCam(true);
+  }
+  // свои смотрят на ворота, соперники — на мяч, вратарь — на мяч
+  function faceAll() {
+    const b = us[holder].position;
+    us.forEach((p) => p.lookAt(p.position.x * 0.6, 0, -6));
+    them.forEach((p) => p.lookAt(b.x, 0, b.z));
+    gk.lookAt(b.x, 0, b.z);
+  }
+  function putBall() { const p = us[holder].position; ball.position.set(p.x + 0.1, R, p.z - 0.55); ring.position.set(p.x, 0.02, p.z); ring.visible = true; }
+
+  // ---------- камера: за спиной атаки, ворота сверху ----------
+  const camP = new THREE.Vector3(), camL = new THREE.Vector3();
+  // в кадре всегда: мяч, свои игроки впереди него и ворота. Камера смотрит под 52° сверху вниз вдоль поля к воротам,
+  // отъезжает, пока все точки не войдут в кадр (низ — с запасом под подсказку, верх — под шапку)
+  const fitCam = new THREE.PerspectiveCamera(), tv = new THREE.Vector3();
+  function camFor() {
+    const b = phase === 'fly' ? ball.position : us[holder].position;
+    const pts = [new THREE.Vector3(b.x, 0, b.z + 2.2), new THREE.Vector3(b.x, 1.8, b.z), new THREE.Vector3(-GW - 1, GH, -1), new THREE.Vector3(GW + 1, GH, -1)];
+    us.forEach((p) => { if (p.position.z <= b.z + 1 && Math.hypot(p.position.x - b.x, p.position.z - b.z) < 26) pts.push(new THREE.Vector3(p.position.x, 1.8, p.position.z), new THREE.Vector3(p.position.x, 0, p.position.z + 1)); });
+    const c = pts.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / pts.length); c.y = 0;
+    fitCam.copy(cam); const pitch = THREE.MathUtils.degToRad(48);
+    // направление атаки: от мяча к воротам (на угловом — вдоль линии ворот), с примесью «прямо к воротам»
+    const hx = -b.x, hz = -Math.max(0, b.z), hl = Math.hypot(hx, hz) || 1, wz = Math.min(1, b.z / 30);
+    let fx = (hx / hl) * (1 - wz * 0.5), fz = (hz / hl) * (1 - wz * 0.5) - wz * 0.5; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    const dir = new THREE.Vector3(fx * Math.cos(pitch), -Math.sin(pitch), fz * Math.cos(pitch));
+    let d = 12;
+    for (let k = 0; k < 60; k++) {
+      fitCam.position.copy(c).addScaledVector(dir, -d); fitCam.lookAt(c); fitCam.updateMatrixWorld(); fitCam.updateProjectionMatrix();
+      if (pts.every((v) => { tv.copy(v).project(fitCam); return Math.abs(tv.x) < 0.86 && tv.y > -0.74 && tv.y < 0.72; })) break;
+      d *= 1.06;
+    }
+    scene.fog.near = d * 1.4; scene.fog.far = d * 3.5;
+    return { P: fitCam.position.clone(), L: c };
+  }
+  function frameCam(snap) {
+    const T = camFor();
+    if (snap) { camP.copy(T.P); camL.copy(T.L); } else { camP.lerp(T.P, 0.04); camL.lerp(T.L, 0.04); }
+    cam.position.copy(camP); cam.lookAt(camL);
+  }
+  function size() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 40; cam.updateProjectionMatrix(); ink.width = w * devicePixelRatio; ink.height = h * devicePixelRatio; }
+  addEventListener('resize', size); size();
+
+  // ---------- палец: линия по газону ----------
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+  const toWorld = (cx, cy) => { ndc.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); return ray.ray.intersectPlane(ground, hit) ? hit.clone() : null; };
+  const toScreen = (v) => { const p = v.clone().project(cam); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
+  let path = null;
+  gl.addEventListener('pointerdown', (e) => {
+    if (phase !== 'aim') return;
+    const w = toWorld(e.clientX, e.clientY); if (!w) return;
+    const b = us[holder].position; if (Math.hypot(w.x - b.x, w.z - b.z) > 4.5) { tip('Начни линию от мяча'); return; }
+    path = [new THREE.Vector3(ball.position.x, 0, ball.position.z)]; gl.setPointerCapture(e.pointerId);
+  });
+  gl.addEventListener('pointermove', (e) => {
+    if (!path) return; const w = toWorld(e.clientX, e.clientY); if (!w) return;
+    if (w.distanceTo(path[path.length - 1]) > 0.6) path.push(w);
+    drawInk();
+  });
+  gl.addEventListener('pointerup', () => { if (!path) return; const P = path; path = null; drawInk(); if (P.length > 3) release(P); });
+
+  // какой партнёр в конце линии
+  const mateAt = (v) => { let best = -1, bd = 3.2; us.forEach((p, i) => { if (i === holder) return; const d = Math.hypot(p.position.x - v.x, p.position.z - v.z); if (d < bd) { bd = d; best = i; } }); return best; };
+  function drawInk() {
+    const k = devicePixelRatio; ix.setTransform(k, 0, 0, k, 0, 0); ix.clearRect(0, 0, innerWidth, innerHeight);
+    if (!path || path.length < 2) return;
+    const end = path[path.length - 1], m = mateAt(end), shot = !m && m !== 0 && end.z < 20;
+    ix.lineCap = 'round'; ix.lineJoin = 'round';
+    ix.strokeStyle = 'rgba(0,0,0,.35)'; ix.lineWidth = 11; ix.beginPath(); path.forEach((v, i) => { const [x, y] = toScreen(v); i ? ix.lineTo(x, y + 3) : ix.moveTo(x, y + 3); }); ix.stroke();
+    ix.strokeStyle = m >= 0 ? '#c6ff3d' : shot ? '#ffd23c' : '#ffffff'; ix.lineWidth = 7; ix.setLineDash([2, 13]);
+    ix.beginPath(); path.forEach((v, i) => { const [x, y] = toScreen(v); i ? ix.lineTo(x, y) : ix.moveTo(x, y); }); ix.stroke(); ix.setLineDash([]);
+    if (m >= 0) { const [x, y] = toScreen(us[m].position); ix.strokeStyle = '#c6ff3d'; ix.lineWidth = 4; ix.beginPath(); ix.ellipse(x, y, 26, 12, 0, 0, 7); ix.stroke(); }
+  }
+
+  // ---------- полёт мяча ----------
+  function smooth(P) { // убираем дрожь пальца: скользящее среднее + равный шаг
+    const s = P.map((v, i) => { let x = 0, z = 0, n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(P.length - 1, i + 2); k++) { x += P[k].x; z += P[k].z; n++; } return new THREE.Vector3(x / n, 0, z / n); });
+    s[0].copy(P[0]); s[s.length - 1].copy(P[P.length - 1]);
+    const out = [s[0].clone()]; let acc = 0;
+    for (let i = 1; i < s.length; i++) { const d = s[i].distanceTo(s[i - 1]); acc += d; if (acc >= 0.5) { out.push(s[i].clone()); acc = 0; } }
+    if (out[out.length - 1].distanceTo(s[s.length - 1]) > 0.05) out.push(s[s.length - 1].clone());
+    return out;
+  }
+  function release(P0) {
+    let P = smooth(P0); const end = P[P.length - 1], m = mateAt(end);
+    if (m >= 0) { P[P.length - 1] = new THREE.Vector3(us[m].position.x, 0, us[m].position.z - 0.5); return fly(P, { kind: 'pass', to: m }); }
+    // удар: линию продолжаем по её последнему направлению до линии ворот
+    const a = P[Math.max(0, P.length - 4)], dir = end.clone().sub(a); dir.y = 0;
+    if (dir.z >= -0.05) { tip('Веди линию к воротам или к партнёру'); return; }
+    if (passes < L.need) { tip(`Сначала пас партнёру (${L.need - passes})`); return; }
+    dir.normalize(); const ext = end.clone(); let guard = 0; while (ext.z > -1.5 && guard++ < 400) { ext.addScaledVector(dir, 0.5); P.push(ext.clone()); }
+    fly(P, { kind: 'shot' });
+  }
+  function fly(P, how) {
+    phase = 'fly'; ring.visible = false;
+    let len = 0; const cum = [0]; for (let i = 1; i < P.length; i++) { len += P[i].distanceTo(P[i - 1]); cum.push(len); }
+    const speed = how.kind === 'shot' ? 26 : len > 22 ? 19 : 15, lob = how.kind === 'pass' && len > 22;
+    flight = { P, cum, len, t: 0, dur: len / speed, how, lob, cut: null };
+    play(us[holder], how.kind === 'shot' ? 'strike' : 'pass', { at: 0.1 });
+    // перехват: соперник рядом с линией (навес — только у самого конца)
+    for (const o of them) for (let i = 0; i < P.length; i++) {
+      const d = Math.hypot(P[i].x - o.position.x, P[i].z - o.position.z), frac = cum[i] / len;
+      if (frac < 0.06) continue; if (lob && frac < 0.85) continue; if (how.kind === 'shot' && P[i].z < 1) continue;
+      if (d < 1.05) { flight.cut = { at: cum[i], o }; break; }
+    }
+    if (how.kind === 'shot') { // вратарь: куда мяч пересечёт линию ворот, туда и прыгает (с запозданием, на ограниченное расстояние)
+      const gi = P.findIndex((v) => v.z <= 0), gx = gi >= 0 ? P[gi].x : P[P.length - 1].x, tAt = (gi >= 0 ? cum[gi] : len) / speed;
+      const curve = P.reduce((s, v, i) => (i > 1 ? s + Math.abs((P[i].x - P[i - 1].x) - (P[i - 1].x - P[i - 2].x)) : s), 0);
+      const reach = Math.max(0.6, Math.min(2.9, (tAt - 0.22) * 6.2)) - Math.min(1.2, curve * 0.35); // подкрутка мешает вратарю
+      const from = gk.position.x, want = Math.max(-GW, Math.min(GW, gx)), to = from + Math.max(-reach, Math.min(reach, want - from));
+      gkDive = { from, to, t0: 0.2, t1: Math.max(0.35, tAt), gx, saved: Math.abs(to - gx) < 0.9 && Math.abs(gx) <= GW + 0.2 };
+      if (Math.abs(gx) > GW - 0.1) gkDive.miss = true;
+    }
+  }
+  function tick(dt) {
+    if (phase !== 'fly' || !flight) return;
+    const F = flight; F.t += dt; let s = Math.min(F.len, (F.t / F.dur) * F.len);
+    if (F.cut && s >= F.cut.at) { s = F.cut.at; return end('cut'); }
+    let i = F.cum.findIndex((c) => c >= s); if (i < 1) i = 1; const a = F.P[i - 1], b = F.P[i], k = (s - F.cum[i - 1]) / Math.max(0.001, F.cum[i] - F.cum[i - 1]);
+    ball.position.lerpVectors(a, b, k);
+    const u = s / F.len;
+    ball.position.y = R + (F.lob ? Math.sin(Math.PI * u) * Math.min(6, F.len * 0.16) : F.how.kind === 'shot' ? Math.sin(Math.PI * Math.min(1, u * 0.9)) * 1.1 + u * 0.6 : 0);
+    ball.rotation.x -= dt * 18;
+    if (gkDive) { const g = gkDive, w = Math.max(0, Math.min(1, (F.t - g.t0) / (g.t1 - g.t0))); gk.position.x = g.from + (g.to - g.from) * (1 - Math.pow(1 - w, 2)); if (w > 0.05 && !g.anim) { g.anim = true; play(gk, 'gk_dive', { at: 0.2 }); } }
+    if (F.how.kind === 'shot' && ball.position.z <= 0.2) {
+      const gx = ball.position.x;
+      if (Math.abs(gx) > GW) return end('wide');
+      if (gkDive && gkDive.saved && !gkDive.miss) return end('save');
+      return end('goal');
+    }
+    if (s >= F.len) return end(F.how.kind === 'pass' ? 'recv' : 'wide');
+  }
+  function end(r) {
+    const F = flight; flight = null;
+    if (r === 'recv') { holder = F.how.to; passes++; phase = 'aim'; play(us[holder], 'receive', { at: 0 }); faceAll(); putBall(); tip(passes < L.need ? `Ещё пас (${L.need - passes})` : 'Теперь бей по воротам'); return; }
+    phase = 'over';
+    if (r === 'goal') { ball.position.z = -1.2; flash('ГОЛ!', '#c6ff3d'); setTimeout(() => result(true), 1100); return; }
+    flash(r === 'save' ? 'СЕЙВ' : r === 'cut' ? 'ПЕРЕХВАТ' : 'МИМО', '#ff4f66'); setTimeout(() => result(false, r), 1100);
+  }
+  function result(win, why) {
+    const stars = !win ? 0 : passes <= L.par ? 3 : passes <= L.par + 1 ? 2 : 1;
+    if (win) { prog.stars[lvI] = Math.max(prog.stars[lvI] || 0, stars); save(); }
+    $('#rt').textContent = win ? 'Гол!' : why === 'save' ? 'Вратарь взял' : why === 'cut' ? 'Перехват' : 'Мимо';
+    $('#rp').textContent = win ? (stars === 3 ? 'Идеально!' : `Пасов: ${passes}. Для трёх звёзд — ${L.par}`) : why === 'cut' ? 'Обведи соперника: изогни линию' : why === 'save' ? 'Бей в угол или закрути мяч' : 'Целься в створ';
+    [...$('#rs').children].forEach((s, i) => { s.classList.remove('on'); if (i < stars) setTimeout(() => s.classList.add('on'), 250 + i * 220); });
+    $('#next').hidden = !win || lvI >= LEVELS.length - 1; $('#res').classList.add('on');
+  }
+  function flash(t, c) { const f = $('#flash'); f.textContent = t; f.style.setProperty('--c', c); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+  let tipT = 0; function tip(t) { const e = $('#tip'); e.textContent = t; e.style.opacity = 1; clearTimeout(tipT); tipT = setTimeout(() => { e.style.opacity = 0.75; }, 2500); }
+
+  // ---------- карта уровней ----------
+  function showMap() {
+    const open = (i) => i === 0 || (prog.stars[i - 1] || 0) > 0;
+    $('#lvls').innerHTML = LEVELS.map((l, i) => { const st = prog.stars[i] || 0; return `<button class="lvl ${open(i) ? '' : 'lock'}" data-i="${i}" ${open(i) ? '' : 'disabled'}><span class="n">${i + 1}</span><span><b>${l.t}</b><small>${l.d}</small></span><span class="s">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button>`; }).join('');
+    $('#map').classList.add('on'); $('#res').classList.remove('on');
+  }
+  $('#lvls').addEventListener('click', (e) => { const b = e.target.closest('.lvl'); if (b && !b.disabled) start(+b.dataset.i); });
+  $('#toMap').addEventListener('click', showMap);
+  $('#again').addEventListener('click', () => start(lvI));
+  $('#next').addEventListener('click', () => start(Math.min(LEVELS.length - 1, lvI + 1)));
+
+  // ---------- цикл ----------
+  let last = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    tick(dt); [...us, ...them, gk].forEach((p) => { if (p && p.userData.mixer) p.userData.mixer.update(dt); });
+    ring.scale.setScalar(1 + Math.sin(now / 250) * 0.08);
+    if (L) frameCam(false);
+    ren.render(scene, cam);
+  }
+  window.__hero = { start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), release: (pts) => release(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))) };
+  // модель игроков грузится — пока карта уровней
+  PlayerKit.load('../../').then((g) => { G = g; }).catch(() => { G = null; }).then(() => { showMap(); requestAnimationFrame(loop); });
+})();
