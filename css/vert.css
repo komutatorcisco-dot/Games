@@ -232,4 +232,29 @@
   .hm2 .hm-r { grid-row: 2 !important; order: 2 !important; }
   .hm2 .hm-c { grid-row: 3 !important; }
   .hm.hm2 { grid-template-rows: minmax(0, 1fr) auto auto !important; }
+
+  /* ---------- 20.12 правки по скринам ---------- */
+  /* задание: название, полоса, под полосой «0/2» и награда; кнопка справа по центру */
+  body.fcm-on .fm-q { grid-template-columns: 54px minmax(0, 1fr) auto !important; grid-template-rows: auto auto auto !important; align-items: center; row-gap: 6px !important; }
+  body.fcm-on .fm-q-ic { grid-row: 1 / 4 !important; align-self: center; }
+  body.fcm-on .fm-q-t { display: contents !important; }
+  body.fcm-on .fm-q-t b { grid-column: 2; grid-row: 1; align-self: end; }
+  body.fcm-on .fm-q-t .fm-bar { grid-column: 2; grid-row: 2; width: 100%; }
+  body.fcm-on .fm-q-f { display: contents !important; }
+  body.fcm-on .fm-q-f > small { grid-column: 2; grid-row: 3; justify-self: start; align-self: start; font-size: 13px !important; }
+  body.fcm-on .fm-q-rw { grid-column: 2; grid-row: 3; justify-self: start; align-self: start; margin-left: 44px !important; padding: 2px 8px !important; font-size: 13px !important; }
+  body.fcm-on .fm-q :is(.fm-btn, .fm-q-ok) { grid-column: 3; grid-row: 1 / 4; align-self: center; }
+  /* главы карьеры: замок не налезает, все главы помещаются */
+  .cr-chs { display: flex !important; gap: 6px !important; overflow: visible !important; }
+  .cr-ch { flex: 1 1 0; } .cr-ch.on { flex: 1.8 1 0; } .cr-ch:not(.on) small { display: none !important; }
+  .cr-ch { display: flex !important; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 6px 4px !important; }
+  .cr-ch small { font-size: 10px !important; } .cr-ch b { font-size: 16px !important; line-height: 1; }
+  .cr-ch svg { width: 11px !important; height: 11px !important; flex: none; }
+  /* «Пак дня»: мяч внутри своей строки */
+  .fm-daypk { overflow: hidden; }
+  .fm-daypk img { width: 50px !important; height: 50px !important; flex: none; object-fit: cover; object-position: 50% 76%; border-radius: 50%; }
+  /* дорога заданий карьеры: «Играть» не упирается в край */
+  .cr3-road { padding-left: 14px !important; }
+  /* переключатели разделов — над круглой «Главной», не впритык */
+  .fm-rail, .fm-evw > .fm-evtabs { padding-bottom: 18px !important; }
 }
