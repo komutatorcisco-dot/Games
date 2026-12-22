@@ -17,7 +17,7 @@ if (new URLSearchParams(location.search).get('cfg') === 'baseline') for (const k
   if (k === 'keeper') Object.assign(BP.CFG.keeper, BASELINE.keeper); else BP.CFG[k] = JSON.parse(JSON.stringify(BASELINE[k]));
 }
 import * as GFX from './gfx.js';
-import { buildStadium } from './stadium-lite.js';
+import { buildStadium } from './stadium-lite.js?v=m2';
 import { buildTraining } from './training.js'; // окружение тренировочной базы для вида «2 на 1» // лёгкий стадион: чаша с текстурой болельщиков (прежний stadium.js не загружается)
 import * as JG from './jgskin.js?v=20261030-j3'; // наш 3D-игрок поверх скелета Mixamo (?jg=0 — старое тело)
 import { gestureButton } from './controls.js'; // кнопки с жестами (нажал / держишь / оттянул палец) // чаша стадиона, трибуны, болельщики, щиты // профили качества и внешний вид сцены (свет, газон, материалы) // физика мяча, ведение, удар — единый конфиг BP.CFG
@@ -487,9 +487,9 @@ const conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.12, 0.07), new TH
 const confS = Array.from({ length: CONF }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3() }));
 { const col = new THREE.Color(), cs = ['#ffcf3a', '#ff4f5e', '#3fd14a', '#4fa3ff', '#ffffff', '#b98bff']; for (let i = 0; i < CONF; i++) conf.setColorAt(i, col.set(cs[i % cs.length])); }
 conf.visible = false; conf.frustumCulled = false; scene.add(conf);
-function confetti() {
+function confetti(at = null) {
   conf.visible = true;
-  confS.forEach((c) => { c.p.set((Math.random() - 0.5) * 9, 3 + Math.random() * 2, -0.5 + Math.random() * 2); c.v.set((Math.random() - 0.5) * 5, 3 + Math.random() * 4, 2 + Math.random() * 4); c.w.set(Math.random() * 9, Math.random() * 9, Math.random() * 9); });
+  confS.forEach((c) => { c.p.set((Math.random() - 0.5) * 9 + (at ? at.x : 0), 3 + Math.random() * 2, -0.5 + Math.random() * 2 + (at ? at.z - 2 : 0)); c.v.set((Math.random() - 0.5) * 5, 3 + Math.random() * 4, 2 + Math.random() * 4); c.w.set(Math.random() * 9, Math.random() * 9, Math.random() * 9); });
 }
 const m4c = new THREE.Matrix4(), qE = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
 function confTick(dt) {
@@ -1407,10 +1407,12 @@ const TV_CAMS = {
   side: { label: 'Сбоку', yaw: 0, side: 27.5, h: 30.5, fov: 20, ahead: 7, zMin: 1, near: 4.5, far: 6.5, right: 4, left: 11 },       // ~48° сверху, ~41 м
   diag: { label: 'Диагональ', yaw: 25, side: 29.5, h: 28, fov: 20, ahead: 7, zMin: 1, near: 4.5, far: 6.5, right: 6, left: 12 },
   // 19.12: телефон стоя — камера за спиной своей команды, атака снизу вверх (поле вдоль экрана)
-  vert: { label: 'Стоя', yaw: 90, side: 26, h: 30, fov: 44, lead: 6, ahead: 7, zMin: 0.5, near: 9, far: 12, right: 4, left: 4 },
+  // 23.12: ниже (≈36° вместо 49°) и ближе — игроки на экране в полтора раза крупнее, дальше видно вперёд
+  vert: { label: 'Стоя', yaw: 90, side: 19.5, h: 14.8, fov: 52, lookIn: -2.6, lead: 4, ahead: 7, zMin: 0.5, near: 9, far: 12, right: 4, left: 4 },
+  vertOld: { label: 'Стоя', yaw: 90, side: 26, h: 30, fov: 44, lead: 6, ahead: 7, zMin: 0.5, near: 9, far: 12, right: 4, left: 4 }, // уроки и «2 на 1»: общий вид, как раньше
 };
 const PORTRAIT = () => innerHeight > innerWidth;
-const camKey = () => (PORTRAIT() ? 'vert' : tvCamSel); // стоя — всегда своя камера, выбор «Камера» — для лёжа
+const camKey = () => (PORTRAIT() ? (MATCH_ON ? 'vert' : 'vertOld') : tvCamSel); // стоя — всегда своя камера, выбор «Камера» — для лёжа
 // маленькое поле: камеры ближе и ниже (поле в 2,5 раза меньше, трибуны придвинуты)
 if (SMALL) Object.assign(TV_CAMS, { // маленькое поле: все камеры видят почти всё поле (подобрано по кадру 844×390)
   tv: { ...TV_CAMS.tv, side: 30, h: 13, fov: 30, near: 5, far: 6, right: 5, left: 9, lead: 3, ahead: 4 },
@@ -1431,7 +1433,7 @@ function matchCam(out, snap) {
   const yaw = THREE.MathUtils.degToRad(C.yaw || 0), dx = Math.cos(yaw), dz = Math.sin(yaw);
   { const d = (bp.x - fx) * dx + (bp.z - fz) * dz, sh = d > C.near ? d - C.near : d < -C.far ? d + C.far : 0; fx += dx * sh; fz += dz * sh;
     const rx = dz, rz = -dx, l = (bp.x - fx) * rx + (bp.z - fz) * rz, lim = 7, sl = l > lim ? l - lim : l < -lim ? l + lim : 0; fx += rx * sl; fz += rz * sl; }
-  const tx = Math.max(-MATCH.HW + 6, Math.min(MATCH.HW - 6, fx)), tz = Math.max(5, Math.min(MATCH.L - 5, fz));
+  const tx = Math.max(-MATCH.HW + 6, Math.min(MATCH.HW - 6, fx)), tz = Math.max(PORTRAIT() && MATCH_ON ? 3.5 : 5, Math.min(MATCH.L - (PORTRAIT() && MATCH_ON ? 0 : 5), fz)); // стоя у своих ворот кадр едет дальше: мяч не уходит под кнопки
   // пружина с критическим затуханием: камера плавно разгоняется и плавно тормозит (без рывка, когда пас или смена игрока
   // резко сдвигают цель), и не отстаёт навсегда, как простое сглаживание
   if (snap) { tvFocus.set(tx, 0, tz); tvVel.set(0, 0, 0); } else {
@@ -1440,8 +1442,16 @@ function matchCam(out, snap) {
     const vmax = 22; const vl = Math.hypot(tvVel.x, tvVel.z); if (vl > vmax) { tvVel.x *= vmax / vl; tvVel.z *= vmax / vl; }
     tvFocus.x += tvVel.x * dt; tvFocus.z += tvVel.z * dt;
   }
-  out.p.set(tvFocus.x + C.side * dx, C.h, tvFocus.z + C.side * dz); out.l.set(tvFocus.x + (C.lookIn || 0) * dx, 0.6, tvFocus.z + (C.lookIn || 0) * dz);
+  // стоя: у чужих ворот кадр чуть ближе, на празднике — низкая камера у автора гола
+  let side = C.side, h = C.h, li = C.lookIn || 0;
+  if (PORTRAIT() && MATCH_ON) {
+    const deep = state === 'play' ? 1 - THREE.MathUtils.smoothstep(tvFocus.z, 8, 17) : 0, k = 1 - Math.exp(-lastRaw * 2.2);
+    camZoom = snap ? deep : camZoom + (deep - camZoom) * k; camCele = snap ? 0 : camCele + ((celeP ? 1 : 0) - camCele) * k;
+    side = lerp(side * (1 - 0.24 * camZoom), 10.5, camCele); h = lerp(h, 4.6, camCele); li = lerp(lerp(li, 2.6, camZoom), 0, camCele); // у ворот смотрим круче вниз: в кадре поле, а не трибуна
+  }
+  out.p.set(tvFocus.x + side * dx, h, tvFocus.z + side * dz); out.l.set(tvFocus.x + li * dx, 0.6 + camCele * 0.5, tvFocus.z + li * dz);
 }
+let camZoom = 0, camCele = 0;
 const tvVel = new THREE.Vector3();
 let tvLead = 0;
 function tvCam(out, snap) {
@@ -1497,12 +1507,13 @@ function markerTick() {
   if (!marker) { marker = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.57, 48), new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.85, depthWrite: false }));
     marker.rotation.x = -Math.PI / 2; marker.renderOrder = 1; scene.add(marker); }
   if (!marker.userData.tri) { // небольшой треугольник над головой активного игрока (как в мобильном футболе)
-    const t = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.26, 3), new THREE.MeshBasicMaterial({ color: '#3fe0a8' })); t.rotation.x = Math.PI; scene.add(t); marker.userData.tri = t; }
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.26, 3), new THREE.MeshBasicMaterial({ color: '#c6ff3d' })); t.rotation.x = Math.PI; scene.add(t); marker.userData.tri = t; }
   if (!marker.userData.arrow) { // белая «галочка» на газоне перед игроком — куда он бежит / куда джойстик (FC Mobile)
     const sh = new THREE.Shape(); sh.moveTo(0, 0.42); sh.lineTo(0.36, -0.12); sh.lineTo(0, 0.02); sh.lineTo(-0.36, -0.12); sh.closePath();
     const ar = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, depthWrite: false }));
     ar.rotation.order = 'YXZ'; ar.renderOrder = 2; scene.add(ar); marker.userData.arrow = ar; marker.userData.ay = 0; }
-  const on = TEAM() && !!run && !!run.mate; marker.visible = on && !MATCH_ON; marker.userData.tri.visible = on; // в матче кольца нет — как в FC Mobile
+  document.body.classList.toggle('cele', MATCH_ON && state === 'goal');
+  const on = TEAM() && !!run && !!run.mate && state !== 'goal'; marker.visible = on && (!MATCH_ON || (PORTRAIT() && state === 'play')); if (MATCH_ON) { marker.material.color.set('#c6ff3d'); marker.scale.setScalar(1.15 + Math.sin(clock * 5) * 0.05); } marker.userData.tri.visible = on; // в матче кольца нет — как в FC Mobile
   if (on) marker.userData.tri.position.set(shooter.hips.getWorldPosition(tmpC).x, 2.35, tmpC.z);
   const sb = $('#b-swap'); if (sb) sb.classList.toggle('off', on && ownBall());
   if (marker.visible) marker.position.set(shooter.holder.position.x, 0.03, shooter.holder.position.z);
@@ -1512,7 +1523,53 @@ function markerTick() {
       const want = il > 0.25 ? Math.atan2(i.x, -i.y) : vs > 0.5 ? Math.atan2(P.v.x, P.v.z) : P.yaw;
       let d = want - marker.userData.ay; d = Math.atan2(Math.sin(d), Math.cos(d)); marker.userData.ay += d * Math.min(1, lastRaw * 14);
       const ay = marker.userData.ay, hp = shooter.holder.position; ar.position.set(hp.x + Math.sin(ay) * 1.15, 0.04, hp.z + Math.cos(ay) * 1.15); ar.rotation.set(-Math.PI / 2, ay + Math.PI, 0); } } // форма лежит носом к −z: поворот на 180° — носом по ходу
-  powerBarTick(); tapFxTick(Math.min(0.1, lastRaw));
+  powerBarTick(); tapFxTick(Math.min(0.1, lastRaw)); aidTick(); trailTick();
+}
+// 23.12: кому уйдёт пас (кольцо под партнёром, за краем экрана — стрелка) и куда летит удар, пока держишь «Удар»
+let aid = null, aidN = 0;
+function aidTick() {
+  if (!MATCH_ON) return;
+  if (!aid) {
+    const ring = (r0, r1, c) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; scene.add(m); return m; };
+    aid = { pass: ring(0.62, 0.74, '#5ec8ff'), shot: ring(0.24, 0.38, '#c6ff3d'), el: Object.assign(document.createElement('div'), { className: 'offme mate' }), recv: null };
+    aid.pass.rotation.x = -Math.PI / 2; aid.pass.renderOrder = 2; aid.shot.renderOrder = 6; aid.shot.material.depthTest = false; document.body.appendChild(aid.el);
+  }
+  const mine = run && state === 'play' && owning() && B.owner === 'me' && !AUTOPLAY, charging = mine && run.charge >= 0;
+  if (aidN++ % 4 === 0 || (charging && (aidN % 2 || !aid.was))) {
+    const r = mine && !charging ? (run.pass && run.pass.recv) || pickReceiver(run.P, input(), false, false, passIn.down >= 0 ? passPw((performance.now() - passIn.down) / 1000) : 0.15) : null;
+    aid.recv = r && r.id !== 'me' && r.id !== '-' && r.pl ? r : null;
+    if (charging) {
+      const sv = BP.shotVelocity(B, run.P, input(), chargePw(), run.kind || 'drive', goalDef(), run.side || 0), g = BP.predict(B.p, sv.v, sv.w, 0);
+      aid.aimed = !!g && Math.abs(g.p.x) < GW + 4; if (aid.aimed) { const inn = Math.abs(g.p.x) < GW && g.p.y < GH; aid.to = { x: g.p.x, y: Math.max(0.3, Math.min(4, g.p.y)) }; aid.shot.material.color.set(inn ? '#c6ff3d' : '#ff4f5e'); }
+    }
+  }
+  aid.shot.visible = !!(charging && aid.aimed); if (aid.shot.visible) { const o = aid.shot.position, k = aid.was ? 0.35 : 1; o.set(o.x + (aid.to.x - o.x) * k, o.y + (aid.to.y - o.y) * k, 0.05); aid.shot.quaternion.copy(cam.quaternion); aid.shot.scale.setScalar(1.3 - 0.4 * chargePw()); } aid.was = aid.shot.visible;
+  const q = aid.recv && aid.recv.P.p; aid.pass.visible = !!q; aid.el.style.display = 'none'; if (!q) return;
+  aid.pass.position.set(q.x, 0.035, q.z); aid.pass.scale.setScalar(1 + Math.sin(clock * 6) * 0.06);
+  offV.set(q.x, 1, q.z).project(cam); const x = (offV.x + 1) / 2, y = (1 - offV.y) / 2; if (x > 0.02 && x < 0.98 && y > 0.04 && y < 0.96) return;
+  const cx = Math.min(0.95, Math.max(0.05, x)) * innerWidth, cy = Math.min(0.62, Math.max(0.16, y)) * innerHeight;
+  aid.el.style.display = 'block'; aid.el.style.transform = `translate(${cx - 14}px, ${cy - 14}px) rotate(${Math.atan2((y - 0.5) * innerHeight, (x - 0.5) * innerWidth)}rad)`;
+}
+if (Q.get('trace') === '1') window.__aid = () => aid && { charge: run.charge, aimed: aid.aimed, to: aid.to, vis: aid.shot.visible, pos: aid.shot.position.toArray(), rec: aid.recv && aid.recv.id };
+// след быстрого мяча: лента лицом к камере, гаснет к хвосту
+const TRN = 16; let trl = null;
+function trailTick() {
+  if (!MATCH_ON) return;
+  if (!trl) {
+    const g = new THREE.BufferGeometry(), col = new Float32Array(TRN * 6), idx = [];
+    for (let i = 0; i < TRN; i++) { const q = Math.pow(1 - i / (TRN - 1), 1.6) * 0.75; for (let k = 0; k < 2; k++) col.set([0.85 * q, 1 * q, 0.55 * q], (i * 2 + k) * 3); if (i < TRN - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRN * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+    trl = { m: new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), pts: [], on: 0 };
+    trl.m.frustumCulled = false; trl.m.renderOrder = 3; scene.add(trl.m);
+  }
+  const sp = B.state === 'free' && state === 'play' ? Math.hypot(B.v.x, B.v.y, B.v.z) : 0, last0 = trl.pts[0];
+  if (last0 && last0.distanceTo(ball.position) > 3) trl.pts.length = 0;
+  if (sp > 12) { trl.pts.unshift(ball.position.clone()); if (trl.pts.length > TRN) trl.pts.pop(); } else if (trl.pts.length) trl.pts.pop();
+  trl.m.visible = trl.pts.length > 2; if (!trl.m.visible) return;
+  const a = trl.m.geometry.attributes.position, n = trl.pts.length;
+  for (let i = 0; i < TRN; i++) { const p = trl.pts[Math.min(i, n - 1)], q = trl.pts[Math.min(i + 1, n - 1)], o = trl.pts[Math.max(0, Math.min(i, n - 1) - 1)];
+    tmpA.subVectors(o, q); tmpB.subVectors(cam.position, p).cross(tmpA).normalize().multiplyScalar(0.095 * (1 - i / TRN)); a.setXYZ(i * 2, p.x + tmpB.x, p.y + tmpB.y, p.z + tmpB.z); a.setXYZ(i * 2 + 1, p.x - tmpB.x, p.y - tmpB.y, p.z - tmpB.z); }
+  a.needsUpdate = true;
 }
 function resetRun() {
   wall.forEach((w) => (w.holder.visible = false));
@@ -2512,7 +2569,9 @@ let gkCur = 0; // чей вратарь сейчас «текущий» (keeper 
 const AUTOPLAY = Q.get('trace') === '1' && Q.get('auto') === '1'; // проверка: мной тоже играет бот
 const NO_RENDER = Q.get('trace') === '1' && Q.get('nr') === '1'; // проверка логики без отрисовки (быстрее)
 const MT = { score: [0, 0], clock: 0, st: 'play', stT: 0, last: 0, next: null, restart: null, gkHold: null, kickTeam: 0, paused: false, shown: '' };
-const AI = { think: 0.2, shootD: 22, tackleD: 1.15, tackleCd: 1.2, keepAway: 9.15 };
+// мерки ИИ: маленькое поле 42×26 м в 2,5 раза короче большого — раньше боты считали по большому (удар с 22 м, партнёр
+// в 14 м вбок за бровкой, угол ворот большого размера) и почти не пасовали
+const AI = { think: 0.2, shootD: SMALL ? 17 : 22, tackleD: 1.15, tackleCd: 1.2, keepAway: SMALL ? 5 : 9.15, passMin: SMALL ? 3.5 : 5, open: SMALL ? 1.25 : 1.6, hold: SMALL ? 0.8 : 1.6, sup: SMALL ? 8 : 12, aimIn: SMALL ? 0.5 : 1.2, noiseK: SMALL ? 0.62 : 1, cover: SMALL ? 15 : 24, back: SMALL ? 13 : 20 };
 // сложность соперников (?diff=0|1|2, выбирается в хабе): как часто думают, как охотно отбирают, как точно и часто бьют,
 // насколько быстрее бегают, как реагирует их вратарь. Наши боты — всегда «средние».
 const DIFFS = [
@@ -3021,10 +3080,10 @@ function botWithBall(a, mates, foes) {
   // удар: в дальний от вратаря угол, с ошибкой; только если линию не закрывает полевой соперник
   const big = NSIDE > 3; // 11 на 11: смелее — бьют чаще и издалека, в последней трети реже отдают назад
   if (dGoal < (big ? 27 : AI.shootD) && Math.abs(P.p.z - gz) > 2) {
-    const side = gk.x > P.p.x * 0.3 ? -1 : 1, tx = side * (GW - 1.2) + (Math.random() * 2 - 1) * DF(team).noise; // в угол, но не всегда точно: бывает и мимо
-    const clear = foes.every((f) => segDist(P.p.x, P.p.z, tx, gz, f.P.p.x, f.P.p.z) > (big ? 0.75 : 1.0));
+    const side = gk.x > P.p.x * 0.3 ? -1 : 1, tx = side * (GW - AI.aimIn) + (Math.random() * 2 - 1) * DF(team).noise * AI.noiseK; // в угол, но не всегда точно: бывает и мимо
+    const clear = foes.every((f) => segDist(P.p.x, P.p.z, tx, gz, f.P.p.x, f.P.p.z) > (big || SMALL ? 0.75 : 1.0));
     const facing = (Math.sin(P.yaw) * (tx - P.p.x) + Math.cos(P.yaw) * (gz - P.p.z)) / Math.max(1, dGoal) > (big ? 0 : 0.2);
-    const want = big ? (dGoal < 11 ? 0.75 : dGoal < 17 ? 0.5 : dGoal < 23 ? 0.28 : 0.12) : dGoal < 11 ? 0.5 : dGoal < 17 ? 0.3 : 0.1;
+    const want = big ? (dGoal < 11 ? 0.75 : dGoal < 17 ? 0.5 : dGoal < 23 ? 0.28 : 0.12) : SMALL ? (dGoal < 8 ? 0.8 : dGoal < 12 ? 0.6 : 0.32) : dGoal < 11 ? 0.5 : dGoal < 17 ? 0.3 : 0.1;
     if (clear && facing && Math.random() < want * DF(team).want) { botShoot(a, tx, Math.min(0.85, 0.32 + dGoal / 40 + Math.random() * 0.15)); return; }
   }
   // навес: с фланга в последней трети — верхом на партнёра в штрафной (там он бьёт головой)
@@ -3035,12 +3094,12 @@ function botWithBall(a, mates, foes) {
   // пас: лучший открытый партнёр
   const openOf = (q) => Math.min(...foes.map((f) => segDist(P.p.x, P.p.z, q.P.p.x, q.P.p.z, f.P.p.x, f.P.p.z)));
   let m = mates[0];
-  if (mates.length > 1) { let bs = -1e9; for (const q of mates) { const dd = Math.hypot(q.P.p.x - P.p.x, q.P.p.z - P.p.z); if (dd < 5 || dd > 34) continue; const sc = Math.min(openOf(q), 4) * 2 + (q.P.p.z - P.p.z) * fz * 0.15 - dd * 0.05 + (q.ai && q.ai.run ? 3 : 0) - (isOffside(q) && Math.random() < 0.85 ? 20 : 0); if (sc > bs) { bs = sc; m = q; } } }
+  if (mates.length > 1) { let bs = -1e9; for (const q of mates) { const dd = Math.hypot(q.P.p.x - P.p.x, q.P.p.z - P.p.z); if (dd < AI.passMin || dd > 34) continue; const sc = Math.min(openOf(q), 4) * 2 + (q.P.p.z - P.p.z) * fz * 0.15 - dd * 0.05 + (q.ai && q.ai.run ? 3 : 0) - (isOffside(q) && Math.random() < 0.85 ? 20 : 0); if (sc > bs) { bs = sc; m = q; } } }
   const open = m ? openOf(m) : 0;
   const mAhead = m ? (m.P.p.z - P.p.z) * fz : -99, md = m ? Math.hypot(m.P.p.x - P.p.x, m.P.p.z - P.p.z) : 99;
   const pressed = near && near.d < 2.3 && ((near.f.P.p.z - P.p.z) * fz > -0.5);
   const lastThird = big && depthOf(team, P.p.z) < 32 && dGoal > 0; // у чужих ворот — сам идёт и бьёт, отдаёт только под давлением или вперёд
-  if (m && open > 1.6 && md > 5 && md < 34 && ((pressed && Math.random() < 0.6) || (m.ai && m.ai.run && mAhead > 3 && Math.random() < 0.55) || (!lastThird && ai.holdT > 1.6 && mAhead > 2 && Math.random() < 0.45) || (ai.holdT > (lastThird ? 2.6 : 3.5) && (!lastThird || mAhead > -2) && Math.random() < 0.5))) {
+  if (m && open > AI.open && md > AI.passMin && md < 34 && ((pressed && Math.random() < 0.6) || (m.ai && m.ai.run && mAhead > 3 && Math.random() < 0.55) || (!lastThird && ai.holdT > AI.hold && mAhead > (SMALL ? 0.5 : 2) && Math.random() < 0.45) || (ai.holdT > (lastThird ? 2.6 : 3.5) && (!lastThird || mAhead > -2) && Math.random() < 0.5))) {
     const runner = m.ai && m.ai.run && mAhead > 0, kind = runner ? 'through' : 'ground'; // забегающему — на ход (далёкому — верхом)
     if (startPass(P, a.id, a.pl, md > 22 ? 0.7 : md > 14 ? 0.45 : 0.2, kind)) { const job = a.id === 'me' ? run.pass : ai.pass; job.recv = m; if (runner && md > 18) job.loft = true; ai.holdT = 0; return; }
   }
@@ -3066,12 +3125,12 @@ function fireBotStrike(a) {
   if (ok) { kicked(s.pw); MT.last = a.team; MT.kicker = a.pl; statShot(a.team); }
 }
 // без мяча, мяч у своих: открыться — точка сбоку/впереди владельца, не на линии паса за соперником, не в ногах у владельца
-const SPOTS = [[-10, 8], [10, 8], [-14, 1], [14, 1], [-9, -6], [9, -6], [-5, 14], [5, 14]]; // поле полное — открываются шире
+const SPOTS = SMALL ? [[-7, 5], [7, 5], [-8, 0.5], [8, 0.5], [-5.5, -5], [5.5, -5], [-4, 9], [4, 9]] : [[-10, 8], [10, 8], [-14, 1], [14, 1], [-9, -6], [9, -6], [-5, 14], [5, 14]]; // поле полное — открываются шире
 function botSupport(a, mates, foes, loose = false) {
   const ai = a.ai, P = a.P, team = a.team, fz = fwdZ(team);
   const ow = B.state === 'held' ? GK[B.owner === 'gk2' ? 1 : 0].pl.holder.position : (owning() && actorOf(B.owner)) ? actorOf(B.owner).P.p : B.p;
   const spot = (k, out) => { const [sd, fw] = SPOTS[k], wide = B.state === 'held' ? 1.6 : 1; out.x = clampX(ow.x + sd * wide, 2); out.z = clampZ(ow.z + fw * fz * (B.state === 'held' ? 2 : 1), 2.5); return out; };
-  const score = (k) => { const c = spot(k, supT); let sc = Math.hypot(c.x - P.p.x, c.z - P.p.z) * 0.25 + Math.abs(Math.hypot(c.x - ow.x, c.z - ow.z) - 12) * 0.4;
+  const score = (k) => { const c = spot(k, supT); let sc = Math.hypot(c.x - P.p.x, c.z - P.p.z) * 0.25 + Math.abs(Math.hypot(c.x - ow.x, c.z - ow.z) - AI.sup) * 0.4;
     for (const f of foes) { if (segDist(ow.x, ow.z, c.x, c.z, f.P.p.x, f.P.p.z) < 1.8) sc += 5; if (Math.hypot(f.P.p.x - c.x, f.P.p.z - c.z) < 2.5) sc += 2; }
     for (const m of mates) if (m.P !== actorOf(B.owner)?.P && Math.hypot(m.P.p.x - c.x, m.P.p.z - c.z) < 5) sc += 4; // не толпиться
     if (Math.abs(c.z - attackZ(team)) < 3) sc += 3;
@@ -3088,7 +3147,7 @@ function botSupport(a, mates, foes, loose = false) {
 function botDefend(a, mates, foes) {
   const ai = a.ai, P = a.P, team = a.team, G = { x: 0, z: ownZ(team) };
   if (B.state === 'held' && teamOf(B.owner) !== team) { // мяч у чужого вратаря — отходим из его штрафной
-    const H = homeOf(a, false), lim = attackZ(team) - fwdZ(team) * 20;
+    const H = homeOf(a, false), lim = attackZ(team) - fwdZ(team) * AI.back;
     ai.tx = H.x; ai.tz = team === 0 ? Math.max(H.z, lim) : Math.min(H.z, lim); ai.sprint = false; ai.pace = 0.8; ai.role = 'form'; return;
   }
   const carrier = owning() ? actorOf(B.owner) : null, C = carrier && carrier.team !== team ? carrier.P.p : B.p;
@@ -3147,7 +3206,7 @@ function botDefend(a, mates, foes) {
     let tx = O.x + (gx / gl) * 2.4, tz = O.z + (gz / gl) * 2.4;
     // владелец мяча подошёл к штрафной — страхующий встаёт на линию удара (между мячом и центром ворот)
     const cg = Math.hypot(C.x - G.x, C.z - G.z);
-    if (cg < 24) { const k = Math.min(1, (24 - cg) / 8), bx = C.x + ((G.x - C.x) / cg) * Math.min(3.5, cg * 0.45), bz = C.z + ((G.z - C.z) / cg) * Math.min(3.5, cg * 0.45); tx += (bx - tx) * k; tz += (bz - tz) * k; }
+    if (cg < AI.cover) { const k = Math.min(1, (AI.cover - cg) / 8), bx = C.x + ((G.x - C.x) / cg) * Math.min(3.5, cg * 0.45), bz = C.z + ((G.z - C.z) / cg) * Math.min(3.5, cg * 0.45); tx += (bx - tx) * k; tz += (bz - tz) * k; }
     ai.tx = clampX(tx, 1); ai.tz = clampZ(tz, 1.5); ai.sprint = Math.hypot(ai.tx - P.p.x, ai.tz - P.p.z) > 5;
   }
 }
@@ -3611,8 +3670,12 @@ function matchGoal(end) {
   const gz = attackZ(team), sx = TV_CAMS[camKey()].yaw < 60 ? 1 : Math.sign(hero.P.p.x) || 1; // к угловому флажку со стороны камеры
   MST().goals.push({ team, how: MT.shotHow, from: MT.shotFrom, min: matchMin(), name: (team === 0 ? hero.pl.nick : null) || (team === 0 ? 'Игрок клуба' : 'Соперник') });
   MT.cele = { team, hero: hero.pl, t: 0, jumped: false, spot: { x: sx * (MATCH.HW - 4), z: gz + (team === 0 ? 7 : -7) } };
-  sfx.roar(); sfx.buzz('heavy'); shake = 0.12; matchBanner('ГОЛ!', true); matchHud(true);
+  sfx.roar(); sfx.buzz('heavy'); shake = 0.12; slow = 0.3; slowT = 0.9; // мяч в сетке — в замедлении
+  if (STADIUM && STADIUM.U) STADIUM.U.uJump.value = team === 0 ? 1 : 0.35;
+  const g = MST().goals[MST().goals.length - 1]; matchBanner('ГОЛ!', true, team === 0 ? (g.name === 'Игрок клуба' ? '' : g.name) : 'Гости'); matchHud(true);
 }
+// праздник можно пропустить нажатием
+addEventListener('pointerdown', () => { if (MT.st === 'goal' && MT.stT > 1.2 && !MOM) MT.stT = 9; });
 // празднование гола: автор бежит к угловому флажку и подпрыгивает (запись «удар головой» — прыжок), партнёр бежит к нему,
 // пропустившие медленно идут на свою половину. Всё — обычным бегом (playerStep), без телепортов.
 function celebrateStep(h) {
@@ -3622,7 +3685,7 @@ function celebrateStep(h) {
     const P = a.P; let tx = P.p.x, tz = P.p.z, pace = 0.5;
     if (a === hero) {
       tx = C.spot.x; tz = C.spot.z; pace = 1; const d = Math.hypot(tx - P.p.x, tz - P.p.z);
-      if (!C.jumped && (d < 1.5 || C.t > 2.6)) { C.jumped = true; const cl = clipOf('header_soccerball'); play(a.pl, 'header_soccerball', { t: 0.15, fade: 0.15, speed: 1.05, follow: true }); a.pl.cele = cl ? cl.duration - 0.1 : 1.5; }
+      if (!C.jumped && (d < 1.5 || C.t > 2.6)) { C.jumped = true; if (C.team === 0) confetti(P.p); const cl = clipOf('header_soccerball'); play(a.pl, 'header_soccerball', { t: 0.15, fade: 0.15, speed: 1.05, follow: true }); a.pl.cele = cl ? cl.duration - 0.1 : 1.5; }
       if (C.jumped) pace = 0;
     } else if (a.team === C.team && hero && A.filter((b) => b.team === C.team && b !== hero && Math.hypot(b.P.p.x - hero.P.p.x, b.P.p.z - hero.P.p.z) < Math.hypot(P.p.x - hero.P.p.x, P.p.z - hero.P.p.z)).length < 2) { tx = hero.P.p.x - Math.sign(hero.P.p.x || 1) * 1.6; tz = hero.P.p.z + (C.team === 0 ? 1.2 : -1.2); pace = 1; }
     else { tx = P.p.x * 0.7; tz = MATCH.L / 2 + (a.team === 0 ? 8 : -8); }
@@ -3680,7 +3743,7 @@ function matchSummary() {
     return `<div class="row"><span>${a}</span><i style="--w:${w.toFixed(0)}%"><em>${n}</em></i><span>${b}</span></div>`; }).join('');
 }
 let bannerT = 0;
-function matchBanner(text, big = false) { const m = $('#msg'); if (!m) return; m.textContent = text; m.className = 'msg on ' + (big ? 'goal' : 'miss'); clearTimeout(bannerT); bannerT = setTimeout(() => (m.className = 'msg'), big ? 2200 : 1100); }
+function matchBanner(text, big = false, sub = '') { const m = $('#msg'); if (!m) return; m.textContent = text; if (sub) { const e = document.createElement('small'); e.textContent = sub; m.appendChild(e); } m.className = 'msg on ' + (big ? 'goal' : 'miss'); clearTimeout(bannerT); bannerT = setTimeout(() => (m.className = 'msg'), big ? 2200 : 1100); }
 function matchHud(force) {
   if (MOM) return momHud(force);
   const t = Math.ceil(MT.clock), txt = MIN0 ? `${matchMin()}'` : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, key = txt + MT.score.join(':'); // с 75-й — часы минутами матча
@@ -3689,6 +3752,14 @@ function matchHud(force) {
   // кнопки по ситуации: мяч у соперников — «Отбор» и «Прессинг»
 }
 let defShown = null;
+const BTN_IC = {
+  shot: '<circle cx="15" cy="9" r="5.5"/><path d="M15 6.500l2.200 1.600-.8 2.600h-2.800l-.8-2.600zM3 21l6-6M3 16l3-3M8 21l3-3"/>',
+  clear: '<path d="M4 20C6 10 12 5 20 5M14 4l6 1-2 6"/><circle cx="5" cy="19" r="2.200"/>',
+  pass: '<path d="M4 12h15M14 7l5 5-5 5"/>', thru: '<path d="M4 19C8 19 9 9 19 8M14 4l5 4-4 5"/><path d="M4 9h3M4 13h2"/>',
+  run: '<path d="M5 6l6 6-6 6M13 6l6 6-6 6"/>', swap: '<path d="M4 9h14l-4-4M20 15H6l4 4"/>',
+  slide: '<path d="M3 18h13l5-3M8 14l4-5 4 2M4 21h9"/><circle cx="8" cy="6" r="2.200"/>', two: '<circle cx="8" cy="8" r="3"/><circle cx="16.500" cy="8" r="3"/><path d="M3 20c0-4 2-6 5-6s5 2 5 6M14 14.500c4-1 7 1 7 5.500"/>',
+  tackle: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
+};
 // мяч у нашего вратаря (в руках или в ногах после паса назад) — ждёт команды «Отдать пас»
 const gkMine = () => MATCH_ON && run && state === 'play' && B.state === 'held' && B.owner === 'gk2' && MT.gkHold && MT.gkHold.phase === 'hold' && !AUTOPLAY;
 // Кнопки — как в FC Mobile (запись матча пользователя). Атака: «Пас», «Вразрез», сверху «Выбить» на своей половине и
@@ -3698,8 +3769,10 @@ function matchButtons() {
   const far = !def && run && depthOf(0, run.P.p.z) > MATCH.L * 0.5; // на своей половине — «Выбить»
   const key = gm ? 'gk' : def ? 'def' : far ? 'att-far' : 'att'; if (key === defShown) return; defShown = key;
   const lab = (id, t) => { const b = $(id); if (!b) return; const n = [...b.childNodes].find((x) => x.nodeType === 3 && x.nodeValue.trim()); if (n) n.nodeValue = t; };
+  const pic = (id, k) => { const v = $(id + ' svg'); if (v) v.innerHTML = BTN_IC[k]; };
   lab('#b-shot', def ? 'Подкат' : far ? 'Выбить' : 'Удар'); lab('#b-pass', gm ? 'Отдать пас' : def ? 'Смена' : 'Пас');
-  lab('#b-thru', def ? '2-й\nзащ.' : 'Вразрез'); lab('#b-run', def ? 'Рывок\nи\nотбор' : 'Рывок\nи\nнавык');
+  lab('#b-thru', def ? 'Второй' : 'На ход'); lab('#b-run', def ? 'Отбор' : 'Рывок');
+  pic('#b-shot', def ? 'slide' : far ? 'clear' : 'shot'); pic('#b-pass', def ? 'swap' : 'pass'); pic('#b-thru', def ? 'two' : 'thru'); pic('#b-run', def ? 'tackle' : 'run');
   $('#pad').classList.toggle('def', def); $('#pad').classList.toggle('gkm', gm);
 }
 function resetMatch() {
@@ -3730,9 +3803,9 @@ function resetMatch() {
   $('#end').classList.remove('on'); defShown = null;
   $('#who').textContent = 'Джексоны'; $('#dots').textContent = ONAME || 'Гости';
   state = 'play'; celebrate = -1; if (MOM) momReset(); else kickoff(0, true); matchHud(true); matchButtons();
-  $('#hint').textContent = PORTRAIT() ? 'Джойстик — бег. Справа: удар, пас и рывок. Держи «Удар» — сильнее.' : 'Джойстик слева. «Удар»: держи — сила, оттяни вбок — подкрутка, вверх — переброс. «Пас» — тому, кто в сторону джойстика, зажми и потяни вверх — верхом. «На ход» — в разрез, вверх — верхом за спину защитникам. Мяч у соперника: «Отбор» — коротко, «Прессинг» — держи, «Подкат» — скольжение к мячу (до 5 м). Пас назад к своим воротам — вратарю (он примет ногой). Мяч у нашего вратаря — одна кнопка «Отдать пас»: джойстик — кому, вверх — далеко. Навес в штрафную — удар головой сам.';
+  $('#hint').textContent = 'Слева джойстик, справа кнопки. Держи «Удар», чтобы ударить сильнее';
   let seen = false; try { seen = localStorage.getItem('shot.match.hint1') === '1'; localStorage.setItem('shot.match.hint1', '1'); } catch (e) { /* без памяти */ }
-  $('#hint').style.opacity = seen ? 0 : 1;
+  $('#hint').style.opacity = seen ? 0 : 1; if (!seen) setTimeout(() => { $('#hint').style.opacity = 0; }, 6000);
 }
 // ---- «Моменты»: серия коротких атак на том же движке, что и матч (управление, физика, ИИ, вратарь) ----
 // Каждый эпизод — расстановка: кто с мячом, кто помогает, сколько защитников; лишние игроки уходят с поля так же, как
@@ -3895,9 +3968,9 @@ function offMarker() {
   offV.copy(shooter.holder.position); offV.y = 1; offV.project(cam);
   const x = (offV.x + 1) / 2, y = (1 - offV.y) / 2, out = x < 0.02 || x > 0.98 || y < 0.04 || y > 0.96;
   // имя управляемого игрока (с карточки) — под ним, мелко, как в FC Mobile
-  if (nameEl) { const show = !out && !!shooter.nick && state !== 'load'; nameEl.style.display = show ? 'block' : 'none';
+  if (nameEl) { const show = !out && !!shooter.nick && state !== 'load' && state !== 'goal'; nameEl.style.display = show ? 'block' : 'none';
     if (show) { if (nameEl.textContent !== shooter.nick) nameEl.textContent = shooter.nick; offV.copy(shooter.holder.position); offV.y = 0; offV.project(cam); nameEl.style.transform = `translate(${((offV.x + 1) / 2) * innerWidth}px, ${((1 - offV.y) / 2) * innerHeight + 10}px) translate(-50%, 0)`; } }
-  if (!out) { offEl.style.display = 'none'; return; }
+  if (!out || state === 'goal') { offEl.style.display = 'none'; return; }
   const cx = Math.min(0.96, Math.max(0.04, x)) * innerWidth, cy = Math.min(0.58, Math.max(0.16, y)) * innerHeight, ang = Math.atan2(y - 0.5, x - 0.5);
   offEl.style.display = 'block'; offEl.style.transform = `translate(${cx - 14}px, ${cy - 14}px) rotate(${ang}rad)`;
 }
