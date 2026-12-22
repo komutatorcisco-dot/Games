@@ -6,19 +6,34 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const HW = 34, HL = 56, GW = 3.66, GH = 2.44, R = 0.11;
-  // ---------- уровни ----------
-  // a — свои игроки [x, z] (первый с мячом), d — соперники, par — пасов для 3 звёзд, need — минимум пасов перед ударом
+  // ---------- уровни: глава 1 «Двор» ----------
+  // a — свои [x, z] (первый с мячом), o — соперники; par — пасов для второй звезды; bonus — условие третьей:
+  // goal — просто гол, corner — в угол (|x| > 2,2 на линии), curve — закрученный удар, outside — удар из-за штрафной,
+  // through — пас на ход (в свободную зону), lob — навес (быстрый взмах), pass — забить после паса
   const LEVELS = [
-    { t: 'Первый удар', d: 'Веди линию от мяча в ворота', a: [[0, 24]], o: [], par: 0, need: 0 },
-    { t: 'Обведи защитника', d: 'Изогни линию — мяч закрутится', a: [[-4, 26]], o: [[-2, 17], [2, 18]], par: 0, need: 0 },
-    { t: 'Пас и удар', d: 'Отдай партнёру, потом бей', a: [[-14, 30], [8, 15]], o: [[-6, 20], [2, 9]], par: 1, need: 1 },
-    { t: 'Стенка', d: 'Пас партнёру и обратно — и в ворота', a: [[0, 34], [-10, 24]], o: [[0, 25], [-4, 16], [5, 14]], par: 2, need: 1 },
-    { t: 'Угловой', d: 'Навес в штрафную и удар', a: [[33, 0.6], [-2, 9], [6, 13]], o: [[1, 6], [-5, 8], [4, 10]], par: 1, need: 1 },
-    { t: 'Контратака', d: 'Три паса через всё поле', a: [[-20, 48], [6, 40], [-10, 26], [8, 14]], o: [[-6, 42], [0, 31], [-2, 20], [6, 9], [-6, 10]], par: 3, need: 2 },
+    { t: 'Первый удар', d: 'Веди линию от мяча в ворота', a: [[0, 22]], o: [], par: 0, bonus: 'corner', tip: 'Веди пальцем от мяча в ворота' },
+    { t: 'В угол', d: 'Вратарь ловит удары в центр', a: [[4, 19]], o: [], par: 0, bonus: 'corner', tip: 'Бей в угол — вратарь не дотянется' },
+    { t: 'Пас и удар', d: 'Отдай партнёру — и в ворота', a: [[-12, 28], [8, 16]], o: [[-2, 19]], par: 1, bonus: 'pass', tip: 'Веди линию к партнёру — это пас' },
+    { t: 'Обведи защитника', d: 'Изогни линию — мяч закрутится', a: [[0, 25]], o: [[-1.5, 17], [2, 16.5]], par: 0, bonus: 'curve', tip: 'Изогни линию в обход защитников' },
+    { t: 'Пас на ход', d: 'Отдай в свободную зону — партнёр догонит', a: [[-8, 30], [7, 26]], o: [[5, 19], [-2, 15]], par: 1, bonus: 'through', tip: 'Веди линию в пустое место перед партнёром' },
+    { t: 'Навес', d: 'Быстрый взмах — мяч летит поверху', a: [[-22, 18], [2, 13]], o: [[-9, 15], [0, 9], [6, 11]], par: 1, bonus: 'lob', tip: 'Быстро махни линией — мяч полетит над защитником', prize: { balls: 1 } },
+    { t: 'Стенка', d: 'Пас и обратно — защита не успеет', a: [[0, 34], [-9, 25]], o: [[0, 26], [-4, 16], [5, 14]], par: 2, bonus: 'curve' },
+    { t: 'Угловой', d: 'Навес с угла в штрафную', a: [[33, 0.6], [-2, 9], [6, 13]], o: [[1, 6], [-5, 8], [4, 10]], par: 1, bonus: 'lob' },
+    { t: 'Издалека', d: 'Штрафная закрыта — бей из-за неё', a: [[0, 27], [-12, 22]], o: [[-3, 14], [3, 14], [0, 10], [-7, 12]], par: 0, bonus: 'outside' },
+    { t: 'Треугольник', d: 'Три игрока, три паса', a: [[-12, 32], [11, 29], [0, 19]], o: [[-5, 23], [5, 21], [0, 12]], par: 2, bonus: 'through' },
+    { t: 'Контратака', d: 'Через всё поле за несколько касаний', a: [[-20, 48], [6, 41], [-10, 27], [9, 15]], o: [[-6, 42], [0, 31], [-2, 20], [6, 9], [-6, 10]], par: 3, bonus: 'through' },
+    { t: 'Финал главы', d: 'Плотная оборона — найди ход', a: [[-15, 42], [12, 37], [-4, 25], [10, 17]], o: [[-8, 34], [6, 29], [0, 20], [-6, 12], [5, 10], [0, 6]], par: 3, bonus: 'curve', prize: { balls: 2, coins: 1000 } },
   ];
-  const SAVE = 'hero.proto.v1';
-  const prog = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || { stars: {} }; } catch (e) { return { stars: {} }; } })();
+  // награды (решение 20.12, тестовая версия): впервые за звезду уровня — 1★ 100 монет, 2★ +150, 3★ +250 и 20 лаймовых очков;
+  // у некоторых уровней — приз за первое прохождение. Копятся в localStorage 'jg.hero.pending', игра забирает при возвращении.
+  const STAR_PRIZE = [null, { coins: 100 }, { coins: 150 }, { coins: 250, lime: 20 }];
+  const SAVE = 'hero.proto.v2';
+  const prog = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || { stars: {}, paid: {} }; } catch (e) { return { stars: {}, paid: {} }; } })();
+  prog.paid = prog.paid || {};
   const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(prog)); } catch (e) { /* без памяти */ } };
+  function grant(g) {
+    try { const k = 'jg.hero.pending', cur = JSON.parse(localStorage.getItem(k) || '{}'); ['coins', 'lime', 'balls'].forEach((x) => { if (g[x]) cur[x] = (cur[x] || 0) + g[x]; }); localStorage.setItem(k, JSON.stringify(cur)); } catch (e) { /* без памяти */ }
+  }
 
   // ---------- сцена: вечерний матч под прожекторами ----------
   const gl = $('#gl'), ink = $('#ink'), ix = ink.getContext('2d');
@@ -218,32 +233,33 @@
   }
 
   // ---------- состояние уровня ----------
-  let L = null, us = [], them = [], gk = null, holder = 0, passes = 0, phase = 'aim', flight = null, gkDive = null, lvI = 0;
-  function clearLevel() { [...us, ...them, gk].forEach((p) => { if (p) { scene.remove(p); if (p.userData.mixer) p.userData.mixer.stopAllAction(); } }); us = []; them = []; gk = null; }
+  // Ход игры: время стоит, пока игрок целится; линия от мяча — пас партнёру, пас на ход (в свободную зону — догонит
+  // ближайший партнёр), удар (линия к воротам). Пока мяч летит, партнёры делают забегания, защитники смещаются за ними
+  // и прессингуют; перехват — если защитник окажется у мяча (навес пролетает над ними). Камеру можно двигать пальцем.
+  let L = null, us = [], them = [], gk = null, holder = 0, passes = 0, phase = 'aim', flight = null, gkDive = null, lvI = 0, flags = {}, moves = [];
+  function clearLevel() { [...us, ...them, gk].forEach((p) => { if (p) { scene.remove(p); if (p.userData.mixer) p.userData.mixer.stopAllAction(); } }); us = []; them = []; gk = null; moves = []; }
   function start(i) {
-    clearLevel(); cele = null; lvI = i; L = LEVELS[i]; passes = 0; phase = 'aim'; flight = null; gkDive = null; holder = 0;
+    clearLevel(); cele = null; lvI = i; L = LEVELS[i]; passes = 0; phase = 'aim'; flight = null; gkDive = null; holder = 0; flags = {}; camOff.set(0, 0, 0);
     L.a.forEach(([x, z], k) => { const p = man('us', k); p.position.set(x, 0, z); us.push(p); });
     L.o.forEach(([x, z], k) => { const p = man('them', k); p.position.set(x, 0, z); them.push(p); });
     gk = man('gk', 0); gk.position.set(0, 0, 0.8);
     faceAll(); putBall();
     $('#lvn').textContent = i + 1; $('#lvt').textContent = L.t; $('#lvd').textContent = L.d;
-    tip(L.need ? `Сначала пас (${L.need}), потом удар` : 'Веди пальцем от мяча в ворота');
-    $('#res').classList.remove('on'); $('#map').classList.remove('on');
+    tip(L.tip || 'Веди линию от мяча: к партнёру — пас, к воротам — удар');
+    document.body.classList.remove('poster'); $('#res').classList.remove('on'); $('#map').classList.remove('on');
     frameCam(true);
   }
-  // свои смотрят на ворота, соперники — на мяч, вратарь — на мяч
+  // свои смотрят на ворота, соперники и вратарь — на мяч
   function faceAll() {
     const b = us[holder].position;
     us.forEach((p) => p.lookAt(p.position.x * 0.6, 0, -6));
     them.forEach((p) => p.lookAt(b.x, 0, b.z));
     gk.lookAt(b.x, 0, b.z);
   }
-  function putBall() { const p = us[holder].position; ball.position.set(p.x + 0.12, R, p.z - 0.5); ring.position.set(p.x, 0.02, p.z); ring.visible = true; }
+  function putBall() { const p = us[holder].position, f = new THREE.Vector3(); p === undefined || us[holder].getWorldDirection(f); ball.position.set(p.x + f.x * 0.5, R, p.z + f.z * 0.5); ring.position.set(p.x, 0.02, p.z); ring.visible = true; }
 
-  // ---------- камера: за спиной атаки, ворота сверху ----------
-  const camP = new THREE.Vector3(), camL = new THREE.Vector3();
-  // в кадре всегда: мяч, свои игроки впереди него и ворота. Камера смотрит под 52° сверху вниз вдоль поля к воротам,
-  // отъезжает, пока все точки не войдут в кадр (низ — с запасом под подсказку, верх — под шапку)
+  // ---------- камера: за спиной атаки; палец по пустому газону — сдвиг камеры ----------
+  const camP = new THREE.Vector3(), camL = new THREE.Vector3(), camOff = new THREE.Vector3();
   const fitCam = new THREE.PerspectiveCamera(), tv = new THREE.Vector3();
   function camFor() {
     const b = phase === 'fly' ? ball.position : us[holder].position;
@@ -251,7 +267,6 @@
     us.forEach((p) => { if (p.position.z <= b.z + 1 && Math.hypot(p.position.x - b.x, p.position.z - b.z) < 40) pts.push(new THREE.Vector3(p.position.x, 1.8, p.position.z), new THREE.Vector3(p.position.x, 0, p.position.z + 1)); });
     const c = pts.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / pts.length); c.y = 0;
     fitCam.copy(cam); const pitch = THREE.MathUtils.degToRad(36);
-    // направление атаки: от мяча к воротам (на угловом — вдоль линии ворот), с примесью «прямо к воротам»
     const hx = -b.x, hz = -Math.max(0, b.z), hl = Math.hypot(hx, hz) || 1, wz = Math.min(1, b.z / 30);
     let fx = (hx / hl) * (1 - wz * 0.5), fz = (hz / hl) * (1 - wz * 0.5) - wz * 0.5; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
     const dir = new THREE.Vector3(fx * Math.cos(pitch), -Math.sin(pitch), fz * Math.cos(pitch));
@@ -262,50 +277,63 @@
       d *= 1.06;
     }
     scene.fog.near = d * 1.4; scene.fog.far = d * 3.5;
-    return { P: fitCam.position.clone(), L: c };
+    return { P: fitCam.position.clone().add(camOff), L: c.add(camOff) };
   }
   function celeCam() { const c = cele.p.position, L2 = new THREE.Vector3(c.x, 0.9, c.z); return { P: new THREE.Vector3(c.x * 0.7, 4.2, c.z + 8.5), L: L2 }; }
   function frameCam(snap) {
     const T = cele ? celeCam() : camFor();
-    const kk = cele ? 0.14 : 0.04; if (snap) { camP.copy(T.P); camL.copy(T.L); } else { camP.lerp(T.P, kk); camL.lerp(T.L, kk); }
+    const kk = cele ? 0.14 : panning ? 0.35 : 0.05; if (snap) { camP.copy(T.P); camL.copy(T.L); } else { camP.lerp(T.P, kk); camL.lerp(T.L, kk); }
     cam.position.copy(camP); cam.lookAt(camL);
   }
   function size() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 40; cam.updateProjectionMatrix(); ink.width = w * devicePixelRatio; ink.height = h * devicePixelRatio; }
   addEventListener('resize', size); size();
 
-  // ---------- палец: линия по газону ----------
+  // ---------- палец ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
   const toWorld = (cx, cy) => { ndc.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); return ray.ray.intersectPlane(ground, hit) ? hit.clone() : null; };
   const toScreen = (v) => { const p = v.clone().project(cam); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
-  let path = null;
+  let path = null, pathT0 = 0, panning = null;
   gl.addEventListener('pointerdown', (e) => {
-    if (phase !== 'aim') return;
+    if (phase !== 'aim' || panning || path) return;
     const w = toWorld(e.clientX, e.clientY); if (!w) return;
-    const b = us[holder].position; if (Math.hypot(w.x - b.x, w.z - b.z) > 4.5) { tip('Начни линию от мяча'); return; }
-    path = [new THREE.Vector3(ball.position.x, 0, ball.position.z)]; gl.setPointerCapture(e.pointerId);
+    const [bx, by] = toScreen(ball.position);
+    if (Math.hypot(e.clientX - bx, e.clientY - by) < 60) { path = [new THREE.Vector3(ball.position.x, 0, ball.position.z)]; pathT0 = performance.now(); gl.setPointerCapture(e.pointerId); return; }
+    panning = { id: e.pointerId, x: e.clientX, y: e.clientY }; gl.setPointerCapture(e.pointerId); // не от мяча — двигаем камеру
   });
   gl.addEventListener('pointermove', (e) => {
+    if (panning && e.pointerId === panning.id) {
+      const a = toWorld(panning.x, panning.y), b = toWorld(e.clientX, e.clientY); panning.x = e.clientX; panning.y = e.clientY;
+      if (a && b) { camOff.add(a.sub(b)); camOff.x = Math.max(-30, Math.min(30, camOff.x)); camOff.z = Math.max(-25, Math.min(30, camOff.z)); camOff.y = 0; }
+      return;
+    }
     if (!path) return; const w = toWorld(e.clientX, e.clientY); if (!w) return;
     if (w.distanceTo(path[path.length - 1]) > 0.6) path.push(w);
     drawInk();
   });
-  gl.addEventListener('pointerup', () => { if (!path) return; const P = path; path = null; drawInk(); if (P.length > 3) release(P); });
+  const up = (e) => {
+    if (panning && e.pointerId === panning.id) { panning = null; return; }
+    if (!path) return; const P = path, dur = performance.now() - pathT0; path = null; drawInk(); if (P.length > 3) release(P, dur);
+  };
+  gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up);
 
-  // какой партнёр в конце линии
-  const mateAt = (v) => { let best = -1, bd = 3.2; us.forEach((p, i) => { if (i === holder) return; const d = Math.hypot(p.position.x - v.x, p.position.z - v.z); if (d < bd) { bd = d; best = i; } }); return best; };
+  const mateAt = (v, r = 3.2) => { let best = -1, bd = r; us.forEach((p, i) => { if (i === holder) return; const d = Math.hypot(p.position.x - v.x, p.position.z - v.z); if (d < bd) { bd = d; best = i; } }); return best; };
+  const runnerFor = (v, len) => { let best = -1, bt = 1e9; const T = len / 16 + 0.5; us.forEach((p, i) => { if (i === holder) return; const t = Math.hypot(p.position.x - v.x, p.position.z - v.z) / 7; if (t < T && t < bt) { bt = t; best = i; } }); return best; };
+  const inMouth = (v) => v.z < 4 && Math.abs(v.x) < 8;
   function drawInk() {
     const k = devicePixelRatio; ix.setTransform(k, 0, 0, k, 0, 0); ix.clearRect(0, 0, innerWidth, innerHeight);
     if (!path || path.length < 2) return;
-    const end = path[path.length - 1], m = mateAt(end), shot = !m && m !== 0 && end.z < 20;
+    let len = 0; for (let i = 1; i < path.length; i++) len += path[i].distanceTo(path[i - 1]);
+    const end = path[path.length - 1], m = mateAt(end), run = m < 0 && !inMouth(end) ? runnerFor(end, len) : -1, shot = m < 0 && run < 0 && end.z < 25;
     ix.lineCap = 'round'; ix.lineJoin = 'round';
     ix.strokeStyle = 'rgba(0,0,0,.35)'; ix.lineWidth = 11; ix.beginPath(); path.forEach((v, i) => { const [x, y] = toScreen(v); i ? ix.lineTo(x, y + 3) : ix.moveTo(x, y + 3); }); ix.stroke();
-    ix.strokeStyle = m >= 0 ? '#c6ff3d' : shot ? '#ffd23c' : '#ffffff'; ix.lineWidth = 7; ix.setLineDash([2, 13]);
+    ix.strokeStyle = m >= 0 || run >= 0 ? '#c6ff3d' : shot ? '#ffd23c' : 'rgba(255,255,255,.7)'; ix.lineWidth = 7; ix.setLineDash([2, 13]);
     ix.beginPath(); path.forEach((v, i) => { const [x, y] = toScreen(v); i ? ix.lineTo(x, y) : ix.moveTo(x, y); }); ix.stroke(); ix.setLineDash([]);
-    if (m >= 0) { const [x, y] = toScreen(us[m].position); ix.strokeStyle = '#c6ff3d'; ix.lineWidth = 4; ix.beginPath(); ix.ellipse(x, y, 26, 12, 0, 0, 7); ix.stroke(); }
+    const ring2 = (v, c) => { const [x, y] = toScreen(v); ix.strokeStyle = c; ix.lineWidth = 4; ix.beginPath(); ix.ellipse(x, y, 26, 12, 0, 0, 7); ix.stroke(); };
+    if (m >= 0) ring2(us[m].position, '#c6ff3d'); if (run >= 0) { ring2(end, '#c6ff3d'); ring2(us[run].position, 'rgba(198,255,61,.5)'); }
   }
 
-  // ---------- полёт мяча ----------
-  function smooth(P) { // убираем дрожь пальца: скользящее среднее + равный шаг
+  // ---------- пас, пас на ход, удар ----------
+  function smooth(P) {
     const s = P.map((v, i) => { let x = 0, z = 0, n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(P.length - 1, i + 2); k++) { x += P[k].x; z += P[k].z; n++; } return new THREE.Vector3(x / n, 0, z / n); });
     s[0].copy(P[0]); s[s.length - 1].copy(P[P.length - 1]);
     const out = [s[0].clone()]; let acc = 0;
@@ -313,80 +341,123 @@
     if (out[out.length - 1].distanceTo(s[s.length - 1]) > 0.05) out.push(s[s.length - 1].clone());
     return out;
   }
-  function release(P0) {
-    let P = smooth(P0); const end = P[P.length - 1], m = mateAt(end);
-    if (m >= 0) { P[P.length - 1] = new THREE.Vector3(us[m].position.x, 0, us[m].position.z - 0.5); return kick(P, { kind: 'pass', to: m }); }
-    // удар: линию продолжаем по её последнему направлению до линии ворот
+  const bend = (P) => { const a = P[0], b = P[P.length - 1], ab = b.clone().sub(a), l = ab.length() || 1; let mx = 0; P.forEach((v) => { const t = v.clone().sub(a), cr = Math.abs(t.x * ab.z - t.z * ab.x) / l; if (cr > mx) mx = cr; }); return mx; };
+  function release(P0, dur = 500) {
+    if (phase !== 'aim') return;
+    let P = smooth(P0); const end = P[P.length - 1]; let len = 0; for (let i = 1; i < P.length; i++) len += P[i].distanceTo(P[i - 1]);
+    const lob = dur < 320 && len > 8;
+    const m = mateAt(end);
+    if (m >= 0) { P[P.length - 1] = us[m].position.clone(); return kick(P, { kind: 'pass', to: m, lob }); }
+    if (!inMouth(end)) { const r = runnerFor(end, len); if (r >= 0) return kick(P, { kind: 'pass', to: r, lob, through: true }); }
     const a = P[Math.max(0, P.length - 4)], dir = end.clone().sub(a); dir.y = 0;
-    if (dir.z >= -0.05) { tip('Веди линию к воротам или к партнёру'); return; }
-    if (passes < L.need) { tip(`Сначала пас партнёру (${L.need - passes})`); return; }
+    if (dir.z >= -0.05 || end.z > 25) { tip('Веди линию к партнёру, в свободную зону перед ним или к воротам'); return; }
     dir.normalize(); const ext = end.clone(); let guard = 0; while (ext.z > -1.5 && guard++ < 400) { ext.addScaledVector(dir, 0.5); P.push(ext.clone()); }
-    kick(P, { kind: 'shot' });
+    kick(P, { kind: 'shot', curve: bend(P0) > 1.6, from: us[holder].position.clone() });
   }
-  // разбег и удар: игрок встаёт за мячом по направлению линии и в момент касания ногой мяч улетает
   let kickS = null;
   function kick(P, how) {
-    phase = 'kick'; ring.visible = false;
+    phase = 'kick'; ring.visible = false; camOff.multiplyScalar(0);
     const p = us[holder], b = new THREE.Vector3(ball.position.x, 0, ball.position.z), k = P.findIndex((v) => v.distanceTo(b) > 1.2), dir = (k > 0 ? P[k] : P[P.length - 1]).clone().sub(b); dir.y = 0; dir.normalize();
     const name = how.kind === 'shot' ? 'strike' : 'pass', H = C && C.hit[name] ? C.hit[name] : { t: 0.25, d: 0 };
     const reach = how.kind === 'shot' ? 0.42 : 0.5, from = b.clone().addScaledVector(dir, -(H.d + reach)), to = b.clone().addScaledVector(dir, -reach);
     p.position.copy(from); p.lookAt(p.position.x + dir.x, 0, p.position.z + dir.z);
     play(p, name, { fade: 0.08 });
     kickS = { t: 0, hit: H.t, from, to, p, P, how };
-    if (how.kind === 'pass') us[how.to].lookAt(b.x, 0, b.z); // принимающий заранее разворачивается к мячу
+  }
+  // забегания: принимающий — к точке паса, остальные — вперёд в свободную зону; защитники — за ними и к мячу
+  function planMoves(how, end, T) {
+    moves = [];
+    const go = (p, to, speed) => { to.x = Math.max(-HW + 2, Math.min(HW - 2, to.x)); to.z = Math.max(1.5, to.z); moves.push({ p, to, speed }); };
+    us.forEach((p, i) => {
+      if (i === holder) { go(p, p.position.clone().add(new THREE.Vector3(-p.position.x * 0.08, 0, -4)), 4.5); return; }
+      if (how.kind === 'pass' && i === how.to) { go(p, end.clone(), Math.max(4, p.position.distanceTo(end) / Math.max(0.3, T))); return; }
+      const t = new THREE.Vector3(p.position.x * 0.85, 0, Math.max(7, p.position.z - 6));
+      them.forEach((o) => { if (o.position.distanceTo(t) < 2.5) t.x += t.x > o.position.x ? 2.5 : -2.5; });
+      go(p, t, 6.5);
+    });
+    const targets = us.map((p) => { const mv = moves.find((m) => m.p === p); return mv ? mv.to : p.position; });
+    let presser = null, pd = 1e9; them.forEach((o) => { const d = o.position.distanceTo(end); if (d < pd) { pd = d; presser = o; } });
+    them.forEach((o) => {
+      if (o === presser && how.kind === 'pass') { const away = o.position.clone().sub(end); away.y = 0; const t = end.clone().add(away.setLength(Math.min(away.length(), 2.2))); go(o, o.position.clone().lerp(t, 0.7), 5.2); return; } // прессинг, но не вплотную
+      let mark = targets[0], md = 1e9; targets.forEach((t) => { const d = t.distanceTo(o.position); if (d < md) { md = d; mark = t; } });
+      const goal = new THREE.Vector3(0, 0, 0), to = mark.clone().add(goal.clone().sub(mark).normalize().multiplyScalar(1.8));
+      go(o, o.position.clone().lerp(to, 0.6), 4.6);
+    });
   }
   function fly(P, how) {
     phase = 'fly'; ring.visible = false; kickS = null;
     let len = 0; const cum = [0]; for (let i = 1; i < P.length; i++) { len += P[i].distanceTo(P[i - 1]); cum.push(len); }
-    const speed = how.kind === 'shot' ? 26 : len > 22 ? 19 : 15, lob = how.kind === 'pass' && len > 22;
-    flight = { P, cum, len, t: 0, dur: len / speed, how, lob, cut: null };
-    // перехват: соперник рядом с линией (навес — только у самого конца)
-    for (const o of them) for (let i = 0; i < P.length; i++) {
-      const d = Math.hypot(P[i].x - o.position.x, P[i].z - o.position.z), frac = cum[i] / len;
-      if (frac < 0.06) continue; if (lob && frac < 0.85) continue; if (how.kind === 'shot' && P[i].z < 1) continue;
-      if (d < 1.05) { flight.cut = { at: cum[i], o }; break; }
-    }
-    if (how.kind === 'shot') { // вратарь: куда мяч пересечёт линию ворот, туда и прыгает (с запозданием, на ограниченное расстояние)
+    const speed = how.kind === 'shot' ? 26 : how.lob ? 14 : len > 22 ? 19 : 16;
+    flight = { P, cum, len, t: 0, dur: len / speed, how };
+    if (how.lob) flags.lob = true;
+    planMoves(how, P[P.length - 1], len / speed);
+    if (how.kind === 'shot') {
       const gi = P.findIndex((v) => v.z <= 0), gx = gi >= 0 ? P[gi].x : P[P.length - 1].x, tAt = (gi >= 0 ? cum[gi] : len) / speed;
       const curve = P.reduce((s, v, i) => (i > 1 ? s + Math.abs((P[i].x - P[i - 1].x) - (P[i - 1].x - P[i - 2].x)) : s), 0);
-      const reach = Math.max(0.6, Math.min(2.9, (tAt - 0.22) * 6.2)) - Math.min(1.2, curve * 0.35); // подкрутка мешает вратарю
+      const reach = Math.max(0.6, Math.min(2.9, (tAt - 0.22) * 6.2)) - Math.min(1.2, curve * 0.35);
       const from = gk.position.x, want = Math.max(-GW, Math.min(GW, gx)), to = from + Math.max(-reach, Math.min(reach, want - from));
       gkDive = { from, to, t0: 0.2, t1: Math.max(0.35, tAt), gx, saved: Math.abs(to - gx) < 0.9 && Math.abs(gx) <= GW + 0.2 };
       if (Math.abs(gx) > GW - 0.1) gkDive.miss = true;
     }
   }
+  function moveTick(dt) {
+    moves.forEach((m) => {
+      const d = m.to.clone().sub(m.p.position); d.y = 0; const l = d.length();
+      if (l < 0.15) { if (m.p.userData.running) { m.p.userData.running = false; anim(m.p, idleOf(m.p), { loop: true, fade: 0.2 }); m.p.lookAt(ball.position.x, 0, ball.position.z); } return; }
+      if (!m.p.userData.running && C) { m.p.userData.running = true; anim(m.p, 'jog', { loop: true, fade: 0.15, speed: Math.min(1.6, m.speed / 4.5) }); }
+      m.p.position.addScaledVector(d.normalize(), Math.min(l, m.speed * dt)); m.p.lookAt(m.to.x, 0, m.to.z);
+    });
+  }
   function tick(dt) {
     if (phase === 'kick' && kickS) { const K = kickS; K.t += dt; const w = Math.min(1, K.t / K.hit); K.p.position.lerpVectors(K.from, K.to, w); if (K.t >= K.hit) { SFX.kick(K.how.kind === 'shot' ? 1 : 0.6); fly(K.P, K.how); } return; }
     if (phase !== 'fly' || !flight) return;
-    const F = flight; F.t += dt; let s = Math.min(F.len, (F.t / F.dur) * F.len);
-    if (F.cut && s >= F.cut.at) { s = F.cut.at; return end('cut'); }
+    moveTick(dt);
+    const F = flight; F.t += dt; const s = Math.min(F.len, (F.t / F.dur) * F.len);
+    // точка паса едет за принимающим (он бежит навстречу)
+    if (F.how.kind === 'pass') F.P[F.P.length - 1].lerp(us[F.how.to].position, 0.25);
     let i = F.cum.findIndex((c) => c >= s); if (i < 1) i = 1; const a = F.P[i - 1], b = F.P[i], k = (s - F.cum[i - 1]) / Math.max(0.001, F.cum[i] - F.cum[i - 1]);
     ball.position.lerpVectors(a, b, k);
     const u = s / F.len;
-    ball.position.y = R + (F.lob ? Math.sin(Math.PI * u) * Math.min(6, F.len * 0.16) : F.how.kind === 'shot' ? Math.sin(Math.PI * Math.min(1, u * 0.9)) * 1.1 + u * 0.6 : 0);
+    ball.position.y = R + (F.how.lob ? Math.sin(Math.PI * u) * Math.min(7, F.len * 0.2) : F.how.kind === 'shot' ? Math.sin(Math.PI * Math.min(1, u * 0.9)) * 1.1 + u * 0.6 : 0);
     ball.rotation.x -= dt * 18;
+    // перехват: защитник у мяча, мяч низко, не в самом начале
+    if (u > 0.08) for (const o of them) { if (Math.hypot(o.position.x - ball.position.x, o.position.z - ball.position.z) < 0.85 && ball.position.y < 1.6) return end('cut'); }
     if (gkDive) { const g = gkDive, w = Math.max(0, Math.min(1, (F.t - g.t0) / (g.t1 - g.t0))); gk.position.x = g.from + (g.to - g.from) * (1 - Math.pow(1 - w, 2)); if (!g.anim && C && F.t >= g.t1 - C.hit.dive.t * 0.75) { g.anim = true; const m = gk.userData.model; if (m) m.scale.x = (g.to - g.from) * (gk.getWorldDirection(new THREE.Vector3()).z > 0 ? 1 : -1) < 0 ? -1 : 1; play(gk, 'dive', { at: 0.25, speed: 1.25 }); } }
     if (F.how.kind === 'shot' && ball.position.z <= 0.2) {
       const gx = ball.position.x;
       if (Math.abs(gx) > GW) return end('wide');
       if (gkDive && gkDive.saved && !gkDive.miss) return end('save');
+      if (Math.abs(gx) > 2.2) flags.corner = true; if (F.how.curve) flags.curve = true; const f = F.how.from; if (f && (f.z > 16.5 || Math.abs(f.x) > 20.16)) flags.outside = true;
       return end('goal');
     }
     if (s >= F.len) return end(F.how.kind === 'pass' ? 'recv' : 'wide');
   }
   function end(r) {
     const F = flight; flight = null;
-    if (r === 'recv') { holder = F.how.to; passes++; phase = 'aim'; play(us[holder], 'receive', { at: 0.15, speed: 1.2 }); faceAll(); putBall(); tip(passes < L.need ? `Ещё пас (${L.need - passes})` : 'Теперь бей по воротам'); return; }
-    phase = 'over';
+    if (r === 'recv') {
+      moveTick(5); moves = []; [...us, ...them].forEach((p) => { if (p.userData.running) { p.userData.running = false; anim(p, idleOf(p), { loop: true, fade: 0.2 }); } });
+      holder = F.how.to; passes++; if (F.how.through) flags.through = true; flags.pass = true; phase = 'aim';
+      play(us[holder], 'receive', { at: 0.15, speed: 1.2 }); faceAll(); putBall(); tip('Ещё пас или удар — решай сам'); return;
+    }
+    phase = 'over'; moves = [];
     if (r === 'goal') { ball.position.z = -1.2; SFX.net(); SFX.roar(true); setTimeout(() => SFX.whistle(), 400); flash('ГОЛ!', '#c6ff3d'); celebrate(); setTimeout(() => result(true), 4200); return; }
-    SFX.groan();
-    flash(r === 'save' ? 'СЕЙВ' : r === 'cut' ? 'ПЕРЕХВАТ' : 'МИМО', '#ff4f66'); setTimeout(() => result(false, r), 1100);
+    SFX.groan(); flash(r === 'save' ? 'СЕЙВ' : r === 'cut' ? 'ПЕРЕХВАТ' : 'МИМО', '#ff4f66'); setTimeout(() => result(false, r), 1300);
   }
+  const BONUS = { goal: 'Забей', corner: 'Забей в угол', curve: 'Закрути удар', outside: 'Забей из-за штрафной', through: 'Отдай пас на ход', lob: 'Сделай навес', pass: 'Забей после паса' };
   function result(win, why) {
-    const stars = !win ? 0 : passes <= L.par ? 3 : passes <= L.par + 1 ? 2 : 1;
-    if (win) { prog.stars[lvI] = Math.max(prog.stars[lvI] || 0, stars); save(); }
+    const goals = [['Забей гол', win], [L.par ? `Не больше ${L.par} ${L.par === 1 ? 'паса' : 'пасов'}` : 'Без пасов', win && passes <= L.par], [BONUS[L.bonus] || 'Бонус', win && !!flags[L.bonus]]];
+    const stars = win ? goals.filter((g) => g[1]).length : 0;
+    // награды — только за новые звёзды (лучший результат), приз уровня — за первое прохождение
+    const got = { coins: 0, lime: 0, balls: 0 }, was = prog.paid[lvI] || 0;
+    if (win) {
+      for (let k = was + 1; k <= stars; k++) { const p = STAR_PRIZE[k]; got.coins += p.coins || 0; got.lime += p.lime || 0; }
+      if (!was && L.prize) { got.coins += L.prize.coins || 0; got.balls += L.prize.balls || 0; }
+      prog.paid[lvI] = Math.max(was, stars); prog.stars[lvI] = Math.max(prog.stars[lvI] || 0, stars); save();
+      if (got.coins || got.lime || got.balls) grant(got);
+    }
     $('#rt').textContent = win ? 'Гол!' : why === 'save' ? 'Вратарь взял' : why === 'cut' ? 'Перехват' : 'Мимо';
-    $('#rp').textContent = win ? (stars === 3 ? 'Идеально!' : `Пасов: ${passes}. Для трёх звёзд — ${L.par}`) : why === 'cut' ? 'Обведи соперника: изогни линию' : why === 'save' ? 'Бей в угол или закрути мяч' : 'Целься в створ';
+    const rw = [got.coins ? `+${got.coins} монет` : '', got.lime ? `+${got.lime} лаймовых` : '', got.balls ? `+${got.balls} мяч-дроп` : ''].filter(Boolean).join(' · ');
+    $('#rp').innerHTML = goals.map(([t, ok]) => `<span class="goalrow ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${t}</span>`).join('') + (rw ? `<b class="rw">${rw}</b>` : win ? '' : `<span class="hint2">${why === 'cut' ? 'Обведи соперника — изогни линию или навес' : why === 'save' ? 'Бей в угол или закрути мяч' : 'Целься в створ'}</span>`);
     [...$('#rs').children].forEach((s, i) => { s.classList.remove('on'); if (i < stars) setTimeout(() => s.classList.add('on'), 250 + i * 220); });
     $('#next').hidden = !win || lvI >= LEVELS.length - 1; $('#res').classList.add('on');
   }
@@ -397,6 +468,7 @@
   function showMap() {
     const open = (i) => i === 0 || (prog.stars[i - 1] || 0) > 0;
     $('#lvls').innerHTML = LEVELS.map((l, i) => { const st = prog.stars[i] || 0; return `<button class="lvl ${open(i) ? '' : 'lock'}" data-i="${i}" ${open(i) ? '' : 'disabled'}><span class="n">${i + 1}</span><span><b>${l.t}</b><small>${l.d}</small></span><span class="s">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button>`; }).join('');
+    const tot = Object.values(prog.stars).reduce((a, b) => a + b, 0); $('#map .sub').textContent = `Глава 1 «Двор» · ★ ${tot} / ${LEVELS.length * 3} · награды придут в игру`;
     $('#map').classList.add('on'); $('#res').classList.remove('on');
   }
   $('#lvls').addEventListener('click', (e) => { const b = e.target.closest('.lvl'); if (b && !b.disabled) start(+b.dataset.i); });
@@ -426,7 +498,7 @@
     document.body.classList.add('poster'); $('#map').classList.remove('on'); $('#res').classList.remove('on');
     path = cfg.line ? cfg.line.map(([x, z]) => new THREE.Vector3(x, 0, z)) : null; drawInk(); path = null;
   }
-  window.__hero = { poster, dbg: () => [...us, ...them].map((p) => { const v = new THREE.Vector3(); let n = 0, vis = 0, bb = new THREE.Box3(); p.traverse((o) => { if (o.isMesh) { n++; if (o.visible) vis++; } }); p.getWorldPosition(v); const hips = p.getObjectByName('Hips'); const h = new THREE.Vector3(); if (hips) hips.getWorldPosition(h); return [p.userData.team, v.toArray().map((x) => +x.toFixed(1)), h.toArray().map((x) => +x.toFixed(1)), n, vis]; }), start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), release: (pts) => release(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))) };
+  window.__hero = { flags: () => flags, poster, dbg: () => [...us, ...them].map((p) => { const v = new THREE.Vector3(); let n = 0, vis = 0, bb = new THREE.Box3(); p.traverse((o) => { if (o.isMesh) { n++; if (o.visible) vis++; } }); p.getWorldPosition(v); const hips = p.getObjectByName('Hips'); const h = new THREE.Vector3(); if (hips) hips.getWorldPosition(h); return [p.userData.team, v.toArray().map((x) => +x.toFixed(1)), h.toArray().map((x) => +x.toFixed(1)), n, vis]; }), start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), release: (pts, dur) => release(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), dur || 500) };
   // модель игроков грузится — пока карта уровней
   loadCh38().catch((e) => { console.warn('player.glb', e); C = null; }).then(() => { showMap(); requestAnimationFrame(loop); });
 })();

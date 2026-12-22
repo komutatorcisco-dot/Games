@@ -957,6 +957,17 @@ const FCM = (() => {
     if (root) root.classList.toggle('tgbar', ca > 0);
     document.body.classList.toggle('fm-tgbar', ca > 0); // внутренние экраны тоже ставят шапку в ряд кнопок Telegram
   }
+  // 20.12: награды «Голевого момента» (prototypes/hero) — режим копит их в localStorage, игра забирает при возвращении
+  function heroClaim() {
+    let g = null; try { g = JSON.parse(localStorage.getItem('jg.hero.pending') || 'null'); localStorage.removeItem('jg.hero.pending'); } catch (e) { g = null; }
+    if (!g || !(g.coins || g.lime || g.balls)) return;
+    if (g.coins) Coins.add(g.coins);
+    if (g.lime && typeof Lime !== 'undefined' && Lime.add) Lime.add(g.lime, 'hero');
+    if (g.balls) { Rewards.S().pending = (Rewards.S().pending || 0) + g.balls; Store.save(); }
+    toast('Голевой момент: ' + [g.coins ? `+${g.coins} монет` : '', g.lime ? `+${g.lime} лаймовых` : '', g.balls ? `+${g.balls} мяч-дроп` : ''].filter(Boolean).join(' · '));
+    if (typeof render === 'function') setTimeout(render, 300);
+  }
+  addEventListener('pageshow', () => setTimeout(heroClaim, 800)); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(heroClaim, 500); });
   function init() {
     root = document.createElement('div'); root.id = 'fcm'; root.className = 'fcm';
     insets();
