@@ -37,12 +37,12 @@ const Onboard = (() => {
   const card = (n, title, text, btn, o = {}) => `${scene(o.img, o.face ? face(o.face) : '')}<div class="ob-panel">${dots(n)}<b>${title}</b><p>${text}</p>${o.extra || ''}<button class="ob-go" data-ob="${o.act || 'run'}">${btn}</button></div>`;
   const PAD = '<div class="ob-pad"><span><i class="joy"></i>Бег</span><span><i class="ps"></i>Пас</span><span><i class="sh"></i>Удар</span></div>';
   // картинки следующих шагов — заранее, чтобы экран не открывался пустым
-  const PRE = ['img/fcm/poster-train.webp', 'img/story/jac.webp', 'img/fcm/poster-three.webp', 'img/fcm/poster-mom.webp', 'img/story/ram.webp', 'img/packs/fp3-640.webp?v=f1'];
+  const PRE = ['img/fcm/poster-train.webp', 'img/story/jac.webp', 'img/fcm/poster-three.webp', 'img/fcm/poster-mom.webp', 'img/story/ram.webp', 'img/packs/fp5-640.webp?v=f1'];
   let pre = null;
   function show() {
     if (!pre) pre = PRE.map((u) => Object.assign(new Image(), { src: u }));
     const s = S(), step = STEPS[s.step] || 'intro', L = layer(); L.dataset.step = step;
-    if (step === 'intro') L.innerHTML = `${scene('img/story/ch4.webp', face('zid', 'l') + face('ron', 'r') + face('mba', 'c'))}<div class="ob-panel">${logo}<p>Собери команду из настоящих футболистов. Четыре коротких шага, и стартовый пак твой.</p><div class="ob-prize"><img src="img/packs/fp3-160.webp?v=f1" alt=""><span><strong>18 карточек</strong>в подарок за старт</span></div><button class="ob-go" data-ob="next">Начать</button></div>`;
+    if (step === 'intro') L.innerHTML = `${scene('img/story/ch4.webp', face('zid', 'l') + face('ron', 'r') + face('mba', 'c'))}<div class="ob-panel">${logo}<p>Собери команду из настоящих футболистов. Четыре коротких шага, и стартовый пак твой.</p><div class="ob-prize"><img src="img/packs/fp5-160.webp?v=f1" alt=""><span><strong>18 карточек</strong>в подарок за старт</span></div><button class="ob-go" data-ob="next">Начать</button></div>`;
     else if (step === 'train') L.innerHTML = card(1, 'Разминка', 'Попробуй бег, пас и удар. Это минута.', 'На тренировку', { img: 'img/fcm/poster-train.webp', face: 'jac', extra: PAD });
     else if (step === 'quiz') { quiz(); return; }
     else if (step === 'mom') L.innerHTML = card(3, 'Три атаки', 'Выход один на один, двое против одного и атака с фланга. Забей хотя бы раз.', 'В атаку', { img: 'img/fcm/poster-mom.webp', face: 'mba' });
@@ -89,7 +89,7 @@ const Onboard = (() => {
   }
   function pack() {
     const s = S();
-    el.innerHTML = `<div class="ob-pack"><b>Стартовый пак</b><i class="ob-rays"></i><img class="ob-pk" src="img/packs/fp3-640.webp?v=f1" alt="">
+    el.innerHTML = `<div class="ob-pack"><b>Стартовый пак</b><i class="ob-rays"></i><img class="ob-pk" src="img/packs/fp5-640.webp?v=f1" alt="">
       <div class="ob-in"><span class="g"><strong>4</strong>золотых</span><span class="s"><strong>6</strong>серебряных</span><span class="z"><strong>8</strong>бронзовых</span></div><button class="ob-go" data-ob="open">Открыть</button></div>`;
     if (s.packGot) { el.querySelector('[data-ob="open"]').textContent = 'Дальше'; el.querySelector('[data-ob="open"]').dataset.ob = 'next'; }
   }
@@ -108,7 +108,7 @@ const Onboard = (() => {
   }
   function afterPack(res) {
     close(); if (typeof Squad !== 'undefined' && Squad.auto) try { Squad.auto(); } catch (e) { /* состав соберётся позже */ }
-    PackOpen.reveal(res, () => { S().step = STEPS.indexOf('tour'); save(); setTimeout(show, 200); }, { pack: 3, name: 'Стартовый пак' });
+    PackOpen.reveal(res, () => { S().step = STEPS.indexOf('tour'); save(); setTimeout(show, 200); }, { pack: 3, name: 'Стартовый пак', art: 5 });
   }
   // показ разделов: подсветка элемента меню и короткая подпись
   const TOUR = [ // 22.12: три режима своими вкладками

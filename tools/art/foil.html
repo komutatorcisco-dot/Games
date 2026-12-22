@@ -10,6 +10,7 @@ const T = [
   { n: 'ЭПИЧЕСКИЙ', c: ['#24065c', '#7a2cf0', '#e3b4ff'], a: '#fbefff', foil: 0xdcc4ff },
   { n: 'ЛЕГЕНДАРНЫЙ', c: ['#5a2a00', '#e89a10', '#fff0a6'], a: '#fffbe0', foil: 0xffe08a },
   { n: 'ДЖЕКСОН!!', c: ['#050705', '#1d2a08', '#c6ff3d'], a: '#c6ff3d', foil: 0xc6ff3d },
+  { n: 'СТАРТОВЫЙ', c: ['#5c0a18', '#e3323f', '#ffb08a'], a: '#fff3ea', foil: 0xffd0c0 }, // подарок новичку: без легенд
 ];
 const W = 1000, H = 1600, cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const img = (u) => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = u; });
@@ -19,7 +20,7 @@ function pattern(g, lv, t) {
   const [d, m, l] = t.c, cx = W / 2, cy = 720;
   let q = g.createRadialGradient(cx, cy, 60, cx, cy, 1000); q.addColorStop(0, lv === 4 ? '#5d8a10' : l); q.addColorStop(.38, m); q.addColorStop(1, d); g.fillStyle = q; g.fillRect(0, 0, W, H);
   g.save();
-  if (lv === 0) { g.translate(cx, cy); g.rotate(-.5); for (let i = -14; i < 14; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.13)' : rgba(d, .16); g.fillRect(i * 95, -1500, 95 * .8, 3000); } }
+  if (lv === 0 || lv === 5) { g.translate(cx, cy); g.rotate(-.5); for (let i = -14; i < 14; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.13)' : rgba(d, .16); g.fillRect(i * 95, -1500, 95 * .8, 3000); } }
   if (lv === 1) { for (let k = 0; k < 6; k++) { let x = 80 + k * 180, y = -40; g.beginPath(); g.moveTo(x, y); const L = [[x, y]]; while (y < H + 50) { y += 120 + rnd() * 130; x += (rnd() - .5) * 260; L.push([x, y]); } L.forEach((p) => g.lineTo(...p)); L.reverse().forEach((p) => g.lineTo(p[0] + 26 + rnd() * 50, p[1] - 20)); g.closePath(); g.fillStyle = k % 2 ? rgba(l, .5) : rgba(d, .4); g.fill(); } }
   if (lv === 2) { for (let k = 0; k < 90; k++) { const a = rnd() * 6.28, r = 180 + rnd() * 900, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, s = 60 + rnd() * 170; g.beginPath(); for (let i = 0; i < 3; i++) { const b = a + i * 2.1 + rnd() * .7; g.lineTo(x + Math.cos(b) * s, y + Math.sin(b) * s); } g.closePath(); g.fillStyle = [rgba(l, .3), rgba(d, .35), 'rgba(255,255,255,.12)'][k % 3]; g.fill(); } }
   if (lv === 3) { for (let i = 0; i < 28; i++) { g.beginPath(); g.moveTo(cx, cy); const a = i / 28 * 6.283; g.lineTo(cx + Math.cos(a) * 1700, cy + Math.sin(a) * 1700); g.lineTo(cx + Math.cos(a + .11) * 1700, cy + Math.sin(a + .11) * 1700); g.closePath(); g.fillStyle = i % 2 ? 'rgba(255,255,230,.42)' : 'rgba(110,50,0,.3)'; g.fill(); } }
@@ -36,7 +37,7 @@ async function front(lv) {
   let q = g.createLinearGradient(0, 1090, 0, 1330); q.addColorStop(0, rgba(t.c[0], 0)); q.addColorStop(1, t.c[0]); g.fillStyle = q; g.fillRect(0, 1090, W, H - 1090);
   g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '800 100px IB'; let fs = Math.min(150, 100 * 830 / g.measureText(t.n).width); g.font = `800 ${fs}px IB`; g.fillStyle = t.a; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14; g.shadowOffsetY = 6; g.fillText(t.n, W / 2, 1395);
   g.shadowColor = 'transparent';
-  for (let i = 0; i < 5; i++) { g.beginPath(); const X = W / 2 + (i - 2) * 74, Y = 1450; for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, r = j % 2 ? 12 : 27; g.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); } g.closePath(); g.fillStyle = i <= lv ? t.a : 'rgba(255,255,255,.2)'; g.fill(); }
+  if (lv < 5) for (let i = 0; i < 5; i++) { g.beginPath(); const X = W / 2 + (i - 2) * 74, Y = 1450; for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, r = j % 2 ? 12 : 27; g.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); } g.closePath(); g.fillStyle = i <= lv ? t.a : 'rgba(255,255,255,.2)'; g.fill(); }
   const lg = await img('../../img/brand/logo-white.png'), lw = 700; g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 16; g.drawImage(lg, (W - lw) / 2 + 20, 178, lw, lw * 180 / 1376); g.restore();
   // швы сверху и снизу: рифлёная фольга и зубчики
   const hex = '#' + t.foil.toString(16).padStart(6, '0');

@@ -25,7 +25,7 @@ const PackOpen = (() => {
   // 22.12: пак — фольгированный пакет с футболистом (tools/art/foil.html); мяч остался только у мяч-дропа и злого мяча
   const pimg = (lv, sz, ball) => (ball ? `img/packs/pk${lv}-${sz === 'xxl' || sz === 'xl' ? 360 : 160}.webp?v=b5` : `img/packs/fp${lv}-${sz === 'xxl' ? 640 : sz === 'xl' ? 360 : 160}.webp?v=f1`);
   const art = (lv, sz = '', cap = false, ball = false) => `<span class="fpk p${lv} ${sz} pimg ${ball ? 'ball' : 'foil'}"><span class="fpk-b">
-      <i class="fpk-f" style="-webkit-mask-image:url(${pimg(lv, sz, ball)});mask-image:url(${pimg(lv, sz, ball)})"><img class="fpk-img" src="${pimg(lv, sz, ball)}" alt="" decoding="async" draggable="false"><i class="fpk-sh"></i><em>${LV[lv].short}</em>${cap ? '<i class="po-cap"></i>' : ''}</i>
+      <i class="fpk-f" style="-webkit-mask-image:url(${pimg(lv, sz, ball)});mask-image:url(${pimg(lv, sz, ball)})"><img class="fpk-img" src="${pimg(lv, sz, ball)}" alt="" decoding="async" draggable="false"><i class="fpk-sh"></i><em>${(LV[lv] || LV[0]).short}</em>${cap ? '<i class="po-cap"></i>' : ''}</i>
       <i class="fpk-s"></i><i class="fpk-k"></i></span></span>`;
 
   const best = (res) => res.slice().sort((a, b) => ORDER.indexOf(b.c.rar) - ORDER.indexOf(a.c.rar) || b.c.r - a.c.r);
@@ -208,11 +208,11 @@ const PackOpen = (() => {
   }
 
   // купленный пак: сначала сам пак крупно, нажатие — тряска и разрыв, потом карточки
-  async function packIntro(el, lv, name) {
+  async function packIntro(el, lv, name, look = lv) {
     const stage = $('.po-stage', el);
     el.dataset.phase = 'pack'; setCol(el, LV[lv].css);
     $('.po-k', el).textContent = 'Твой пак'; const nm = $('.po-name', el); nm.textContent = name || LV[lv].name; nm.classList.toggle('long', nm.textContent.length > 13); slam(nm);
-    stage.innerHTML = `<div class="po-pack" data-lv="${lv}">${art(lv, 'xxl')}</div>`;
+    stage.innerHTML = `<div class="po-pack" data-lv="${lv}">${art(look, 'xxl')}</div>`;
     const packEl = $('.po-pack', stage), hint = $('.po-hint', el);
     anim(packEl, [{ transform: 'translateY(50vh) rotateX(40deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,1,.3,1)' });
     hint.textContent = 'Нажми на пак, чтобы открыть';
@@ -411,7 +411,7 @@ const PackOpen = (() => {
     if (!res || !res.length) { onDone && onDone(); return; }
     const el = layer('cards');
     $('.po-x', el).hidden = true;
-    if (typeof opts.pack === 'number') await packIntro(el, Math.max(0, Math.min(4, opts.pack)), opts.name);
+    if (typeof opts.pack === 'number') await packIntro(el, Math.max(0, Math.min(4, opts.pack)), opts.name, opts.art);
     // 22.11: из каждого пака — ещё и лаймовые очки прокачки (ECON.lime.pack по уровню), плашка после карточек
     let done = onDone;
     if (typeof opts.pack === 'number' && typeof Lime !== 'undefined' && ECON.lime.pack) {
