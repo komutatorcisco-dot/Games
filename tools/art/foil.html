@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- Паки игроков (22.12): фольгированный пакет с футболистом, который правда выпадает из этого пака.
+     Запуск: node tools/art/render.js foil → img/packs/fp{0..4}-{640,360,160}.webp -->
+<html><head><meta charset="utf-8"><style>@font-face{font-family:IB;font-weight:800;src:url(fonts/inter-800.ttf)}html,body{margin:0}</style></head>
+<body><script src="../../vendor/three.min.js"></script><script>
+'use strict';
+const T = [
+  { n: 'ОБЫЧНЫЙ', c: ['#0c3a2a', '#1f9a5f', '#a9f5cc'], a: '#eafff3', foil: 0xcfeedd },
+  { n: 'СВЕРХРЕДКИЙ', c: ['#06205e', '#1672e8', '#8fe0ff'], a: '#e4f7ff', foil: 0xbfdcff },
+  { n: 'ЭПИЧЕСКИЙ', c: ['#24065c', '#7a2cf0', '#e3b4ff'], a: '#fbefff', foil: 0xdcc4ff },
+  { n: 'ЛЕГЕНДАРНЫЙ', c: ['#5a2a00', '#e89a10', '#fff0a6'], a: '#fffbe0', foil: 0xffe08a },
+  { n: 'ДЖЕКСОН!!', c: ['#050705', '#1d2a08', '#c6ff3d'], a: '#c6ff3d', foil: 0xc6ff3d },
+];
+const W = 1000, H = 1600, cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const img = (u) => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = u; });
+const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+let sd = 1; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+function pattern(g, lv, t) {
+  const [d, m, l] = t.c, cx = W / 2, cy = 720;
+  let q = g.createRadialGradient(cx, cy, 60, cx, cy, 1000); q.addColorStop(0, lv === 4 ? '#5d8a10' : l); q.addColorStop(.38, m); q.addColorStop(1, d); g.fillStyle = q; g.fillRect(0, 0, W, H);
+  g.save();
+  if (lv === 0) { g.translate(cx, cy); g.rotate(-.5); for (let i = -14; i < 14; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.13)' : rgba(d, .16); g.fillRect(i * 95, -1500, 95 * .8, 3000); } }
+  if (lv === 1) { for (let k = 0; k < 6; k++) { let x = 80 + k * 180, y = -40; g.beginPath(); g.moveTo(x, y); const L = [[x, y]]; while (y < H + 50) { y += 120 + rnd() * 130; x += (rnd() - .5) * 260; L.push([x, y]); } L.forEach((p) => g.lineTo(...p)); L.reverse().forEach((p) => g.lineTo(p[0] + 26 + rnd() * 50, p[1] - 20)); g.closePath(); g.fillStyle = k % 2 ? rgba(l, .5) : rgba(d, .4); g.fill(); } }
+  if (lv === 2) { for (let k = 0; k < 90; k++) { const a = rnd() * 6.28, r = 180 + rnd() * 900, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, s = 60 + rnd() * 170; g.beginPath(); for (let i = 0; i < 3; i++) { const b = a + i * 2.1 + rnd() * .7; g.lineTo(x + Math.cos(b) * s, y + Math.sin(b) * s); } g.closePath(); g.fillStyle = [rgba(l, .3), rgba(d, .35), 'rgba(255,255,255,.12)'][k % 3]; g.fill(); } }
+  if (lv === 3) { for (let i = 0; i < 28; i++) { g.beginPath(); g.moveTo(cx, cy); const a = i / 28 * 6.283; g.lineTo(cx + Math.cos(a) * 1700, cy + Math.sin(a) * 1700); g.lineTo(cx + Math.cos(a + .11) * 1700, cy + Math.sin(a + .11) * 1700); g.closePath(); g.fillStyle = i % 2 ? 'rgba(255,255,230,.42)' : 'rgba(110,50,0,.3)'; g.fill(); } }
+  if (lv === 4) { g.translate(cx, cy); g.rotate(-.32); for (let i = 0; i < 70; i++) { const y = (rnd() - .5) * 2200, x = (rnd() - .5) * 1500, w = 200 + rnd() * 800, h = 3 + rnd() * rnd() * 34; const s = g.createLinearGradient(x, 0, x + w, 0); s.addColorStop(0, rgba(l, .75)); s.addColorStop(1, rgba(l, 0)); g.fillStyle = s; g.fillRect(x, y, w, h); } }
+  g.restore();
+}
+async function front(lv) {
+  const t = T[lv], c = cv(W, H), g = c.getContext('2d'); sd = 77 + lv * 13; pattern(g, lv, t);
+  // футболист: контур цвета редкости, свет сзади
+  const f = await img(`faces/f${lv}.webp`), S = 1080, x = (W - S) / 2, y = 300;
+  g.save(); g.shadowColor = lv === 4 ? t.c[2] : '#fff'; g.shadowBlur = 60; g.drawImage(f, x, y, S, S); g.shadowBlur = 22; g.drawImage(f, x, y, S, S); g.restore();
+  const p = cv(S, S), k = p.getContext('2d'); k.filter = 'contrast(1.1) saturate(1.12)'; k.drawImage(f, 0, 0, S, S); k.filter = 'none'; g.drawImage(p, x, y);
+  // низ: плавный уход в цвет пака, название
+  let q = g.createLinearGradient(0, 1090, 0, 1330); q.addColorStop(0, rgba(t.c[0], 0)); q.addColorStop(1, t.c[0]); g.fillStyle = q; g.fillRect(0, 1090, W, H - 1090);
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '800 100px IB'; let fs = Math.min(150, 100 * 830 / g.measureText(t.n).width); g.font = `800 ${fs}px IB`; g.fillStyle = t.a; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14; g.shadowOffsetY = 6; g.fillText(t.n, W / 2, 1395);
+  g.shadowColor = 'transparent';
+  for (let i = 0; i < 5; i++) { g.beginPath(); const X = W / 2 + (i - 2) * 74, Y = 1450; for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, r = j % 2 ? 12 : 27; g.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); } g.closePath(); g.fillStyle = i <= lv ? t.a : 'rgba(255,255,255,.2)'; g.fill(); }
+  const lg = await img('../../img/brand/logo-white.png'), lw = 700; g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 16; g.drawImage(lg, (W - lw) / 2 + 20, 178, lw, lw * 180 / 1376); g.restore();
+  // швы сверху и снизу: рифлёная фольга и зубчики
+  const hex = '#' + t.foil.toString(16).padStart(6, '0');
+  for (const top of [1, 0]) { const y0 = top ? 0 : H - 118; g.fillStyle = hex; g.fillRect(0, y0, W, 118); for (let i = 0; i < W / 20; i++) { const s = g.createLinearGradient(i * 20, 0, i * 20 + 20, 0); s.addColorStop(0, 'rgba(255,255,255,.5)'); s.addColorStop(.5, 'rgba(0,0,0,.06)'); s.addColorStop(1, 'rgba(0,0,0,.42)'); g.fillStyle = s; g.fillRect(i * 20, y0, 20, 118); } g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, top ? 116 : y0 - 2, W, 5); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(0, top ? 122 : y0 + 4, W, 4); }
+  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 40; i++) for (const top of [1, 0]) { g.beginPath(); const Y = top ? 0 : H, s = top ? 1 : -1; g.moveTo(i * 25 - 1, Y - s); g.lineTo(i * 25 + 12.5, Y + s * 20); g.lineTo(i * 25 + 26, Y - s); g.closePath(); g.fill(); } g.globalCompositeOperation = 'source-over';
+  return c;
+}
+let R; window.renderFoil = async (lv, w, h) => {
+  await document.fonts.load('800 40px IB', 'ДЖ'); const t = T[lv];
+  R = R || new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); R.setSize(w, h); R.setClearColor(0, 0); R.outputEncoding = THREE.sRGBEncoding;
+  const tex = new THREE.CanvasTexture(await front(lv)); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 16;
+  // студия с полосами света — блики фольги
+  const env = cv(1024, 512), e = env.getContext('2d'); let q = e.createLinearGradient(0, 0, 0, 512); q.addColorStop(0, '#8d98ad'); q.addColorStop(.5, '#3a4150'); q.addColorStop(1, '#14171e'); e.fillStyle = q; e.fillRect(0, 0, 1024, 512); e.filter = 'blur(12px)'; e.fillStyle = '#fff'; [[620, 60, 60, 300], [860, 90, 130, 170], [300, 40, 40, 330], [120, 120, 90, 120]].forEach((b) => e.fillRect(...b));
+  const et = new THREE.CanvasTexture(env); et.mapping = THREE.EquirectangularReflectionMapping; et.encoding = THREE.sRGBEncoding; const pm = new THREE.PMREMGenerator(R), em = pm.fromEquirectangular(et).texture;
+  const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, w / h, .1, 50); cam.position.set(0, 0, 9.1);
+  // подушка: надутая середина, плоские швы, складки у швов и по бокам
+  const G = new THREE.PlaneGeometry(2, 3.2, 200, 320), P = G.attributes.position, sm = (x) => x * x * (3 - 2 * x), cl = (x) => Math.max(0, Math.min(1, x));
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), ed = cl((1.6 - Math.abs(y) - .235) / .75), sd2 = cl((1 - Math.abs(x)) / .55), puff = Math.sqrt(sm(ed)) * Math.pow(sm(sd2), .55);
+    const near = (1 - ed) * (ed > 0 ? 1 : 0), fold = near * .035 * Math.sin(x * 17 + Math.sin(y * 5 + lv) * 1.4) + .010 * Math.sin(x * 6 + y * 9 + lv) * (1 - sd2) + .008 * Math.sin(y * 13 - x * 4) * (1 - puff);
+    P.setZ(i, .36 * puff + fold); P.setX(i, x * (1 - .035 * sm(ed) * 1)); }
+  G.computeVertexNormals();
+  const M = new THREE.MeshPhysicalMaterial({ map: tex, metalness: .32, roughness: .3, envMap: em, envMapIntensity: .8, clearcoat: .38, clearcoatRoughness: .3, transparent: true, alphaTest: .3 });
+  const m = new THREE.Mesh(G, M); m.rotation.set(-.03, -.3, .035); sc.add(m);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x8890a8, .74)); const k = new THREE.DirectionalLight(0xffffff, .72); k.position.set(-3, 3.5, 6); sc.add(k); const r = new THREE.DirectionalLight(T[lv].c[2], .9); r.position.set(5, 1, 1.5); sc.add(r);
+  R.render(sc, cam); return R.domElement.toDataURL('image/png');
+};
+</script></body></html>

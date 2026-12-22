@@ -22,9 +22,10 @@ const PackOpen = (() => {
   // рисунок пака по редкости (img/packs/pk*.webp); объём нарисован на самой картинке
   const PIMG = ['pk-silver', 'pk-blue', 'pk-purple', 'pk-gold', 'pk-black'];
   // паки-мячи (4.11): 3D-рендер, tools/art/packforms.html (renderBall), node tools/art/render.js balls
-  const pimg = (lv, sz) => `img/packs/pk${lv}-${sz === 'xxl' || sz === 'xl' ? 360 : 160}.webp?v=b5`;
-  const art = (lv, sz = '', cap = false) => `<span class="fpk p${lv} ${sz} pimg"><span class="fpk-b">
-      <i class="fpk-f" style="-webkit-mask-image:url(${pimg(lv, sz)});mask-image:url(${pimg(lv, sz)})"><img class="fpk-img" src="${pimg(lv, sz)}" alt="" decoding="async" draggable="false"><i class="fpk-sh"></i><em>${LV[lv].short}</em>${cap ? '<i class="po-cap"></i>' : ''}</i>
+  // 22.12: пак — фольгированный пакет с футболистом (tools/art/foil.html); мяч остался только у мяч-дропа и злого мяча
+  const pimg = (lv, sz, ball) => (ball ? `img/packs/pk${lv}-${sz === 'xxl' || sz === 'xl' ? 360 : 160}.webp?v=b5` : `img/packs/fp${lv}-${sz === 'xxl' ? 640 : sz === 'xl' ? 360 : 160}.webp?v=f1`);
+  const art = (lv, sz = '', cap = false, ball = false) => `<span class="fpk p${lv} ${sz} pimg ${ball ? 'ball' : 'foil'}"><span class="fpk-b">
+      <i class="fpk-f" style="-webkit-mask-image:url(${pimg(lv, sz, ball)});mask-image:url(${pimg(lv, sz, ball)})"><img class="fpk-img" src="${pimg(lv, sz, ball)}" alt="" decoding="async" draggable="false"><i class="fpk-sh"></i><em>${LV[lv].short}</em>${cap ? '<i class="po-cap"></i>' : ''}</i>
       <i class="fpk-s"></i><i class="fpk-k"></i></span></span>`;
 
   const best = (res) => res.slice().sort((a, b) => ORDER.indexOf(b.c.rar) - ORDER.indexOf(a.c.rar) || b.c.r - a.c.r);
@@ -221,7 +222,31 @@ const PackOpen = (() => {
     await wait(320);
   }
   // мяч-пак (4.11): тряска с разгорающимися трещинами, потом мяч разлетается на куски со вспышкой
+  // 22.12: фольга — пак дрожит, верхняя полоска отрывается слева направо, изнутри бьёт свет, пакет уходит вниз
+  async function tear(el, packEl) {
+    const b = $('.fpk-b', packEl), f = $('.fpk-f', packEl), im = $('.fpk-img', packEl);
+    packEl.classList.add('ripping'); Sound.play('tap'); haptic('tap');
+    anim(b, [0, -2.5, 3, -3.5, 3.5, -2, 0].map((d) => ({ transform: `rotate(${d}deg) scale(${1 + Math.abs(d) * 0.012})` })), { duration: 420 });
+    await wait(430);
+    const CL = 13.5, CR = 8.5, body = im.cloneNode(), top = im.cloneNode(), light = document.createElement('i'), slit = document.createElement('i');
+    body.className = 'rip-body'; top.className = 'rip-top'; light.className = 'rip-light'; slit.className = 'rip-slit';
+    body.style.clipPath = `polygon(0 ${CL}%, 100% ${CR}%, 100% 100%, 0 100%)`; top.style.clipPath = `polygon(0 0, 100% 0, 100% ${CR}%, 0 ${CL}%)`; slit.style.top = `${(CL + CR) / 2}%`; light.style.bottom = `${100 - CL}%`;
+    f.style.visibility = 'hidden'; b.append(light, body, top, slit);
+    Sound.play('kick'); haptic('pop');
+    anim(slit, [{ clipPath: 'inset(-20px 100% -20px 0)' }, { clipPath: 'inset(-20px 0 -20px 0)' }], { duration: 300, easing: 'ease-in', fill: 'both' });
+    anim(top, [{ transform: 'none' }, { transform: 'translate(2%, -1%) rotate(-5deg)', offset: 0.45 }, { transform: 'translate(75%, -34%) rotate(38deg)', opacity: 1, offset: 0.8 }, { transform: 'translate(110%, -30%) rotate(70deg)', opacity: 0 }], { duration: 820, easing: 'ease-in-out', fill: 'both' });
+    if (reduce) top.style.display = 'none';
+    await wait(330);
+    light.classList.add('on'); haptic('ok');
+    if (typeof FX !== 'undefined') { const r = b.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height * 0.12, 26, true); }
+    await wait(430);
+    flash(el, true); Sound.play('goal');
+    anim(body, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(70%) scale(.86)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'both' });
+    if (reduce) body.style.display = 'none';
+    await wait(260); light.classList.remove('on'); slit.remove(); packEl.classList.add('burst');
+  }
   async function crack(el, packEl) {
+    if ($('.fpk.foil', packEl)) return tear(el, packEl);
     packEl.classList.add('charge'); Sound.play('kick'); haptic('tap');
     // 23.11: трещины по швам — светящиеся линии цвета редкости растут на каждом толчке, потом мяч разлетается
     const b = $('.fpk-b', packEl), f = $('.fpk-f', packEl), im = $('.fpk-img', packEl);
@@ -254,7 +279,7 @@ const PackOpen = (() => {
     const [art, big, sub, col] = p.coins ? [`<span class="pz-coins">${'<i class="coin"></i>'.repeat(5)}</span>`, `+${F(p.coins * K)}`, 'монет', '#ffd23c']
       : p.lime ? ['<i class="lime pz-lime"></i>', `+${F(p.lime)}`, 'лаймовых очков прокачки', '#c6ff3d']
       : p.xp ? ['<span class="pz-xp">★</span>', `+${p.xp}`, 'очков пропуска', '#7fd8ff']
-      : [`<img class="pz-pk" src="img/packs/pk${p.pack}-360.webp?v=b5" alt="">`, LV[p.pack].name, 'откроется следом', LV[p.pack].css];
+      : [`<img class="pz-pk" src="img/packs/fp${p.pack}-360.webp?v=f1" alt="">`, LV[p.pack].name, 'откроется следом', LV[p.pack].css];
     setCol(el, col);
     $('.po-k', el).textContent = 'Мяч-дроп'; const nm = $('.po-name', el); nm.textContent = sub.toUpperCase(); nm.classList.remove('long'); slam(nm);
     stage.innerHTML = `<div class="po-prize"><i class="pz-rays"></i><span class="pz-art">${art}</span><b class="pz-n">${esc(big)}</b><small>${esc(sub)}</small></div>`;
@@ -291,7 +316,7 @@ const PackOpen = (() => {
     $('.po-name', el).textContent = LV[level].name; $('.po-ghost', el).textContent = LV[level].name; el.classList.add('meter');
     $('.po-steps', el).innerHTML = LV.map((l, i) => `<i style="--c:${l.css}" class="${i <= level ? 'on' : ''}"></i>`).join('');
     const stage = $('.po-stage', el);
-    stage.innerHTML = `<div class="po-pack" data-lv="${level}">${art(level, 'xxl')}</div>`;
+    stage.innerHTML = `<div class="po-pack" data-lv="${level}">${art(level, 'xxl', false, !!(single || angry))}</div>`;
     const hint = $('.po-hint', el); hint.textContent = single ? 'Жми на мяч — редкость может вырасти' : 'Жми на пак — редкость может вырасти';
     const packEl = $('.po-pack', stage);
     const AIMG = 'img/packs/angry-360.webp?v=a2';
@@ -302,7 +327,7 @@ const PackOpen = (() => {
     function setLevel(lv) {
       level = lv;
       setCol(el, LV[lv].css);
-      const f = $('.fpk', packEl); f.className = f.className.replace(/\bp\d\b/, 'p' + lv); $('.fpk-f em', packEl).textContent = LV[lv].short; const im = $('.fpk-img', packEl); if (im && !angry) { im.src = pimg(lv, 'xxl'); im.parentNode.style.webkitMaskImage = im.parentNode.style.maskImage = `url(${pimg(lv, 'xxl')})`; }
+      const f = $('.fpk', packEl); f.className = f.className.replace(/\bp\d\b/, 'p' + lv); $('.fpk-f em', packEl).textContent = LV[lv].short; const im = $('.fpk-img', packEl); if (im && !angry) { im.src = pimg(lv, 'xxl', single); im.parentNode.style.webkitMaskImage = im.parentNode.style.maskImage = `url(${pimg(lv, 'xxl', single)})`; }
       const nm = $('.po-name', el); nm.textContent = LV[lv].name; slam(nm);
       $$('.po-steps i', el).forEach((s, i) => s.classList.toggle('on', i <= lv));
       el.classList.toggle('jackson', lv === 4);
@@ -313,7 +338,8 @@ const PackOpen = (() => {
       if (!started) { started = true; $('.po-x', el).hidden = true; onStart && onStart(); }
       Sound.play('kick'); haptic('tap');
       if (level < final) {
-        anim($('.fpk-b', packEl), [{ transform: 'none' }, { transform: 'translateY(-34px) rotate(-200deg) scale(.9)', offset: 0.45 }, { transform: 'translateY(4px) rotate(-360deg) scale(1.08, .9)', offset: 0.8 }, { transform: 'rotate(-360deg)' }], { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' });
+        if (!single && !angry) anim($('.fpk-b', packEl), [{ transform: 'none' }, { transform: 'translateY(-26px) rotateY(180deg) scale(1.06)', offset: 0.5 }, { transform: 'rotateY(360deg)' }], { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' });
+        else anim($('.fpk-b', packEl), [{ transform: 'none' }, { transform: 'translateY(-34px) rotate(-200deg) scale(.9)', offset: 0.45 }, { transform: 'translateY(4px) rotate(-360deg) scale(1.08, .9)', offset: 0.8 }, { transform: 'rotate(-360deg)' }], { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' });
         await wait(300);
         setLevel(level + 1); flash(el, level >= 3);
         Sound.play(level === 4 ? 'whistle' : level >= 3 ? 'goal' : 'coin'); haptic(level >= 3 ? 'ok' : 'pop');
@@ -348,7 +374,7 @@ const PackOpen = (() => {
     const el = layer('pack angry2'); let level = 0, busy = false, opened = false, started = false;
     el.dataset.phase = 'pack';
     const stage = $('.po-stage', el);
-    stage.innerHTML = `<div class="po-pack" data-lv="0">${art(0, 'xxl')}</div>`;
+    stage.innerHTML = `<div class="po-pack" data-lv="0">${art(0, 'xxl', false, true)}</div>`;
     const packEl = $('.po-pack', stage), im = $('.fpk-img', packEl), AIMG = 'img/packs/angry-360.webp?v=a2';
     im.src = AIMG; im.parentNode.style.webkitMaskImage = im.parentNode.style.maskImage = `url(${AIMG})`;
     $('.po-k', el).textContent = title; el.classList.add('meter');

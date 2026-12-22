@@ -25,6 +25,16 @@ for h in (360, 160):
       console.log('pack', lv, 'ok');
     }
   }
+  if (what === 'foil') { // паки игроков (22.12): img/packs/fp{0..4}-{640,360,160}.webp, кадр 223:360
+    await p.goto('http://localhost:8765/tools/art/foil.html'); await p.waitForTimeout(800);
+    const tmp = path.join(ROOT, 'tools/art/.tmp'); fs.mkdirSync(tmp, { recursive: true });
+    for (const lv of (process.argv[3] || '01234').split('').map(Number)) {
+      const url = await p.evaluate((lv) => window.renderFoil(lv, 892, 1440), lv);
+      const png = path.join(tmp, `fp${lv}.png`); fs.writeFileSync(png, Buffer.from(url.split(',')[1], 'base64'));
+      execFileSync('python3', ['-I', '-c', "import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert('RGBA'); b=im.getbbox(); im=im.crop(b); H=round(im.height*1.02); W=round(H*223/360)\nif W<im.width: W=im.width; H=round(W*360/223)\nc=Image.new('RGBA',(W,H)); c.paste(im,((W-im.width)//2,(H-im.height)//2))\nfor h in (640,360,160): c.resize((round(h*223/360),h), Image.LANCZOS).save(sys.argv[2]+f'-{h}.webp', quality=88, method=6)", png, path.join(ROOT, `img/packs/fp${lv}`)]);
+      console.log('foil', lv, 'ok');
+    }
+  }
   if (what === 'items') { // 3D-иконки наград (22.11): img/items/{coin,lime,cup}-{256,96}.webp, обрезка по содержимому с полем
     await p.goto('http://localhost:8765/tools/art/items.html'); await p.waitForTimeout(1200);
     const tmp = path.join(ROOT, 'tools/art/.tmp'); fs.mkdirSync(tmp, { recursive: true }); fs.mkdirSync(path.join(ROOT, 'img/items'), { recursive: true });

@@ -121,7 +121,7 @@ const ClubPath = (() => {
     const c = CH[sel - 1], tk = tokens(sel), max = c.steps[c.steps.length - 1][0], all = c.tasks.every((t, i) => isDone(sel, i)), got = s.done.includes(sel);
     const chips = CH.map((x) => `<button class="cr-ch ${x.id === sel ? 'on' : ''} ${open(x.id) ? '' : 'lock'} ${s.done.includes(x.id) ? 'ok' : ''}" data-cr-ch="${x.id}" style="--cc:${x.col}"><small>Глава</small><b>${x.id}</b>${open(x.id) ? '' : lock}</button>`).join('');
     const steps = c.steps.map(([t, r], j) => { const st = s.st[sel + ':' + j] ? 'got' : tk >= t ? 'ready' : 'lock', l = Rewards.rewardLabel(r);
-      const art = r.pack !== undefined ? `<img src="img/packs/pk${r.pack}-160.webp?v=b5" alt="">` : r.coins ? '<i class="coin big"></i>' : l.ico;
+      const art = r.pack !== undefined ? `<img src="img/packs/fp${r.pack}-160.webp?v=f1" alt="">` : r.coins ? '<i class="coin big"></i>' : l.ico;
       return `<button class="cr-st ${st}" style="left:${(t / max) * 100}%" ${st === 'ready' ? `data-cr-st="${j}"` : ''}><span>${art}</span><b>${esc(l.txt || l.name)}</b><em>${t}</em></button>`; }).join('');
     // 22.11: «путь главы» — слева номер главы, название и главная награда крупно (мячом), под ней 3 награды за жетоны;
     // справа дорожка из кружков-заданий (выполнено ✓, текущее — крупное и светится, финал — кубок), под ней одно текущее задание и «Играть»
@@ -137,9 +137,9 @@ const ClubPath = (() => {
       : pick ? `<div class="cr3-task"><b>${esc(pick.t.t)}</b><span class="fm-bar"><i style="width:${Math.round(100 * Math.min(1, pick.p / pick.n))}%"></i></span>
           <em>${pick.t.ovr ? `${ovrNow()} / ${pick.t.ovr}` : `${pick.p} / ${pick.n}`}</em>
           ${pick.dn ? '<span class="cr3-ok">Выполнено ✓</span>' : pick.bl ? `<span class="cr3-ok">${lock} Сначала 4 задания</span>` : `<button class="fm-btn gold cr3-go" data-cr-go="${pick.i}">Играть</button>`}</div>` : '';
-    const prizeArt = c.prize.pack !== undefined ? `<img src="img/packs/pk${c.prize.pack}-360.webp?v=b5" alt="">` : '<i class="coin big"></i>';
+    const prizeArt = c.prize.pack !== undefined ? `<img src="img/packs/fp${c.prize.pack}-360.webp?v=f1" alt="">` : '<i class="coin big"></i>';
     const mini = c.steps.map(([t, r], j) => { const ss = s.st[sel + ':' + j] ? 'got' : tk >= t ? 'ready' : 'lock';
-      const art = r.pack !== undefined ? `<img src="img/packs/pk${r.pack}-160.webp?v=b5" alt="">` : r.coins ? '<i class="coin big"></i>' : Rewards.rewardLabel(r).ico;
+      const art = r.pack !== undefined ? `<img src="img/packs/fp${r.pack}-160.webp?v=f1" alt="">` : r.coins ? '<i class="coin big"></i>' : Rewards.rewardLabel(r).ico;
       return `<button class="cr3-s ${ss}" ${ss === 'ready' ? `data-cr-st="${j}"` : ''}><span>${art}</span><b>${ss === 'got' ? '✓' : t}</b></button>`; }).join('');
     return `<div class="cr cr3">
       <div class="cr-chs">${chips}</div>

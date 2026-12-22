@@ -31,14 +31,22 @@ const Onboard = (() => {
   // ---------- экраны ----------
   const logo = '<img class="ob-logo" src="img/brand/logo-white.png?v=1" alt="Джексоны">';
   const dots = (n) => `<div class="ob-steps">${[1, 2, 3, 4].map((i) => `<i class="${i < n ? 'done' : i === n ? 'on' : ''}"></i>`).join('')}</div>`;
-  const card = (n, kicker, title, text, btn, extra = '') => `<div class="ob-card">${dots(n)}<small>${kicker}</small><b>${title}</b><p>${text}</p>${extra}<button class="ob-go" data-ob="run">${btn}</button></div>`;
+  // 22.12: шаг — кадр из игры и футболист сверху, снизу панель: что будет, одна кнопка во всю ширину
+  const face = (k, cls = '') => `<img class="ob-f ${cls}" src="img/story/${k}.webp" alt="" decoding="sync" draggable="false">`;
+  const scene = (img, faces) => `<div class="ob-art">${img ? `<img class="ob-bg" src="${img}" alt="" decoding="sync" draggable="false">` : ''}${faces}</div>`;
+  const card = (n, title, text, btn, o = {}) => `${scene(o.img, o.face ? face(o.face) : '')}<div class="ob-panel">${dots(n)}<b>${title}</b><p>${text}</p>${o.extra || ''}<button class="ob-go" data-ob="${o.act || 'run'}">${btn}</button></div>`;
+  const PAD = '<div class="ob-pad"><span><i class="joy"></i>Бег</span><span><i class="ps"></i>Пас</span><span><i class="sh"></i>Удар</span></div>';
+  // картинки следующих шагов — заранее, чтобы экран не открывался пустым
+  const PRE = ['img/fcm/poster-train.webp', 'img/story/jac.webp', 'img/fcm/poster-three.webp', 'img/fcm/poster-mom.webp', 'img/story/ram.webp', 'img/packs/fp3-640.webp?v=f1'];
+  let pre = null;
   function show() {
+    if (!pre) pre = PRE.map((u) => Object.assign(new Image(), { src: u }));
     const s = S(), step = STEPS[s.step] || 'intro', L = layer(); L.dataset.step = step;
-    if (step === 'intro') L.innerHTML = `<div class="ob-intro">${logo}<p>Добро пожаловать в клуб. Пройди первый выход —<br>и получи стартовый пак на 18 карточек.</p><button class="ob-go" data-ob="next">Начать</button></div>`;
-    else if (step === 'train') L.innerHTML = card(1, 'Шаг 1 из 4 · Тренировка', 'Бег, пас и удар', 'Джойстик слева — бег. Кнопки справа — пас и удар. Пройди короткую тренировку.', 'На тренировку');
+    if (step === 'intro') L.innerHTML = `${scene('img/story/ch4.webp', face('zid', 'l') + face('ron', 'r') + face('mba', 'c'))}<div class="ob-panel">${logo}<p>Собери команду из настоящих футболистов. Четыре коротких шага, и стартовый пак твой.</p><div class="ob-prize"><img src="img/packs/fp3-160.webp?v=f1" alt=""><span><strong>18 карточек</strong>в подарок за старт</span></div><button class="ob-go" data-ob="next">Начать</button></div>`;
+    else if (step === 'train') L.innerHTML = card(1, 'Разминка', 'Попробуй бег, пас и удар. Это минута.', 'На тренировку', { img: 'img/fcm/poster-train.webp', face: 'jac', extra: PAD });
     else if (step === 'quiz') { quiz(); return; }
-    else if (step === 'mom') L.innerHTML = card(3, 'Шаг 3 из 4 · Моменты', 'Три атаки', 'Короткие атаки: выход один на один, двое против одного и атака с фланга. Забей хотя бы раз.', 'В атаку');
-    else if (step === 'match') L.innerHTML = card(4, 'Шаг 4 из 4 · Матч', 'С 75-й минуты', 'Мы проигрываем 0:1, осталось 15 минут. Переверни игру.', 'На поле', `<div class="ob-score"><span>Джексоны</span><em>0 : 1</em><span>Гости</span><i>75'</i></div>`);
+    else if (step === 'mom') L.innerHTML = card(3, 'Три атаки', 'Выход один на один, двое против одного и атака с фланга. Забей хотя бы раз.', 'В атаку', { img: 'img/fcm/poster-mom.webp', face: 'mba' });
+    else if (step === 'match') L.innerHTML = card(4, 'Спаси матч', 'Осталось 15 минут, мы проигрываем. Переверни игру.', 'На поле', { img: 'img/story/ch4.webp', face: 'ram', extra: `<div class="ob-score"><span>Джексоны</span><em>0 : 1</em><span>Гости</span><i>75'</i></div>` });
     else if (step === 'nation') nation();
     else if (step === 'pack') pack();
     else if (step === 'tour') tour(0);
@@ -48,10 +56,10 @@ const Onboard = (() => {
     const s = S(), q = s.q || (s.q = { i: 0, ok: 0, pairs: null });
     if (!q.pairs) { const G = Cards.all().filter((c) => c.rar === 'gold' && c.r >= 80 && c.face); const pick = () => G[(Math.random() * G.length) | 0];
       q.pairs = []; while (q.pairs.length < 3) { const a = pick(), b = pick(); if (a && b && a.key !== b.key && Math.abs(a.r - b.r) >= 3) q.pairs.push([a.key, b.key]); } save(); }
-    if (q.i >= 3) { el.innerHTML = card(2, 'Шаг 2 из 4 · Испытание', q.ok >= 2 ? 'Знаток!' : 'Неплохо', `Угадано ${q.ok} из 3. Рейтинг решает многое — дальше на поле.`, 'Дальше'); el.querySelector('[data-ob="run"]').dataset.ob = 'next'; return; }
+    if (q.i >= 3) { el.innerHTML = card(2, q.ok >= 2 ? 'Знаток!' : 'Неплохо', `Угадано ${q.ok} из 3. Теперь на поле.`, 'Дальше', { img: 'img/fcm/poster-three.webp', face: q.ok >= 2 ? 'ron' : 'jac', act: 'next' }); return; }
     const [a, b] = q.pairs[q.i].map((k) => Cards.get(k));
-    el.innerHTML = `<div class="ob-quiz">${dots(2)}<small>Шаг 2 из 4 · Испытание · ${q.i + 1}/3</small><b>Кто сильнее в FC 27?</b>
-      <div class="ob-pair">${[a, b].map((c) => `<button class="ob-pc" data-ob="pick" data-k="${esc(c.key)}">${Cards.html(c, { w: 112, cls: 'ob-hide' })}</button>`).join('<span class="ob-vs">VS</span>')}</div>
+    el.innerHTML = `<div class="ob-quiz">${dots(2)}<b>Кто сильнее в FC 27?</b><p>Нажми на игрока с рейтингом выше · ${q.i + 1} из 3</p>
+      <div class="ob-pair">${[a, b].map((c) => `<button class="ob-pc" data-ob="pick" data-k="${esc(c.key)}">${Cards.html(c, { w: Math.min(160, Math.floor((innerWidth - 64) / 2)), cls: 'ob-hide' })}</button>`).join('<span class="ob-vs">VS</span>')}</div>
       </div>`;
     if (typeof Photos !== 'undefined' && Photos.hydrate) Photos.hydrate(el);
   }
@@ -65,7 +73,7 @@ const Onboard = (() => {
   function nation() {
     const cnt = {}; Cards.all().forEach((c) => { if (c.nat && c.flag && ['gold', 'silver', 'bronze'].includes(c.rar)) cnt[c.nat] = cnt[c.nat] || { n: 0, flag: c.flag }, cnt[c.nat].n++; });
     const top = Object.entries(cnt).sort((x, y) => y[1].n - x[1].n).slice(0, 18);
-    el.innerHTML = `<div class="ob-nat"><small>Твой клуб</small><b>За какую сборную болеешь?</b><p>В стартовом паке будут её игроки.</p>
+    el.innerHTML = `<div class="ob-nat"><b>За какую сборную болеешь?</b><p>В стартовом паке будут её игроки.</p>
       <div class="ob-flags">${top.map(([n, v]) => `<button data-ob="nat" data-n="${esc(n)}"><i>${v.flag}</i><span>${esc(n)}</span></button>`).join('')}</div></div>`;
   }
   // стартовый пак: 4 золотых, 6 серебряных, 8 бронзовых — примерно половина из выбранной сборной
@@ -81,8 +89,8 @@ const Onboard = (() => {
   }
   function pack() {
     const s = S();
-    el.innerHTML = `<div class="ob-pack"><small>Награда за первый выход</small><b>Стартовый пак</b><p>18 карточек: 4 золотых, 6 серебряных, 8 бронзовых</p>
-      <img class="ob-pk" src="img/packs/pk3-360.webp?v=b5" alt=""><button class="ob-go" data-ob="open">Открыть</button></div>`;
+    el.innerHTML = `<div class="ob-pack"><b>Стартовый пак</b><i class="ob-rays"></i><img class="ob-pk" src="img/packs/fp3-640.webp?v=f1" alt="">
+      <div class="ob-in"><span class="g"><strong>4</strong>золотых</span><span class="s"><strong>6</strong>серебряных</span><span class="z"><strong>8</strong>бронзовых</span></div><button class="ob-go" data-ob="open">Открыть</button></div>`;
     if (s.packGot) { el.querySelector('[data-ob="open"]').textContent = 'Дальше'; el.querySelector('[data-ob="open"]').dataset.ob = 'next'; }
   }
   let ecoTry = false; // запрос стартового пака уже ушёл (не сохраняется)
