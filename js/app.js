@@ -397,6 +397,11 @@ const App = (() => {
     try { if (TG && TG.requestFullscreen && TG.isFullscreen === false && ['ios', 'android'].includes(TG.platform) && (!TG.isVersionAtLeast || TG.isVersionAtLeast('8.0'))) { TG.requestFullscreen(); fbFull = true; } } catch (e) { /* старый Telegram */ }
     Screens.show('football');
   }
+  // «История» (22.12): режим prototypes/hero в том же фрейме — меню не перезагружается, «Назад» и отступы общие с матчем
+  function openStory(lv) {
+    const fr = $('#football-frame'); fr.onload = fbInsets; fr.src = `prototypes/hero/index.html?embed=1&lv=${+lv || 0}&snd=${Store.d && Store.d.sound ? '1' : '0'}`;
+    Screens.show('football');
+  }
   let fbFull = false, fbEv = false;
   function fbExitFull() { if (!fbFull) return; fbFull = false; try { if (TG.isFullscreen) TG.exitFullscreen(); } catch (e) { /* старый Telegram */ } }
   // сколько места сверху и по бокам занимают вырез экрана и кнопки Telegram — игра сдвигает туда табло и кнопки
@@ -670,7 +675,7 @@ const App = (() => {
 
   function refresh() { if (Screens.current === 'hub') renderHub(); if (Screens.current === 'profile') renderProfile(); }
 
-  return { init, home, refresh, openFootball };
+  return { init, home, refresh, openFootball, openStory };
 })();
 
 App.init();
