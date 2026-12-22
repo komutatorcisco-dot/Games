@@ -35,6 +35,10 @@ const total = () => sql.prepare('SELECT SUM(coins) AS s FROM eco_wallet').get().
 (async () => {
   assert.equal(T.ecoOn({}, new URL('https://jackson-games.komutatorcisco.workers.dev/eco')), false, 'рабочий сервер: /eco выключен');
   await T.schema(db); await T.ecoSchema(db);
+  // выключатель торговли: выставить, поставить и купить нельзя, остальное работает
+  assert.equal(T.ECON.market.on, false, 'торговля между игроками сейчас выключена');
+  for (const act of ['m_list', 'm_bid', 'm_buy', 'm_search', 'm_fav']) assert.equal((await call(5, { act, lot: 1, amount: 200, op: op() })).error, 'market off', act);
+  T.ECON.market.on = true; // дальше проверяем сам рынок — он должен вернуться целым
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM eco_cat WHERE (key LIKE 'PS:%' OR key LIKE 'RD:%') AND dr = 0").get().n, 13, 'карточки пропуска сразу в каталоге сервера и не выпадают из паков');
   // каталог: 30 бронзы, 30 серебра, 30 золота 75–90, особая карточка
   const ins = sql.prepare('INSERT INTO eco_cat (key, name, r, rar, pos, club, nat, dr) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');

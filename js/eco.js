@@ -191,13 +191,14 @@ const Market = (() => {
     });
   }
   // ---- продать свою карточку: рамка цены, старт и «купить сразу», срок; или быстрая продажа ----
+  const on = () => ECON.market.on; // общий выключатель торговли
   async function sellSheet(key) {
     const c = Cards.get(key); if (!c) return;
     if (!Eco.on()) return toast('Продажа работает в Telegram (превью)');
-    if (typeof Lime !== 'undefined' && Lime.up(key) > 0) return toast('Прокачанного игрока продать нельзя — ни на рынке, ни быстрой продажей');
+    if (typeof Lime !== 'undefined' && Lime.up(key) > 0) return toast('Прокачанного игрока продать нельзя');
     const pi = await Eco.post('m_price', { key });
     if (!pi || !pi.ok) return toast('Сервер не знает эту карточку — каталог обновляется');
-    const own = Store.d.cards.own[key] || 0, free = own - ((Store.d.cards.lock || {})[key] || 0);
+    const own = Store.d.cards.own[key] || 0, free = on() ? own - ((Store.d.cards.lock || {})[key] || 0) : 0;
     const [lo, hi] = pi.range; let start = Price.up(Math.max(lo, pi.ref * 0.8)), bin = Price.round(Math.min(hi, Math.max(start + Price.step(start), pi.ref))), dur = 24;
     const el = document.createElement('div'); el.className = 'fm-sheet mk-sheet';
     const row = (k, v) => `<div class="mk-row"><small>${k === 'start' ? 'Старт' : 'Цена'}</small><button class="fm-btn" data-ms="${k}:-1">−</button><b>${coin}${F(v)}</b><button class="fm-btn" data-ms="${k}:1">+</button></div>`;
@@ -208,8 +209,8 @@ const Market = (() => {
         <div class="mk-sh-info"><b>${esc(c.name)}</b>
           ${free > 0 ? `${row('bin', bin)}
           <div class="mk-dur">${ECON.market.durH.map((h) => `<button class="${h === dur ? 'on' : ''}" data-md="${h}">${h < 24 ? h + ' ч' : h / 24 + ' д'}</button>`).join('')}</div>
-          <p class="mk-get">Получишь ${coin}<b>${F(Price.net(bin))}</b></p>` : '<p class="mk-get">Карточка из награды — только быстрая продажа</p>'}
-          <div class="mk-act">${free > 0 ? '<button class="fm-btn gold" data-ms-go>Выставить</button>' : ''}<button class="fm-btn" data-ms-qs>Быстро · ${coin}${F(pi.qs)}</button></div>
+          <p class="mk-get">Получишь ${coin}<b>${F(Price.net(bin))}</b></p>` : on() ? '<p class="mk-get">Карточка из награды — только быстрая продажа</p>' : `<p class="mk-get">Получишь ${coin}<b>${F(pi.qs)}</b></p>`}
+          <div class="mk-act">${free > 0 ? '<button class="fm-btn gold" data-ms-go>Выставить</button>' : ''}<button class="fm-btn" data-ms-qs>${on() ? `Быстро · ${coin}${F(pi.qs)}` : 'Продать'}</button></div>
         </div><button class="fm-sh-x" aria-label="Закрыть">✕</button></div>`;
       if (typeof Photos !== 'undefined' && Photos.hydrate) Photos.hydrate(el);
     };
@@ -228,7 +229,7 @@ const Market = (() => {
         return;
       }
       if (e.target.closest('[data-ms-qs]')) {
-        Modal.open(`<h3>Быстрая продажа</h3><p>${esc(c.name)} уйдёт из клуба за ${F(pi.qs)} монет. На рынке можно получить больше: от ${F(Price.net(lo))}.</p>`, [
+        Modal.open(`<h3>Быстрая продажа</h3><p>${esc(c.name)} уйдёт из клуба за ${F(pi.qs)} монет.${on() ? ` На рынке можно получить больше: от ${F(Price.net(lo))}.` : ''}</p>`, [
           { label: `Продать за ${F(pi.qs)}`, cls: 'gold', onClick: async () => { const r = await Eco.quick(key); if (r && r.ok) { toast(`+${F(r.got)} монет`); Sound.play('coin'); close(); if (typeof FCM !== 'undefined') FCM.refresh(); } else toast('Не получилось'); } },
           { label: 'Отмена', cls: 'ghost' }]);
       }

@@ -547,6 +547,7 @@ const ECON = {
   // полезность позиции (спрос): вратарей на рынке берут реже
   pos: { 'ВРТ': 0.8 },
   market: {
+    on: false,                 // 22.12: торговля между игроками выключена (решение пользователя); true — вернуть рынок целиком
     tax: 0.05,                 // налог с продажи, как на ПК и консолях (в FC Mobile — 10%)
     minPrice: 200, maxPrice: 15000000,
     durH: [1, 3, 6, 12, 24, 72], // срок лота: 1 ч … 3 дня
@@ -1220,7 +1221,12 @@ async function eco(env, user, body) {
   const db = env.DB, uid = user.id, act = String(body.act || '');
   await schema(db); await ecoSchema(db);
   const admin = async () => isAdminId(env, uid);
-  if (/^m_/.test(act)) { await mkSettle(db); await mkBots(db).catch(() => 0); }
+  // рынок выключен: новых лотов, ставок и покупок нет, боты стоят; выставленное раньше доходит до конца само (карточка возвращается
+  // продавцу или уходит победителю торгов), свой лот без ставок можно снять
+  if (!ECON.market.on) {
+    if (/^m_(list|bid|buy|search|fav)$/.test(act)) return { ok: false, error: 'market off' };
+    if (act === 'state' || act === 'm_mine') await mkSettle(db);
+  } else if (/^m_/.test(act)) { await mkSettle(db); await mkBots(db).catch(() => 0); }
   switch (act) {
     case 'state': { const ids = await adminIds(env); return { ok: true, cfg: { v: ECON.v }, catalog: Math.max(0, (await ecoCat(db)).n - PASS_CAT.length), catv: await ecoSetting(db, 'catv', ''), admin: ids.includes(Number(uid)), noAdmin: !ids.length, ...(await ecoState(db, uid)) }; }
     // ---- админка проверочного сервера (5.11): /eco работает только на staging ----

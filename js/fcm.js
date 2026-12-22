@@ -68,7 +68,7 @@ const FCM = (() => {
   const TITLE = { team: 'Клуб', match: 'Матчи', div: 'Дивизионы', coll: 'Коллекция', market: 'Рынок', story: 'История', modes: 'Мини-игры', events: 'События', quests: 'Задания', store: 'Магазин', league: 'Лига канала' };
   const BACK = { div: 'match', match: 'team', coll: 'team', market: 'team' };
   const GROUP = { team: 'team', match: 'team', div: 'team', coll: 'team', market: 'team', sbc: 'team', story: 'story', play: 'play', events: 'play', quests: 'play', league: 'play', board: 'play', modes: 'modes', store: 'store' };
-  const CLUB = [['team', 'Состав'], ['match', 'Матчи'], ['coll', 'Коллекция'], ['market', 'Рынок']];
+  const CLUB = [['team', 'Состав'], ['match', 'Матчи'], ['coll', 'Коллекция'], ...(ECON.market.on ? [['market', 'Рынок']] : [])];
   const dvPrize = () => { try { return !!Division.S().prize; } catch (e) { return false; } };
   function clubNav() { if (GROUP[tab] !== 'team' || HOST[tab] || focusI >= 0 || swapI >= 0) return ''; const on = tab === 'div' ? 'match' : tab;
     return `<div class="fm-clubnav">${CLUB.map(([id, t]) => `<button class="${id === on ? 'on' : ''}" data-fm-tab="${id}">${t}${id === 'match' && dvPrize() ? '<em class="fm-dot"></em>' : ''}</button>`).join('')}</div>`; }
@@ -284,10 +284,13 @@ const FCM = (() => {
   }
   // «Мини-игры» (22.12): все игры одним экраном, как раньше: сверху «С другом», ниже полки; все открыты без трофеев
   const GSEC = [['duo', 'С другом'], ['guess', 'Угадай'], ['quiz', 'Викторины'], ['cards', 'Карточные'], ['pz', 'Головоломки']];
+  // короткие названия на плитках: полное — в шапке игры
+  const GN = { 'ng:wordle': 'Wordle', 'act:guess-career': 'Футболист', 'act:career': 'Карьера', 'act:club': 'Клуб', 'act:nation': 'Сборная', 'ng:false9': 'Ложная 9', 'ng:context': 'Тепло-холодно', 'act:transfer': 'Куда ушёл?', 'act:hl': 'Дороже — дешевле', 'act:fc': 'Рейтинг FC', 'act:value': 'Кто дороже?',
+    'ng:replay': 'Повтор гола', 'ng:numhist': 'Номера', 'ng:timemachine': 'Машина времени', 'act:pick-solo': 'Кто легенда?', 'act:pick-bot': 'Этот или тот', 'act:ttt': 'Тики-така', 'act:b2b': 'Box2Box', 'act:pass-levels': 'Пас в ворота', 'pz:sort': 'Сортировка', 'pz:flood': 'Перекрась', 'pz:g2048': '2048',
+    'ng:duel': 'Викторина', 'act:pick-duo': 'Этот или тот', 'act:guess-duel': 'Футболист', 'act:career-duel': 'Карьера', 'act:ttt-duo': 'Тики-така', 'act:auction-duo': 'Аукцион' };
   function modes() {
-    const tile = (g) => { const im = gImg(g.key); return `<button class="gx-t" ${gAttr(g)}>${im ? `<img src="${im}" alt="" loading="lazy">` : `<i>${ico('modes')}</i>`}<b>${esc(g.title)}</b></button>`; };
-    return `<div class="gx">${GSEC.map(([id, t]) => { const L = shelfGames(id); return L.length ? `<section class="gx-s ${id}" id="gx-${id}"><h3>${t}<small>${L.length}</small></h3><div class="gx-g">${L.map(tile).join('')}</div></section>` : ''; }).join('')}
-      <div class="fm-rail gx-r">${GSEC.map(([id, t]) => `<button data-gx="${id}"><b>${t}</b></button>`).join('')}</div></div>`;
+    const tile = (g) => { const im = gImg(g.key); return `<button class="gx-t" ${gAttr(g)} aria-label="${esc(g.title)}">${im ? `<img src="${im}" alt="" loading="lazy">` : `<i>${ico('modes')}</i>`}<b>${esc(GN[g.key] || g.title)}</b></button>`; };
+    return `<div class="gx"><div class="gx-r">${GSEC.map(([id, t]) => `<button class="${id}" data-gx="${id}"><b>${t}</b></button>`).join('')}</div>${GSEC.map(([id, t]) => { const L = shelfGames(id); return L.length ? `<section class="gx-s ${id}" id="gx-${id}"><h3>${t}<small>${L.length}</small></h3><div class="gx-g">${L.map(tile).join('')}</div></section>` : ''; }).join('')}</div>`;
   }
   // «Клуб → Матчи»: дивизион крупно, ниже остальные футбольные режимы
   function match() {
@@ -693,24 +696,18 @@ const FCM = (() => {
       <i class="fm-pk-glow"></i><img class="fm-pk-img" src="img/packs/pk${x.level}-360.webp?v=b5" alt="" loading="lazy" draggable="false">
       <span class="fm-pk-t"><b>${esc(x.name)}</b><span class="fm-chips">${chips(x).map((c) => `<em>${esc(c)}</em>`).join('')}</span></span>
       <span class="fm-pk-p">${price(x)}</span></button>`;
+  // 22.12: одна страница без вкладок — пак дня, лучший пак крупно, остальные плитками; под названием видно, что внутри
   function store() {
-    const L = [['top', 'Главное'], ['packs', 'Паки'], ['stars', 'За звёзды']]; // скинов больше нет
-    if (!L.some((l) => l[0] === sub.store)) sub.store = 'top';
-    const list = packList(), day = typeof Wheel !== 'undefined' && Wheel.ready();
-    let body = '';
-    if (sub.store === 'top') {
-      const jack = list.find((x) => x.id === 'jack'), rest = list.filter((x) => ['basic', 'gold', 'legend'].includes(x.id));
-      body = `<div class="fm-st-top">
-        ${jack ? `<button class="fm-st-hero" data-fm-pk="jack"><i class="fm-st-rays"></i><img src="img/packs/pk4-360.webp?v=b5" alt="" draggable="false">
-          <span><small>Лучший пак</small><b>${esc(jack.name)}</b><em>${esc(jack.sub)}</em><span class="fm-pk-p">${price(jack)}</span></span></button>` : ''}
-        <div class="fm-st-col">
-          <button class="fm-daypk ${day ? 'hot' : ''}" data-act="wheel"><img src="img/packs/pk0-160.webp?v=b5" alt=""><span><b>Пак дня</b><small>${day ? 'Бесплатно — забери сейчас' : 'Новый пак завтра'}</small></span><em>${day ? 'Забрать' : 'Завтра'}</em></button>
-          <div class="fm-st-mini">${rest.map((x) => pkCard(x)).join('')}</div>
-        </div></div>`;
-    } else if (sub.store === 'packs') body = `<div class="fm-pks">${list.map((x) => pkCard(x)).join('')}</div>`;
-    else if (sub.store === 'stars') body = `<div class="fm-pks">${list.filter((x) => x.stars).map((x) => pkCard(x)).join('')}${StarShop.ITEMS.filter((x) => x.level === undefined).map((x) => `<div class="fm-of fm-pk"><span class="fm-of-art">${x.art()}</span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small><button class="fm-btn star" data-ss="${x.id}">${x.stars} ⭐</button></div>`).join('')}</div>`; // за звёзды: паки и монеты
-    else body = `<div class="fm-skins">${StarShop.skinsHtml()}</div>`;
-    return `<div class="fm-split">${rail(L, 'store')}<div class="fm-body">${body}</div></div>`;
+    sub.store = 'top';
+    const list = packList(), day = typeof Wheel !== 'undefined' && Wheel.ready(), jack = list.find((x) => x.id === 'jack');
+    const own = (x) => { const m = /^(\d+) (карт[аы]?|случайные карты)(?: · (.+))?$/.exec(x.sub || ''); return m ? [m[1], m[3] || ''] : ['', x.sub || '']; };
+    const tile = (x) => { const [n, best] = own(x); return `<button class="sh-p lv${x.level}" data-fm-pk="${x.id}"><span class="sh-im"><img src="img/packs/pk${x.level}-360.webp?v=b5" alt="" loading="lazy" draggable="false">${n ? `<em>${n}</em>` : ''}</span><b>${esc(x.name)}</b><small>${esc(best ? best.replace(/^минимум /, 'Точно ') : 'Случайные карты')}</small><span class="fm-pk-p">${price(x)}</span></button>`; };
+    const coins = StarShop.ITEMS.find((x) => x.id === 'coins');
+    return `<div class="sh">
+      <button class="sh-day ${day ? 'hot' : ''}" data-act="wheel"><img src="img/packs/pk0-160.webp?v=b5" alt=""><span><b>Пак дня</b><small>${day ? 'Бесплатно, раз в день' : 'Новый пак завтра'}</small></span><em>${day ? 'Забрать' : 'Завтра'}</em></button>
+      ${jack ? `<button class="sh-top" data-fm-pk="jack"><i class="fm-st-rays"></i><img src="img/packs/pk4-360.webp?v=b5" alt="" draggable="false"><span><b>${esc(jack.name)}</b><small>${esc(own(jack)[0])} карт: ${esc(own(jack)[1].replace(/^минимум /, 'точно '))}</small><span class="fm-pk-p">${price(jack)}</span></span></button>` : ''}
+      <div class="sh-g">${list.filter((x) => x.id !== 'jack').map(tile).join('')}
+        ${coins ? `<button class="sh-p coins" data-ss="coins"><span class="sh-im">${coins.art()}</span><b>${esc(coins.name)}</b><small>Сразу на счёт</small><span class="fm-pk-p"><span class="fm-pr s">${coins.stars} ⭐</span></span></button>` : ''}</div></div>`;
   }
   // окно пака: пак крупно, что внутри, шансы, кнопки цены
   // профиль и настройки в новом виде (вместо старого экрана «Профиль»): ник, трофеи, коллекция, звук, история, «Начать заново»
@@ -808,10 +805,10 @@ const FCM = (() => {
         <div class="fm-sh-info">
           <small>Пак</small><b>${esc(x.name)}</b>
           <span class="fm-chips">${chips(x).map((c) => `<em>${esc(c)}</em>`).join('')}</span>
-          <p class="fm-sh-h">Шанс в каждом случайном слоте</p>
+          <p class="fm-sh-h">Шанс каждой карты</p>
           <div class="fm-odds">${P.w.map(([r, n]) => `<span class="${r}"><small>${esc(Cards.RAR[r].n)}</small><i><u style="width:${Math.max(2, (n / tot) * 100)}%"></u></i><b>${n}%</b></span>`).join('')}</div>
-          <p class="fm-sh-n">${Eco.on() ? 'Повторы остаются в клубе — их можно продать на рынке или быстро продать.' : 'Повторы дают монеты.'} ИПК-карты из паков не выпадают.</p>
-          <div class="fm-sh-buy">${x.coins ? `<button class="fm-btn gold" data-fm-buyc="${x.id}">${coin}${x.coins}</button>` : ''}${x.stars ? `<button class="fm-btn star" data-fm-buys="${x.id}">${StarShop.free() ? 'Бесплатно' : x.stars} ⭐</button>` : ''}</div>
+          <p class="fm-sh-n">${Eco.on() ? 'Повторы остаются в клубе — их можно продать за монеты.' : 'Повторы дают монеты.'} ИПК-карты из паков не выпадают.</p>
+          <div class="fm-sh-buy">${x.coins ? `<button class="fm-btn gold" data-fm-buyc="${x.id}">Открыть ${coin}${x.coins}</button>` : ''}${x.stars ? `<button class="fm-btn star" data-fm-buys="${x.id}">${StarShop.free() ? 'Бесплатно' : x.stars} ⭐</button>` : ''}</div>
         </div>
         <button class="fm-sh-x" aria-label="Закрыть">✕</button></div>`;
     document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in'));
@@ -925,6 +922,7 @@ const FCM = (() => {
   function render() {
     if (!root || !on()) return;
     if (tab === 'store' && sub.store === 'market') { sub.store = 'top'; tab = 'market'; }
+    if (tab === 'market' && !ECON.market.on) tab = 'coll'; // торговля выключена — старые ссылки ведут в коллекцию
     if (tab === 'play' && typeof Division !== 'undefined' && Division.S().last && !Division.S().last.seen) tab = 'div'; // после матча дивизиона — сразу итог
     park();
     if (tab === 'team' && root && root.dataset.view !== 'team') { focusI = -1; swapI = -1; } // 23.11: вход в «Команду» — всегда весь состав (камера тоже на общем виде)

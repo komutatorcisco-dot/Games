@@ -38,7 +38,7 @@ body.jg-match .sb { background: linear-gradient(180deg, rgba(30,48,88,.92), rgba
 @media (prefers-reduced-motion: reduce) { body.jg-match .hexl::before { animation: none; } }
 
 /* ---------- мини-игры и окна главного приложения (body.fcm-on — новый вид, лёжа) ---------- */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all { /* 22.12: и стоя тоже — раньше мини-игры и окна стоя оставались в старом чёрном виде */
   /* окна (Modal): синяя панель с кромкой */
   body.fcm-on #modal-card, body.fcm-on .modal-card { background: var(--jg-panel) !important; box-shadow: var(--jg-edge) !important; border-radius: 20px !important; border: 0 !important; }
   body.fcm-on .modal-card h2, body.fcm-on .modal-card h3 { font: 900 26px/1.05 var(--jg-font) !important; text-transform: uppercase; text-shadow: 0 3px 0 rgba(0,0,0,.45); }
@@ -106,7 +106,7 @@ body.fcm-on .po-wi-flag { font-size: min(34vh, 170px) !important; }
 body.fcm-on .po-wi-pos { font: 900 min(30vh, 150px)/1 var(--jg-font) !important; }
 body.fcm-on .po-wi-crest { width: min(36vh, 180px) !important; height: min(36vh, 180px) !important; }
 /* 23.11: мини-игры — без строк-правил (они есть в «Как играть» и под «?»): оставлены только строки с данными задания */
-@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px) {
+@media all {
   body.fcm-on #app .screen :is(p.ng-lead:not(:has(b)), .ng-clue, .mystery-label, .rp-note, .sc-rule, .tm-hint, .pop-tip, .sc-meta) { display: none !important; }
   body.fcm-on #app .screen .topbar-title { text-transform: uppercase !important; }
 }

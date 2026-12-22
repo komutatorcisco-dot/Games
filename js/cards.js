@@ -408,6 +408,7 @@ const Cards = (() => {
   // купить недостающую карточку: как трансферный рынок
   const price = (c) => (c.sbcOnly || c.rar === 'jack' ? 0 : c.rar === 'legend' ? 6000 + Math.max(0, c.r - 90) * 600 : c.rar === 'gold' ? 900 + Math.max(0, c.r - 78) * 300 : c.rar === 'silver' ? 320 : 120);
   function buy(key) {
+    const shop = typeof ECON !== 'undefined' && !ECON.market.on; // торговля выключена: недостающую карточку за монеты не купить, только из паков и наград
     const c = get(key); if (!c || owned(key)) return;
     if (c.sbcOnly && c.challenge && typeof Legends !== 'undefined') {
       Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>${esc(c.series)}</h2><p>Награда испытания. Из паков не выпадает, за монеты не продаётся.</p>${c.model3d && typeof Model3D !== 'undefined' ? '<button class="btn ghost cd-wo" data-model3d="' + esc(c.key) + '">Посмотреть в 3D</button>' : ''}</div>`, [{ label: 'К испытанию', onClick: () => Legends.open(c.challenge) }, { label: 'Закрыть', cls: 'ghost' }]);
@@ -421,8 +422,9 @@ const Cards = (() => {
       return;
     }
     const p = price(c);
-    const body = `<div class="cd">${html(c, { w: 180, locked: true })}<h2>${c.rar === 'jack' ? 'Только из паков' : 'Купить карточку?'}</h2>
+    const body = `<div class="cd">${html(c, { w: 180, locked: true })}<h2>${c.rar === 'jack' || shop ? 'Только из паков' : 'Купить карточку?'}</h2>
       <p class="cd-m">${c.rar === 'jack' ? 'Карточки «Джексон» выпадают только из паков' : `${RAR[c.rar].n} · ${esc(c.club)} · рейтинг ${c.r}. Кто внутри, узнаешь после покупки`}</p></div>`;
+    if (shop && p) { Modal.open(body.replace(/\. Кто внутри, узнаешь после покупки/, ''), [{ label: 'К пакам', onClick: () => { Modal.close(); if (typeof FCM !== 'undefined') FCM.open('store'); } }, { label: 'Закрыть', cls: 'ghost' }]); return; }
     if (!p) { Modal.open(body, [{ label: 'Понятно', cls: 'ghost' }]); return; }
     Modal.open(body, [
       { label: `Купить за ${p} монет`, onClick: () => { if (owned(key) || !Coins.spend(p)) return; Modal.close(); const res = add([key]); reveal(res, () => { if (typeof Rewards !== 'undefined') Rewards.refresh(); }); } },
