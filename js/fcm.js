@@ -922,7 +922,6 @@ const FCM = (() => {
 
   // ---------- сборка ----------
   let root = null;
-  let lastView = '';
   function render() {
     if (!root || !on()) return;
     if (tab === 'store' && sub.store === 'market') { sub.store = 'top'; tab = 'market'; }
@@ -954,8 +953,7 @@ const FCM = (() => {
     if (entering && tab === 'team' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const tm = root.querySelector('.fm-team'); if (tm) { tm.classList.add('fm-pre'); entryPend = true; entrySig = ''; entryT0 = performance.now(); lastPlace = ''; if (bg3) placeCards(); } }
     { const h3 = tab === 'play' && root.querySelector('.hm-star-3d'); if (h3 && typeof Hero3D !== 'undefined') Hero3D.mount(h3, Cards.get(h3.dataset.key)); } // 23.11: звезда команды — 3D-игрок чеканит мяч
     if (tab === 'market') Market.load();
-    if (tab === 'story' && lastView !== 'story') Story.mounted(root);
-    lastView = tab;
+
     if (!render.pre && typeof Squad !== 'undefined' && Cards.preload) { render.pre = 1; const go = () => { try { Cards.preload(Squad.S().xi); } catch (e) { /* нет состава */ } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 1500); }
     if (HOST[tab]) { const n = document.getElementById(HOST[tab][0]), h = root.querySelector('.fm-host'); if (n && h) h.appendChild(n); }
   }

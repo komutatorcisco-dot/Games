@@ -9,7 +9,8 @@ S.LEVELS.forEach((l) => {
   [...l.a, ...l.o].forEach(([x, z]) => assert.ok(Math.abs(x) <= 34 && z >= 0 && z <= 52, l.t + ': игрок вне поля'));
   assert.ok(l.pre && l.pre.length, l.t + ': нет завязки'); [...l.pre, ...(l.post || [])].forEach(([w, t]) => { assert.ok(S.CAST[w], l.t + ': ' + w); assert.ok(t.length <= 110, l.t + ': длинная реплика'); });
 });
-Object.keys(S.CAST).forEach((k) => assert.ok(S.face(k).startsWith('<svg'), k));
+Object.keys(S.CAST).forEach((k) => assert.ok(fs.existsSync(`img/story/${k}.webp`), k));
+assert.strictEqual(S.LEVELS.length, 40);
 // награда истории начисляется без множителя экономики
 assert.ok(/Coins\.add\(g\.coins \/ \(typeof Eco/.test(fs.readFileSync('js/fcm.js', 'utf8')));
 console.log('story-data ok');

@@ -1,5 +1,5 @@
 // Проверка сюжета (22.12): каждый уровень из js/storydata.js должен проходиться, и три звезды должны быть достижимы.
-// Играет случайный бот в prototypes/hero (window.__hero.sim — без кадров). Запуск: python3 -m http.server 8765, затем node tools/story-check.js [уровень]
+// Играет случайный бот в prototypes/hero (window.__hero.sim — без кадров). Запуск: python3 -m http.server 8765, затем node tools/story-check.js [номера уровней]
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => { window.requestAnimationFrame = () => 0; }); // кадры не нужны
   const n = await p.evaluate(() => __hero.STORY.LEVELS.length); let bad = 0;
   for (let lv = 0; lv < n; lv++) {
-    if (process.argv[2] && +process.argv[2] !== lv + 1) continue;
+    if (process.argv[2] && !process.argv.slice(2).includes(String(lv + 1))) continue;
     const r = await p.evaluate((lv) => {
       const H = __hero, L = H.STORY.LEVELS[lv], rnd = (a, b) => a + Math.random() * (b - a), t0 = performance.now(); const stat = { n: 0, goal: 0, par: 0, bonus: 0, three: 0, best: null };
       const seg = (a, b, bend) => { const out = [], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, k = Math.max(5, Math.ceil(l / 1.2)); for (let i = 1; i <= k; i++) { const u = i / k, s = Math.sin(Math.PI * u) * bend; out.push([a[0] + dx * u - (dz / l) * s, a[1] + dz * u + (dx / l) * s]); } return out; };
