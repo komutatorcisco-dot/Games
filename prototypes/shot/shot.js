@@ -148,14 +148,12 @@ addEventListener('resize', () => { ren.setSize(innerWidth, innerHeight); cam.asp
 // Страница не прокручивается и не «тянется» (иначе вертикальный свайп может свернуть окно). Ловушки истории нет:
 // «Назад» браузера работает как обычно; в Telegram «Назад» — его кнопка (см. «пауза, настройки, выход»).
 document.addEventListener('touchmove', (e) => { if (e.touches.length) e.preventDefault(); }, { passive: false });
-// в Telegram (мини-приложение) — на весь экран и горизонтально
-// Ориентацию не закрепляем: lockOrientation закрепляет текущую — если игру открыли, держа телефон вертикально,
-// экран потом не поворачивался. Наоборот, снимаем закрепление (если оно осталось), игра просит повернуть телефон сама.
+// в Telegram (мини-приложение) — на весь экран, стоя
 addEventListener('load', () => { if (EMBED) return; const tg = window.Telegram && Telegram.WebApp; if (!tg || !tg.initData) return;
-  try { tg.ready(); tg.expand(); tg.unlockOrientation && tg.unlockOrientation(); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) { /* старый Telegram */ } });
-// «Во весь экран»: на Android ещё и закрепляем горизонтальный поворот (на iPhone — просто поверни телефон)
+  try { tg.ready(); tg.expand(); innerHeight > innerWidth && tg.lockOrientation && tg.lockOrientation(); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) { /* старый Telegram */ } });
+// «Во весь экран»: на Android ещё и закрепляем стоячий экран (на iPhone — просто поверни телефон)
 document.getElementById('rotBtn').addEventListener('click', async () => {
-  try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) { /* не везде можно */ }
+  try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('portrait'); } catch (e) { /* не везде можно */ }
 });
 
 // ---------- свет ----------

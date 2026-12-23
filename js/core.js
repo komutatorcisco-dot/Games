@@ -66,8 +66,7 @@ function syncSafeTop() {
   document.documentElement.style.setProperty('--safe-top', t + 'px');
 }
 syncSafeTop();
-// Горизонтальный бот (22.10, тестовая версия): на телефоне в Telegram — во весь экран и только лёжа. Вертикально
-// показываем «Поверните телефон» (css/land.css), лёжа — закрепляем ориентацию (Telegram 8.0+).
+// 23.12: игра только стоя. На телефоне в Telegram — во весь экран, поворот закреплён (Telegram 8.0+); просьба повернуть — js/upright.js.
 const TG_MOBILE = !!(TG && ['ios', 'android'].includes(TG.platform));
 if (TG_MOBILE) {
   document.documentElement.classList.add('tgmob'); document.addEventListener('DOMContentLoaded', () => document.body.classList.add('tgmob'));

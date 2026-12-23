@@ -1,4 +1,4 @@
-// «Голевой момент» (прототип, 20.12): режим уровней в духе «нарисуй пас». Телефон стоя, камера за спиной атаки.
+// «История»: режим уровней «нарисуй пас». Телефон стоя, камера за спиной игрока с мячом.
 // Палец от мяча: линия к партнёру — пас по этой линии, линия к воротам — удар (изгиб линии = подкрутка).
 // Соперник рядом с линией перехватывает, вратарь прыгает за мячом. Звёзды: гол — 1, в пределах паса — 2, идеально — 3.
 // Поле: x — поперёк (−34…34), z — от линии ворот соперника (0) к центру (52). Ворота 7,32 × 2,44 на z = 0.
@@ -66,7 +66,7 @@
     const seg = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), m = new THREE.Mesh(new THREE.PlaneGeometry(LW, l + LW), lineM); m.rotation.set(-Math.PI / 2, 0, -Math.atan2(x1 - x0, z1 - z0)); m.position.set((x0 + x1) / 2, Y, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m); };
     const rect = (x0, z0, w, h) => { seg(x0, z0, x0 + w, z0); seg(x0 + w, z0, x0 + w, z0 + h); seg(x0 + w, z0 + h, x0, z0 + h); seg(x0, z0 + h, x0, z0); };
     const arc = (cx, cz, r, a0, a1) => { const g = new THREE.RingGeometry(r - LW / 2, r + LW / 2, 64, 1, a0, a1 - a0), m = new THREE.Mesh(g, lineM); m.rotation.x = -Math.PI / 2; m.position.set(cx, Y, cz); m.receiveShadow = true; scene.add(m); };
-    const dot = (cx, cz) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), lineM); m.rotation.x = -Math.PI / 2; m.position.set(cx, Y, cz); scene.add(m); };
+    const dot = (cx, cz) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.11, 16), lineM); m.rotation.x = -Math.PI / 2; m.position.set(cx, Y, cz); scene.add(m); };
     rect(-HW, 0, HW * 2, 52.5); rect(-20.16, 0, 40.32, 16.5); rect(-9.16, 0, 18.32, 5.5); dot(0, 11); dot(0, 52.5);
     // RingGeometry лежит в плоскости XY; после поворота на −90° по X угол θ смотрит: 0 — вдоль +x, π/2 — к −z (к воротам)
     const a = Math.acos(5.5 / 9.15); arc(0, 11, 9.15, -Math.PI / 2 - a, -Math.PI / 2 + a); // концы ровно на линии штрафной (z = 16,5)
@@ -201,9 +201,15 @@
     const add = (name, from, axes) => { const c = src(from); if (c) { clips[name] = inPlace(c, axes); clips[name].name = name; } return c; };
     add('idle', 'soccer_idle', [0, 1]); add('gk_idle', 'goalkeeper_idle', [0, 1]) || add('gk_idle', 'soccer_idle', [0, 1]);
     const st = add('strike', 'strike_foward_jog', [0, 1]); if (st) hit.strike = { t: 0.48, d: fwd(st, 0.48) };
-    add('pass', 'kick_soccerball_2', [0, 1]); hit.pass = { t: 0.44, d: 0 };
+    add('pass', 'kick_soccerball_2', [0, 1]); hit.pass = { t: 0.3 }; hit.strike = hit.strike || { t: 0.48 };
     add('receive', 'receive_soccerball', [0, 1]); add('jog', 'jog_forward', [0, 1]); add('slide', 'soccer_tackle', [0, 1, 2]) || add('slide', 'soccer_tackle_2', [0, 1, 2]);
-    add('dive', 'goalkeeper_diving_save', [0, 1]); hit.dive = { t: 0.8 };
+    add('dive', 'goalkeeper_diving_save_2', [0, 1]); add('block', 'goalkeeper_body_block_2', [0, 1]); add('catch', 'goalkeeper_catch_2', [0, 1]); add('catchHi', 'goalkeeper_catch_4', [0, 1]); add('catchLo', 'goalkeeper_catch', [0, 1]); add('gkstep', 'goalkeeper_sidestep', [0, 1]);
+    Object.assign(hit, { dive: { t: 0.85 }, block: { t: 0.85 }, catch: { t: 0.5 }, catchHi: { t: 0.8 }, catchLo: { t: 0.75 } });
+    // где в этот миг носок бьющего и руки вратаря — относительно точки игрока на поле
+    { const m = g.scene, mx = new THREE.AnimationMixer(m), at = new THREE.Vector3(), bone = (re) => { let o = null; m.traverse((x) => { if (!o && x.isBone && re.test(x.name)) o = x; }); return o; }, toe = bone(/RightToeBase$/), h1 = bone(/LeftHand$/), h2 = bone(/RightHand$/), q = new THREE.Vector3();
+      const pose = (n, t) => { mx.stopAllAction(); mx.clipAction(clips[n]).reset().play(); mx.setTime(t); m.updateMatrixWorld(true); };
+      ['strike', 'pass'].forEach((n) => { if (clips[n]) { pose(n, hit[n].t); toe.getWorldPosition(at); hit[n].toe = Math.max(0.35, Math.min(1.4, at.z)); } });
+      ['dive', 'block', 'catch', 'catchHi', 'catchLo'].forEach((n) => { if (clips[n]) { pose(n, hit[n].t); h1.getWorldPosition(at); h2.getWorldPosition(q); at.add(q).multiplyScalar(0.5); Object.assign(hit[n], { x: at.x, y: at.y, z: at.z }); } }); mx.stopAllAction(); mx.uncacheRoot(m); }
     g.scene.traverse((o) => { if (o.isMesh) { o.material.metalness = 0; o.material.metalnessMap = null; o.material.roughness = 0.75; o.material.envMapIntensity = 0.6; } });
     C = { scene: g.scene, clips, hit };
   }
@@ -212,13 +218,14 @@
     if (C) {
       const m = THREE.SkeletonUtils.clone(C.scene), kit = KIT[team];
       m.traverse((o) => { if (!o.isMesh) return; o.material = o.material.clone(); if (team === 'us' && i === 0 && o.name === 'Ch38_Body') o.material.color.set(0x5c4034).convertSRGBToLinear().multiplyScalar(1.5); const part = PART[o.name]; if (part) o.material.color.set(kit[part]).convertSRGBToLinear(); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; });
-      p.add(m); p.userData.model = m; p.userData.mixer = new THREE.AnimationMixer(m); p.userData.act = {};
+      p.add(m); p.userData.hands = []; m.traverse((o) => { if (o.isBone && /(Left|Right)Hand$/.test(o.name)) p.userData.hands.push(o); }); p.userData.model = m; p.userData.mixer = new THREE.AnimationMixer(m); p.userData.act = {};
       anim(p, team === 'gk' ? 'gk_idle' : 'idle', { loop: true, fade: 0, at: (i * 1.7) % 5 });
     } else { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 10), new THREE.MeshStandardMaterial({ color: KIT[team].shirt })); b.position.y = 0.9; b.castShadow = true; p.add(b); }
     p.userData.team = team; scene.add(p); return p;
   }
   // включить движение: плавный переход от прежнего; once — после конца вернуться к стойке
   function anim(p, name, { loop = false, fade = 0.15, at = 0, speed = 1 } = {}) {
+    if (SIM) return null;
     const mx = p.userData.mixer; if (!mx || !C.clips[name]) return null;
     const A = p.userData.act[name] || (p.userData.act[name] = mx.clipAction(C.clips[name]));
     const prev = p.userData.cur; A.reset(); A.time = at; A.timeScale = speed; A.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); A.clampWhenFinished = true; A.enabled = true; A.play();
@@ -273,26 +280,37 @@
   }
 
   // ---------- состояние уровня ----------
-  // Ход игры: время стоит, пока игрок целится; линия от мяча — пас партнёру, пас на ход (в свободную зону — догонит
-  // ближайший партнёр), удар (линия к воротам). Пока мяч летит, партнёры делают забегания, защитники смещаются за ними
-  // и прессингуют; перехват — если защитник окажется у мяча (навес пролетает над ними). Камеру можно двигать пальцем.
-  let L = null, us = [], them = [], gk = null, holder = 0, passes = 0, phase = 'aim', flight = null, gkDive = null, lvI = 0, flags = {}, moves = [];
-  function clearLevel() { [...us, ...them, gk].forEach((p) => { if (p) { scene.remove(p); if (p.userData.mixer) p.userData.mixer.stopAllAction(); } }); us = []; them = []; gk = null; moves = []; }
-  let lastEnd = '';
+  // 23.12, ядро переписано. Всё идёт в обычном темпе, замедлений нет: пока игрок целится, партнёры и соперники добегают
+  // до своих мест и ждут. Мяч летит по дуге, снятой с линии пальца, с настоящей скоростью и высотой (удар — туда, куда
+  // показали в воротах, в том числе под перекладину). Перехват считается заранее той же функцией, что рисует красную
+  // метку на линии: показанное и случившееся совпадают. Камеру крутит палец по пустому месту, два пальца — ближе и дальше.
+  let L = null, us = [], them = [], gk = null, holder = 0, passes = 0, phase = 'aim', flight = null, gkPlan = null, lvI = 0, flags = {}, lastEnd = '', snaps = [], rewound = false, drawn = false;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), DOWN = 9.8;
+  function clearLevel() { [...us, ...them, gk].forEach((p) => { if (p) { scene.remove(p); if (p.userData.mixer) p.userData.mixer.stopAllAction(); } }); us = []; them = []; gk = null; }
+  // широкие и длинные расстановки собираем к центру: на вертикальном экране партнёры остаются в кадре крупными
+  function shape(lv) { const all = [...lv.a, ...lv.o].filter(([x]) => Math.abs(x) < 30), wide = all.some(([x, z]) => Math.abs(x) > 13 || z > 29); return ([x, z]) => (wide && Math.abs(x) < 30 ? [x * 0.62, z > 20 ? 20 + (z - 20) * 0.66 : z] : [x, z]); }
   function start(i) {
-    clearLevel(); cele = null; lb = null; goalId = finish = null; cutBy = null; trail.length = 0; goalG.scale.z = 1; lvI = i; L = LEVELS[i]; passes = 0; lastEnd = ''; talkQ = null; $('#talk').classList.remove('on'); document.body.classList.remove('talking'); phase = 'aim'; flight = null; gkDive = null; holder = 0; flags = {}; camOff.set(0, 0, 0);
+    clearLevel(); cele = null; lb = null; goalId = finish = null; cutBy = null; trail.length = 0; goalG.scale.z = 1; lvI = i; L = LEVELS[i]; passes = 0; lastEnd = ''; talkQ = null; $('#talk').classList.remove('on'); document.body.classList.remove('talking'); phase = 'aim'; flight = null; gkPlan = null; kickS = null; path = null; holder = 0; flags = {}; snaps = []; rewound = false; drawn = false;
     KIT.them = STORY.CHAPTERS[L.ch - 1].them; if (!SIM) theme(L.ch);
-    L.a.forEach(([x, z], k) => { const p = man('us', k); p.position.set(x, 0, z); us.push(p); });
-    L.o.forEach(([x, z], k) => { const p = man('them', k); p.position.set(x, 0, z); them.push(p); });
-    gk = man('gk', 0); gk.position.set(0, 0, 0.8);
-    gkSpot(); faceAll(); putBall();
+    const sh = shape(L), put = (team) => (at, k) => { const [x, z] = sh(at), p = man(team, k); p.position.set(x, 0, z); p.userData.v = V(0, 0, 0); p.userData.to = null; if (!SIM && Math.abs(x) < 30) { p.position.z += team === 'us' ? 2.4 : -1.2; go(p, x, z, team === 'us' ? 3.6 : 2.4); } return p; };
+    us = L.a.map(put('us')); them = L.o.map(put('them'));
+    gk = man('gk', 0); gk.position.set(0, 0, 0.8); gk.userData.v = V(0, 0, 0); gk.position.x = gkX(us[0].position);
+    faceAll(); holdBall(1); setLob(false); snap(); $('#miss').classList.remove('on');
     if (SIM) return;
     const ch = STORY.CHAPTERS[L.ch - 1]; $('#lvn').textContent = i - ch.from + 1; $('#lvt').textContent = L.t; $('#lvd').textContent = L.d;
-    tip(L.tip || 'Веди линию от мяча: к партнёру — пас, к воротам — удар');
+    tip(L.tip || 'Веди линию от мяча к партнёру или в ворота');
     document.body.classList.remove('poster'); $('#res').classList.remove('on'); $('#map').classList.remove('on');
-    frameCam(true);
-    // завязка уровня — один раз; повтор уровня сразу начинается с игры
-    if (L.pre && !(prog.seen || {})[i] && !prog.stars[i]) { phase = 'talk'; frameCam(true); talk(L.pre, () => { (prog.seen = prog.seen || {})[i] = 1; save(); phase = 'aim'; frameCam(true); }); }
+    aimCam(us[holder].userData.to || us[holder].position); frameCam(1, true);
+    if (L.pre && !(prog.seen || {})[i] && !prog.stars[i]) { phase = 'talk'; frameCam(1, true); talk(L.pre, () => { (prog.seen = prog.seen || {})[i] = 1; save(); phase = 'aim'; frameCam(1, true); }); }
+  }
+  // запомнить момент перед передачей — чтобы после ошибки вернуться на один пас, а не в начало атаки
+  const snap = () => { snaps[passes] = { holder, flags: { ...flags }, us: us.map((p) => { const t = p.userData.to || p.position; return [t.x, t.z]; }), them: them.map((p) => { const t = p.userData.to || p.position; return [t.x, t.z]; }) }; };
+  function rewind() {
+    const k = passes, s = snaps[k]; if (!s) return start(lvI);
+    lb = null; cutBy = null; flight = null; gkPlan = null; kickS = null; trail.length = 0; holder = s.holder; flags = { ...s.flags }; phase = 'aim'; lastEnd = ''; rewound = true;
+    const set = (L2, at) => L2.forEach((p, i) => { p.position.set(at[i][0], 0, at[i][1]); p.userData.to = null; p.userData.v.set(0, 0, 0); p.userData.mode = ''; p.userData.back = 0; }); set(us, s.us); set(them, s.them);
+    gk.position.set(gkX(us[holder].position), 0, 0.8); gk.userData.mode = ''; gk.userData.back = 0; if (gk.userData.model) gk.userData.model.scale.x = 1;
+    faceAll(); holdBall(1); $('#miss').classList.remove('on'); aimCam(us[holder].position); frameCam(1, true);
   }
   // ---------- диалоги: портрет, имя, реплика печатается по буквам; нажатие — дописать или дальше ----------
   let talkQ = null;
@@ -310,209 +328,229 @@
     el.onclick = (e) => { if (e.target.closest('#tk-skip')) return stop(); if (shown < full.length) { shown = full.length; clearInterval(tm); $('#tk-t').textContent = full; } else next(); };
     document.body.classList.add('talking'); el.classList.add('on'); next();
   }
-  const gkSpot = () => { const b = us[holder].position; gk.position.x = Math.max(-1.5, Math.min(1.5, (b.x / (b.z + 5)) * 2.6)); }; // стоит на линии «мяч — центр ворот»
-  // свои смотрят на ворота, соперники и вратарь — на мяч
-  function faceAll() {
-    const b = us[holder].position;
-    us.forEach((p) => p.lookAt(p.position.x * 0.6, 0, -6));
-    them.forEach((p) => p.lookAt(b.x, 0, b.z));
-    gk.lookAt(b.x, 0, b.z);
-  }
-  function putBall() { const p = us[holder].position, f = new THREE.Vector3(); p === undefined || us[holder].getWorldDirection(f); ball.position.set(p.x + f.x * 0.5, R, p.z + f.z * 0.5); ring.position.set(p.x, 0.02, p.z); ring.visible = true; }
+  const gkX = (b) => clamp((b.x / (b.z + 5)) * 2.6, -1.5, 1.5); // стоит на линии «мяч — центр ворот»
+  function faceAll() { const b = us[holder].position; us.forEach((p) => p.lookAt(p.position.x * 0.6, 0, -6)); them.forEach((p) => p.lookAt(b.x, 0, b.z)); gk.lookAt(b.x, 0, b.z); }
 
-  // ---------- камера: за спиной атаки; палец по пустому газону — сдвиг камеры ----------
-  const camP = new THREE.Vector3(), camL = new THREE.Vector3(), camOff = new THREE.Vector3();
-  const fitCam = new THREE.PerspectiveCamera(), tv = new THREE.Vector3();
-  function camFor() {
-    const b = phase === 'fly' ? ball.position : us[holder].position;
-    const pts = [new THREE.Vector3(b.x, 0, b.z + 2.2), new THREE.Vector3(b.x, 1.8, b.z), new THREE.Vector3(-GW - 1, GH, -1), new THREE.Vector3(GW + 1, GH, -1)];
-    us.forEach((p) => { if (p.position.z <= b.z + 1 && Math.hypot(p.position.x - b.x, p.position.z - b.z) < 40) pts.push(new THREE.Vector3(p.position.x, 1.8, p.position.z), new THREE.Vector3(p.position.x, 0, p.position.z + 1)); });
-    const c = pts.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / pts.length); c.y = 0;
-    fitCam.copy(cam); const pitch = THREE.MathUtils.degToRad(36);
-    const hx = -b.x, hz = -Math.max(0, b.z), hl = Math.hypot(hx, hz) || 1, wz = Math.min(1, b.z / 30);
-    let fx = (hx / hl) * (1 - wz * 0.5), fz = (hz / hl) * (1 - wz * 0.5) - wz * 0.5; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
-    const dir = new THREE.Vector3(fx * Math.cos(pitch), -Math.sin(pitch), fz * Math.cos(pitch));
-    let d = 12;
-    for (let k = 0; k < 60; k++) {
-      fitCam.position.copy(c).addScaledVector(dir, -d); fitCam.lookAt(c); fitCam.updateMatrixWorld(); fitCam.updateProjectionMatrix();
-      if (pts.every((v) => { tv.copy(v).project(fitCam); return Math.abs(tv.x) < 0.86 && tv.y > -0.74 && tv.y < 0.72; })) break;
-      d *= 1.06;
-    }
-    scene.fog.near = d * 1.4; scene.fog.far = d * 3.5;
-    return { P: fitCam.position.clone().add(camOff), L: c.add(camOff) };
-  }
-  function celeCam() { const c = cele.p.position, L2 = new THREE.Vector3(c.x, 0.9, c.z); return { P: new THREE.Vector3(c.x * 0.7, 4.2, c.z + 8.5), L: L2 }; }
-  const shotCam = () => { const b = ball.position; return { P: new THREE.Vector3(b.x * 0.75, 2.6, Math.max(b.z, 0) + 8.5), L: new THREE.Vector3(b.x * 0.6, 1, -1) }; };
-  function talkCam() { const c = us[holder].position, a = performance.now() / 9000; scene.fog.near = 60; scene.fog.far = 190; return { P: new THREE.Vector3(c.x + Math.sin(a) * 3.2 + 2, 2.1, c.z + 7.5), L: new THREE.Vector3(c.x * 0.6, 3.4, c.z - 14) }; }
-  function frameCam(snap) {
-    const T = cele ? celeCam() : phase === 'talk' ? talkCam() : (phase === 'fly' && flight && flight.how.kind === 'shot' && ball.position.z < 13) || (phase === 'over' && lb && lb.r !== 'cut') ? shotCam() : camFor();
-    const kk = cele ? 0.14 : panning ? 0.35 : 0.05; if (snap) { camP.copy(T.P); camL.copy(T.L); } else { camP.lerp(T.P, kk); camL.lerp(T.L, kk); }
-    cam.position.copy(camP); cam.lookAt(camL);
-  }
-  function size() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 40; cam.updateProjectionMatrix(); ink.width = w * devicePixelRatio; ink.height = h * devicePixelRatio; }
-  addEventListener('resize', size); size();
-
-  // ---------- палец ----------
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
-  const toWorld = (cx, cy) => { ndc.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); return ray.ray.intersectPlane(ground, hit) ? hit.clone() : null; };
-  const toScreen = (v) => { const p = v.clone().project(cam); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
-  let path = null, pathT0 = 0, panning = null;
-  gl.addEventListener('pointerdown', (e) => {
-    if (phase !== 'aim' || panning || path) return;
-    const w = toWorld(e.clientX, e.clientY); if (!w) return;
-    const [bx, by] = toScreen(ball.position);
-    if (Math.hypot(e.clientX - bx, e.clientY - by) < 60) { path = [new THREE.Vector3(ball.position.x, 0, ball.position.z)]; pathT0 = performance.now(); gl.setPointerCapture(e.pointerId); return; }
-    panning = { id: e.pointerId, x: e.clientX, y: e.clientY }; gl.setPointerCapture(e.pointerId); // не от мяча — двигаем камеру
-  });
-  gl.addEventListener('pointermove', (e) => {
-    if (panning && e.pointerId === panning.id) {
-      const a = toWorld(panning.x, panning.y), b = toWorld(e.clientX, e.clientY); panning.x = e.clientX; panning.y = e.clientY;
-      if (a && b) { camOff.add(a.sub(b)); camOff.x = Math.max(-30, Math.min(30, camOff.x)); camOff.z = Math.max(-25, Math.min(30, camOff.z)); camOff.y = 0; }
-      return;
-    }
-    if (!path) return; const w = toWorld(e.clientX, e.clientY); if (!w) return;
-    if (w.distanceTo(path[path.length - 1]) > 0.6) path.push(w);
-    drawInk();
-  });
-  const up = (e) => {
-    if (panning && e.pointerId === panning.id) { panning = null; return; }
-    if (!path) return; const P = path, dur = performance.now() - pathT0; path = null; drawInk(); if (P.length > 3) release(P, dur);
-  };
-  gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up);
-
-  const mateAt = (v, r = 3.2) => { let best = -1, bd = r; us.forEach((p, i) => { if (i === holder) return; const d = Math.hypot(p.position.x - v.x, p.position.z - v.z); if (d < bd) { bd = d; best = i; } }); return best; };
-  const runnerFor = (v, len) => { let best = -1, bt = 1e9; const T = len / 16 + 0.5; us.forEach((p, i) => { if (i === holder) return; const t = Math.hypot(p.position.x - v.x, p.position.z - v.z) / 7; if (t < T && t < bt) { bt = t; best = i; } }); return best; };
-  const inMouth = (v) => v.z < 4 && Math.abs(v.x) < 8;
-  function drawInk() {
-    const k = devicePixelRatio; ix.setTransform(k, 0, 0, k, 0, 0); ix.clearRect(0, 0, innerWidth, innerHeight);
-    if (!path || path.length < 2) return;
-    let len = 0; for (let i = 1; i < path.length; i++) len += path[i].distanceTo(path[i - 1]);
-    const end = path[path.length - 1], m = mateAt(end), run = m < 0 && !inMouth(end) ? runnerFor(end, len) : -1, shot = m < 0 && run < 0 && end.z < 25;
-    ix.lineCap = 'round'; ix.lineJoin = 'round';
-    ix.strokeStyle = 'rgba(0,0,0,.35)'; ix.lineWidth = 11; ix.beginPath(); path.forEach((v, i) => { const [x, y] = toScreen(v); i ? ix.lineTo(x, y + 3) : ix.moveTo(x, y + 3); }); ix.stroke();
-    ix.strokeStyle = m >= 0 || run >= 0 ? '#c6ff3d' : shot ? '#ffd23c' : 'rgba(255,255,255,.7)'; ix.lineWidth = 7; ix.setLineDash([2, 13]);
-    ix.beginPath(); path.forEach((v, i) => { const [x, y] = toScreen(v); i ? ix.lineTo(x, y) : ix.moveTo(x, y); }); ix.stroke(); ix.setLineDash([]);
-    // опасные места: соперник достанет мяч (навес пролетит поверху) — отрезок красный, соперник обведён
-    if (performance.now() - pathT0 >= 320 || len <= 8) them.forEach((o) => { const near = path.filter((v, i) => i > 1 && Math.hypot(v.x - o.position.x, v.z - o.position.z) < 1.35); if (!near.length) return;
-      ix.strokeStyle = '#ff4f5e'; ix.lineWidth = 9; near.forEach((v) => { const [x, y] = toScreen(v); ix.beginPath(); ix.moveTo(x - 1, y); ix.lineTo(x + 1, y); ix.stroke(); });
-      const [x, y] = toScreen(o.position); ix.lineWidth = 4; ix.beginPath(); ix.ellipse(x, y, 24, 11, 0, 0, 7); ix.stroke(); });
-    const ring2 = (v, c) => { const [x, y] = toScreen(v); ix.strokeStyle = c; ix.lineWidth = 4; ix.beginPath(); ix.ellipse(x, y, 26, 12, 0, 0, 7); ix.stroke(); };
-    if (m >= 0) ring2(us[m].position, '#c6ff3d'); if (run >= 0) { ring2(end, '#c6ff3d'); ring2(us[run].position, 'rgba(198,255,61,.5)'); }
-  }
-
-  // ---------- пас, пас на ход, удар ----------
-  function smooth(P) {
-    const s = P.map((v, i) => { let x = 0, z = 0, n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(P.length - 1, i + 2); k++) { x += P[k].x; z += P[k].z; n++; } return new THREE.Vector3(x / n, 0, z / n); });
-    s[0].copy(P[0]); s[s.length - 1].copy(P[P.length - 1]);
-    const out = [s[0].clone()]; let acc = 0;
-    for (let i = 1; i < s.length; i++) { const d = s[i].distanceTo(s[i - 1]); acc += d; if (acc >= 0.5) { out.push(s[i].clone()); acc = 0; } }
-    if (out[out.length - 1].distanceTo(s[s.length - 1]) > 0.05) out.push(s[s.length - 1].clone());
-    return out;
-  }
-  const bend = (P) => { const a = P[0], b = P[P.length - 1], ab = b.clone().sub(a), l = ab.length() || 1; let mx = 0; P.forEach((v) => { const t = v.clone().sub(a), cr = Math.abs(t.x * ab.z - t.z * ab.x) / l; if (cr > mx) mx = cr; }); return mx; };
-  function release(P0, dur = 500) {
-    if (phase !== 'aim') return;
-    let P = smooth(P0); const end = P[P.length - 1]; let len = 0; for (let i = 1; i < P.length; i++) len += P[i].distanceTo(P[i - 1]);
-    const lob = dur < 320 && len > 8;
-    const m = mateAt(end);
-    if (m >= 0) { P[P.length - 1] = us[m].position.clone(); return kick(P, { kind: 'pass', to: m, lob }); }
-    if (!inMouth(end)) { const r = runnerFor(end, len); if (r >= 0) return kick(P, { kind: 'pass', to: r, lob, through: true }); }
-    const a = P[Math.max(0, P.length - 4)], dir = end.clone().sub(a); dir.y = 0;
-    if (dir.z >= -0.05 || end.z > 25) { tip('Веди линию к партнёру, в свободную зону перед ним или к воротам'); return; }
-    dir.normalize(); const ext = end.clone(); let guard = 0; while (ext.z > -1.5 && guard++ < 400) { ext.addScaledVector(dir, 0.5); P.push(ext.clone()); }
-    kick(P, { kind: 'shot', v: Math.max(22, Math.min(31, 20 + (len / Math.max(0.12, dur / 1000)) * 0.2)), curve: bend(P0) > 1.6, from: us[holder].position.clone() });
-  }
-  let kickS = null;
-  function kick(P, how) {
-    phase = 'kick'; ring.visible = false; camOff.multiplyScalar(0);
-    const p = us[holder], b = new THREE.Vector3(ball.position.x, 0, ball.position.z), k = P.findIndex((v) => v.distanceTo(b) > 1.2), dir = (k > 0 ? P[k] : P[P.length - 1]).clone().sub(b); dir.y = 0; dir.normalize();
-    const name = how.kind === 'shot' ? 'strike' : 'pass', H = C && C.hit[name] ? C.hit[name] : { t: 0.25, d: 0 };
-    const reach = how.kind === 'shot' ? 0.42 : 0.5, from = b.clone().addScaledVector(dir, -(H.d + reach)), to = b.clone().addScaledVector(dir, -reach);
-    p.position.copy(from); p.lookAt(p.position.x + dir.x, 0, p.position.z + dir.z);
-    play(p, name, { fade: 0.08 });
-    kickS = { t: 0, hit: H.t, from, to, p, P, how };
-  }
-  // забегания: принимающий — к точке паса, остальные — вперёд в свободную зону; защитники — за ними и к мячу
-  function planMoves(how, end, T) {
-    moves = [];
-    const go = (p, to, speed) => { to.x = Math.max(-HW + 2, Math.min(HW - 2, to.x)); to.z = Math.max(1.5, to.z); moves.push({ p, to, speed }); };
-    us.forEach((p, i) => {
-      if (i === holder) { go(p, p.position.clone().add(new THREE.Vector3(-p.position.x * 0.08, 0, -4)), 4.5); return; }
-      if (how.kind === 'pass' && i === how.to) { go(p, end.clone(), Math.max(4, p.position.distanceTo(end) / Math.max(0.3, T))); return; }
-      const t = new THREE.Vector3(p.position.x * 0.85, 0, Math.max(7, p.position.z - 6));
-      them.forEach((o) => { if (o.position.distanceTo(t) < 2.5) t.x += t.x > o.position.x ? 2.5 : -2.5; });
-      go(p, t, 6.5);
-    });
-    const targets = us.map((p) => { const mv = moves.find((m) => m.p === p); return mv ? mv.to : p.position; });
-    let presser = null, pd = 1e9; them.forEach((o) => { const d = o.position.distanceTo(end); if (d < pd) { pd = d; presser = o; } });
-    them.forEach((o) => {
-      if (o === presser && how.kind === 'pass') { const away = o.position.clone().sub(end); away.y = 0; const t = end.clone().add(away.setLength(Math.min(away.length(), 2.2))); go(o, o.position.clone().lerp(t, 0.7), 5.2); return; } // прессинг, но не вплотную
-      let mark = targets[0], md = 1e9; targets.forEach((t) => { const d = t.distanceTo(o.position); if (d < md) { md = d; mark = t; } });
-      const goal = new THREE.Vector3(0, 0, 0), to = mark.clone().add(goal.clone().sub(mark).normalize().multiplyScalar(1.8));
-      go(o, o.position.clone().lerp(to, 0.6), 4.6);
-    });
-  }
-  function fly(P, how) {
-    phase = 'fly'; ring.visible = false; kickS = null;
-    let len = 0; const cum = [0]; for (let i = 1; i < P.length; i++) { len += P[i].distanceTo(P[i - 1]); cum.push(len); }
-    const speed = how.kind === 'shot' ? how.v || 26 : how.lob ? 14 : len > 22 ? 19 : 16;
-    flight = { P, cum, len, t: 0, dur: len / speed, how };
-    if (how.lob) flags.lob = true;
-    planMoves(how, P[P.length - 1], len / speed);
-    if (how.kind === 'shot') {
-      const gi = P.findIndex((v) => v.z <= 0), gx = gi >= 0 ? P[gi].x : P[P.length - 1].x, tAt = (gi >= 0 ? cum[gi] : len) / speed;
-      const curve = P.reduce((s, v, i) => (i > 1 ? s + Math.abs((P[i].x - P[i - 1].x) - (P[i - 1].x - P[i - 2].x)) : s), 0);
-      const reach = (Math.max(0.6, Math.min(2.9, (tAt - 0.22) * 6.2)) - Math.min(1.2, curve * 0.35)) * (L.gk || 1); // gk — сила вратаря уровня
-      const from = gk.position.x, want = Math.max(-GW, Math.min(GW, gx)), to = from + Math.max(-reach, Math.min(reach, want - from));
-      gkDive = { from, to, t0: 0.2, t1: Math.max(0.35, tAt), gx, saved: Math.abs(to - gx) < 0.9 && Math.abs(gx) <= GW + 0.2 };
-      if (Math.abs(gx) > GW - 0.1) gkDive.miss = true;
-    }
+  // ---------- бег: разгон, торможение, плавный поворот; шаг ног — по настоящей скорости ----------
+  function go(p, x, z, sp) { p.userData.to = V(clamp(x, -HW + 1, HW - 1), 0, Math.max(1.2, z)); p.userData.sp = sp; }
+  const turn = (p, yaw, k) => { let d = yaw - p.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.rotation.set(0, p.rotation.y + d * k, 0); };
+  const vt = new THREE.Vector3();
+  function moveOne(p, dt) {
+    const u = p.userData, v = u.v; let wx = 0, wz = 0;
+    if (u.to) { const dx = u.to.x - p.position.x, dz = u.to.z - p.position.z, l = Math.hypot(dx, dz); if (l < 0.1) u.to = null; else { const s = Math.min(u.sp, Math.sqrt(14 * l)); wx = (dx / l) * s; wz = (dz / l) * s; } }
+    const ax = wx - v.x, az = wz - v.z, al = Math.hypot(ax, az), k = al > 0 ? Math.min(1, (u.to ? 18 : 26) * dt / al) : 0; v.x += ax * k; v.z += az * k;
+    p.position.x += v.x * dt; p.position.z += v.z * dt;
+    if (SIM) return; const s = Math.hypot(v.x, v.z);
+    if (u.back > 0) return; // разовое движение (подкат, приём) не перебиваем
+    if (s > 0.7) turn(p, Math.atan2(v.x, v.z), 1 - Math.exp(-dt * 11)); else { const t = p === us[holder] ? vt.set(p.position.x * 0.5, 0, -4) : ball.position; turn(p, Math.atan2(t.x - p.position.x, t.z - p.position.z), 1 - Math.exp(-dt * 6)); }
+    const mode = s > (u.mode === 'jog' ? 0.35 : 0.8) ? 'jog' : 'idle'; if (mode !== u.mode) { u.mode = mode; play(p, mode, { loop: true, fade: 0.2 }); }
+    if (mode === 'jog' && u.cur) u.cur.timeScale = clamp(s / 3, 0.7, 2.2);
   }
   function moveTick(dt) {
-    moves.forEach((m) => {
-      const d = m.to.clone().sub(m.p.position); d.y = 0; const l = d.length();
-      if (l < 0.15) { if (m.p.userData.running) { m.p.userData.running = false; anim(m.p, idleOf(m.p), { loop: true, fade: 0.2 }); m.p.lookAt(ball.position.x, 0, ball.position.z); } return; }
-      if (!m.p.userData.running && C) { m.p.userData.running = true; anim(m.p, 'jog', { loop: true, fade: 0.15, speed: Math.min(1.6, m.speed / 4.5) }); }
-      m.p.position.addScaledVector(d.normalize(), Math.min(l, m.speed * dt)); m.p.lookAt(m.to.x, 0, m.to.z);
+    const kicker = phase === 'kick' && kickS ? kickS.p : null, all = [...us, ...them]; all.forEach((p) => { if (p !== kicker) moveOne(p, dt); });
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j], dx = b.position.x - a.position.x, dz = b.position.z - a.position.z, d = Math.hypot(dx, dz); if (d < 0.75 && d > 0.001 && a !== kicker && b !== kicker) { const q = (0.75 - d) / d / 2; a.position.x -= dx * q; a.position.z -= dz * q; b.position.x += dx * q; b.position.z += dz * q; } }
+    // вратарь переступает за мячом
+    if (!gkPlan && phase !== 'over') { const u = gk.userData, x = gkX(phase === 'fly' ? ball.position : us[holder].position), dx = x - gk.position.x, s = clamp(dx * 4, -2.6, 2.6); gk.position.x += s * dt; if (SIM) return; turn(gk, Math.atan2(ball.position.x - gk.position.x, ball.position.z - gk.position.z), 1 - Math.exp(-dt * 6));
+      const mode = Math.abs(s) > (u.mode === 'gkstep' ? 0.25 : 0.6) ? 'gkstep' : 'gk_idle'; if (mode !== u.mode) { u.mode = mode; play(gk, mode, { loop: true, fade: 0.18 }); } if (u.model) u.model.scale.x = mode === 'gkstep' && s < 0 ? -1 : 1; if (mode === 'gkstep' && u.cur) u.cur.timeScale = clamp(Math.abs(s) / 2.2, 0.5, 1.3); }
+  }
+  const settled = () => [...us, ...them].every((p) => !p.userData.to && Math.hypot(p.userData.v.x, p.userData.v.z) < 0.05);
+  // мяч у ног: чуть впереди игрока, катится вместе с ним
+  function holdBall(k) { const p = us[holder], y = p.rotation.y, x = p.position.x + Math.sin(y) * 0.62, z = p.position.z + Math.cos(y) * 0.62, ox = ball.position.x, oz = ball.position.z; ball.position.set(ox + (x - ox) * k, R, oz + (z - oz) * k); ball.rotation.x -= Math.hypot(ball.position.x - ox, ball.position.z - oz) * 6; ring.position.set(p.position.x, 0.02, p.position.z); ring.visible = true; }
+
+  // ---------- камера: за спиной игрока с мячом, в кадре ворота и партнёры ----------
+  const camP = new THREE.Vector3(), camL = new THREE.Vector3(), fitCam = new THREE.PerspectiveCamera(), tv = new THREE.Vector3();
+  let base = { b: V(0, 0, 20), yaw: 0, d: 10, h: 6, s: 0 }, yawOff = 0, pitOff = 0, zoom = 1, touched = false;
+  const place = (o, yo, po, z) => { const y = o.yaw + yo, fx = Math.sin(y), fz = -Math.cos(y), rx = -fz, rz = fx, dist = Math.hypot(o.d, o.h) * z, el = clamp(Math.atan2(o.h, o.d) + po, 0.16, 1.25), c = V(o.b.x + rx * o.s, 0, o.b.z + rz * o.s); return { P: V(c.x - fx * dist * Math.cos(el), dist * Math.sin(el), c.z - fz * dist * Math.cos(el)), L: V(c.x + fx * (4 + o.d * 0.45), 0.6, c.z + fz * (4 + o.d * 0.45)) }; };
+  // подбор ракурса: перебираем поворот, отъезд и сдвиг; дорого — потерять ворота или ближнего партнёра, чуть дороже — отъехать
+  function aimCam(at) {
+    const b = V(at.x, 0, at.z), g = Math.atan2(-b.x, b.z), gd = Math.hypot(b.x, b.z), want = [[V(0, 1.2, 0), gd < 26 ? 6 : 3], [V(-GW, 1, 0), 2.5], [V(GW, 1, 0), 2.5]];
+    us.forEach((p, i) => { if (i === holder) return; const t = p.userData.to || p.position, d = flat(t, b); want.push([V(t.x, 1, t.z), (d < 24 ? 4 : 1.5) * (gd < 19 || t.z > b.z + 4 ? 0.3 : 1)]); });
+    them.forEach((p) => { const t = p.userData.to || p.position; want.push([V(t.x, 1, t.z), flat(t, b) < 14 ? 1 : 0.4]); });
+    let best = null, bc = 1e9; fitCam.fov = cam.fov; fitCam.aspect = cam.aspect; fitCam.updateProjectionMatrix();
+    for (let y = -8; y <= 8; y++) for (let d = 0; d < 7; d++) for (let s = -2; s <= 2; s++) {
+      const o = { b, yaw: g + y * 0.1, d: 8 + d * 1.7, h: 5 + d * 1.15, s: s * 1.7 }, c = place(o, 0, 0, 1); fitCam.position.copy(c.P); fitCam.lookAt(c.L); fitCam.updateMatrixWorld();
+      let cost = d * 1.3 + Math.abs(y) * 0.14 + Math.abs(s) * 0.12; tv.set(b.x, 0, b.z).project(fitCam); if (Math.abs(tv.x) > 0.72 || tv.y < -0.72) cost += 30;
+      for (const [w, k] of want) { tv.copy(w).project(fitCam); if (tv.z > 1 || Math.abs(tv.x) > 0.88 || tv.y > 0.74 || tv.y < -0.8) cost += k * 2.2; }
+      if (cost < bc) { bc = cost; best = o; }
+    }
+    base = best; if (!SIM) { yawOff = pitOff = 0; zoom = 1; touched = false; $('#cam0').classList.remove('on'); }
+  }
+  const celeCam = () => { const c = cele.p.position; return { P: V(c.x * 0.7, 3.4, c.z + 7.5), L: V(c.x, 0.9, c.z) }; };
+  function talkCam() { const c = us[holder].position, a = performance.now() / 9000; return { P: V(c.x + Math.sin(a) * 3.2 + 2, 2.1, c.z + 7.5), L: V(c.x * 0.6, 3.4, c.z - 14) }; }
+  // удар: камера идёт за мячом низом и показывает ворота; пас — едет к принимающему
+  function shotCam() { const b = ball.position, z = Math.max(3, b.z), x = b.x * 0.8; return { P: V(x + base.s * 0.2, 3 + z * 0.08, z + 8), L: V(x * 0.45, 1.3, 0) }; }
+  // пас: камера ведёт мяч к принимающему, а не ждёт его там
+  const ballLead = () => { const u = flight ? clamp(flight.t / flight.T, 0, 1) : 0, b = flight ? ball.position : base.from; return V(b.x + (base.b.x - b.x) * u * u, 0, b.z + (base.b.z - b.z) * u * u); };
+  function frameCam(dt, now) {
+    const shot = (flight && flight.how.kind === 'shot') || (phase === 'over' && lb && lb.r !== 'cut'), T = cele ? celeCam() : phase === 'talk' ? talkCam() : shot && phase !== 'kick' ? shotCam() : place(base.from && (phase === 'kick' || phase === 'fly') ? { ...base, b: ballLead() } : base, yawOff, pitOff, zoom);
+    const k = now ? 1 : 1 - Math.exp(-dt * (cele ? 5 : rot ? 22 : shot ? 5.5 : phase === 'fly' ? 8 : 4.6)); camP.lerp(T.P, k); camL.lerp(T.L, k); cam.position.copy(camP); cam.lookAt(camL);
+    const d = camP.distanceTo(camL); scene.fog.near = 60 + d; scene.fog.far = 190 + d;
+  }
+  function size() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 60 : 40; cam.updateProjectionMatrix(); ink.width = w * devicePixelRatio; ink.height = h * devicePixelRatio; if (L && us.length && phase === 'aim') aimCam(us[holder].position); }
+  addEventListener('resize', size); size();
+
+  // ---------- палец: от мяча — линия, по пустому месту — поворот камеры, два пальца — ближе и дальше, нажатие на партнёра — пас ----------
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(V(0, 1, 0), 0), goalP = new THREE.Plane(V(0, 0, 1), 0), hit = new THREE.Vector3();
+  const cast = (cx, cy, pl) => { ndc.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); return ray.ray.intersectPlane(pl, hit) ? hit.clone() : null; };
+  const toScreen = (v) => { const p = tv.copy(v).project(cam); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight, p.z < 1]; };
+  let path = null, plan = null, rot = null, lobOn = false; const fingers = new Map();
+  function setLob(v) { lobOn = v; const b = $('#lob'); b.classList.toggle('on', v); b.querySelector('b').textContent = v ? 'Верхом' : 'Низом'; }
+  $('#lob').addEventListener('click', () => { setLob(!lobOn); buzz('tap'); });
+  $('#cam0').addEventListener('click', () => { yawOff = pitOff = 0; zoom = 1; touched = false; $('#cam0').classList.remove('on'); });
+  // где партнёр на экране; за краем — стрелка у края
+  function mateMark(i) { const p = us[i].position, [x, y, ok] = toScreen(V(p.x, 1, p.z)); const out = !ok || x < 14 || x > innerWidth - 14 || y < 96 || y > innerHeight - 40; if (!out) return { x, y, out }; let dx = x - innerWidth / 2, dy = y - innerHeight / 2; if (!ok) { dx = -dx; dy = -dy; } const k = Math.min((innerWidth / 2 - 30) / Math.max(1, Math.abs(dx)), (innerHeight / 2 - 130) / Math.max(1, Math.abs(dy))); return { x: innerWidth / 2 + dx * k, y: innerHeight / 2 + dy * k, out, a: Math.atan2(dy, dx) }; }
+  gl.addEventListener('pointerdown', (e) => {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { gl.setPointerCapture(e.pointerId); } catch (err) { /* палец уже поднят */ }
+    if (fingers.size === 2) { path = plan = null; const [a, b] = [...fingers.values()]; rot = { pinch: Math.hypot(a.x - b.x, a.y - b.y), z: zoom }; return; }
+    if (phase !== 'aim' && phase !== 'fly' && phase !== 'kick') return;
+    if (phase === 'aim') { const [bx, by] = toScreen(ball.position), [hx, hy] = toScreen(V(us[holder].position.x, 1.5, us[holder].position.z)), k = clamp((e.clientY - by) / ((hy - by) || 1), 0, 1), d = Math.hypot(e.clientX - (bx + (hx - bx) * k), e.clientY - (by + (hy - by) * k));
+      if (d < 76) { us[holder].userData.to = null; path = { id: e.pointerId, t0: performance.now(), pts: [V(ball.position.x, 0, ball.position.z)], sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY }; return; } }
+    rot = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t0: performance.now(), far: 0 };
+  });
+  gl.addEventListener('pointermove', (e) => {
+    const f = fingers.get(e.pointerId); if (!f) return; f.x = e.clientX; f.y = e.clientY;
+    if (rot && rot.pinch) { const [a, b] = [...fingers.values()]; if (b) { zoom = clamp(rot.z * rot.pinch / Math.max(40, Math.hypot(a.x - b.x, a.y - b.y)), 0.6, 1.9); mark(); } return; }
+    if (rot && e.pointerId === rot.id) { const dx = e.clientX - rot.x, dy = e.clientY - rot.y; rot.far = Math.max(rot.far, Math.hypot(e.clientX - rot.sx, e.clientY - rot.sy)); rot.x = e.clientX; rot.y = e.clientY; if (rot.far > 8) { yawOff -= dx * 0.0062; pitOff = clamp(pitOff + dy * 0.004, -0.4, 0.75); mark(); } return; }
+    if (path && e.pointerId === path.id) { path.x = e.clientX; path.y = e.clientY; trace(); }
+  });
+  const mark = () => { if (!touched) { touched = true; $('#cam0').classList.add('on'); } };
+  const up = (e) => {
+    fingers.delete(e.pointerId); if (rot && rot.pinch) { if (!fingers.size) rot = null; return; }
+    if (rot && e.pointerId === rot.id) { const r = rot; rot = null; if (e.type === 'pointerup' && r.far <= 10 && performance.now() - r.t0 < 350 && phase === 'aim') { let b = -1, bd = 46; us.forEach((p, i) => { if (i === holder) return; const m = mateMark(i), d = Math.hypot(m.x - r.x, m.y - r.y); if (d < bd) { bd = d; b = i; } }); if (b >= 0) { const T = us[b].position; go2(build([V(ball.position.x, 0, ball.position.z), T.clone()], { kind: 'pass', to: b, lob: lobOn })); } } return; }
+    if (!path || e.pointerId !== path.id) return; const P = path, pl = plan; path = plan = null; if (e.type !== 'pointerup' || phase !== 'aim' || Math.hypot(P.x - P.sx, P.y - P.sy) < 26) return;
+    if (!pl) { tip('Доведи линию до партнёра, до свободного места или до ворот'); return; } go2(pl);
+  };
+  gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up);
+  // точка прицела чуть выше пальца, чтобы палец её не закрывал
+  function trace() {
+    const pull = Math.hypot(path.x - path.sx, path.y - path.sy), ax = path.x, ay = path.y - Math.min(34, pull * 0.12), G = cast(ax, ay, goalP), inGoal = G && Math.abs(G.x) < GW + 1.4 && G.y > -0.2 && G.y < GH + 1.1, w = cast(ax, ay, ground);
+    path.goal = inGoal ? { x: G.x, y: Math.max(0.12, G.y) } : null; path.end = w; path.ax = ax; path.ay = ay;
+    if (!inGoal && w && w.z > 0.4 && w.z < HL + 6) { const q = path.pts[path.pts.length - 1]; if (flat(w, q) > 0.5) path.pts.push(V(w.x, 0, w.z)); }
+    // вернулся к мячу — линия начинается заново
+    if (path.pts.length > 4 && w && flat(w, path.pts[0]) < 1) path.pts.length = 1;
+    plan = judge();
+  }
+  // что означает линия: удар, пас в ноги, пас на ход
+  function judge() {
+    const P = path; if (P.goal) return build([...P.pts, V(P.goal.x, 0, 0)], { kind: 'shot', gy: P.goal.y, flick: performance.now() - P.t0 < 380 }); if (!P.end || flat(P.end, P.pts[0]) < 2.2) return null;
+    let m = -1, bd = 40; us.forEach((p, i) => { if (i === holder) return; const [x, y, ok] = toScreen(V(p.position.x, 0.8, p.position.z)); const d = ok ? Math.hypot(x - P.ax, (y - P.ay) * 0.8) : 1e9; if (d < bd || flat(p.position, P.end) < 1.8) { bd = Math.min(d, bd); m = i; } });
+    return aimAt(P.pts, P.end, m);
+  }
+  function aimAt(pts, end, m, lob = lobOn) {
+    if (m >= 0) return build([...pts, V(us[m].position.x, 0, us[m].position.z)], { kind: 'pass', to: m, lob });
+    if (end.z < 2.5 && Math.abs(end.x) < 9) return build([...pts, V(end.x, 0, 0)], { kind: 'shot', gy: 0.35 });
+    if (Math.abs(end.x) > HW - 1 || end.z > HL) return null;
+    const F = build([...pts, V(end.x, 0, Math.max(1.5, end.z))], { kind: 'pass', to: -1, lob, through: true }); let r = -1, bt = F.T + 1.3; us.forEach((p, i) => { if (i === holder) return; const t = 0.3 + Math.max(0, flat(p.position, F.end) - 0.6) / 7.2; if (t < bt) { bt = t; r = i; } }); if (r < 0) return null; F.how.to = r; F.run = bt; F.cut = cutOf(F); return F;
+  }
+
+  // ---------- полёт ----------
+  // линия пальца → плавная дуга: кубическая кривая методом наименьших квадратов, дрожание пальца пропадает, изгиб остаётся
+  function curve(raw) {
+    // последняя точка — цель (партнёр, ворота): всю линию плавно подтягиваем к ней, без крючка на конце
+    let pts = raw; if (raw.length > 2) { const e = raw[raw.length - 1], p = raw[raw.length - 2], c = [0]; for (let i = 1; i < raw.length - 1; i++) c.push(c[i - 1] + flat(raw[i], raw[i - 1])); const far = flat(e, p), tot = c[c.length - 1] || 1; if (far < Math.max(4, tot * 0.35)) pts = raw.slice(0, -1).map((v, i) => { const k = c[i] / tot; return V(v.x + (e.x - p.x) * k, 0, v.z + (e.z - p.z) * k); }); }
+    const a = pts[0], b = pts[pts.length - 1], n = pts.length, l = flat(a, b) || 1; let c1 = V(a.x + (b.x - a.x) / 3, 0, a.z + (b.z - a.z) / 3), c2 = V(a.x + (b.x - a.x) * 2 / 3, 0, a.z + (b.z - a.z) * 2 / 3);
+    if (n > 4) { const cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + flat(pts[i], pts[i - 1])); const tot = cum[n - 1]; let A = 0.02, B = 0, C2 = 0.02; const X = [0, 0], Z = [0, 0];
+      for (let i = 1; i < n - 1; i++) { const t = cum[i] / tot, u = 1 - t, p = 3 * u * u * t, q = 3 * u * t * t, lx = a.x + (b.x - a.x) * t, lz = a.z + (b.z - a.z) * t, ex = pts[i].x - lx, ez = pts[i].z - lz; A += p * p; B += p * q; C2 += q * q; X[0] += p * ex; X[1] += q * ex; Z[0] += p * ez; Z[1] += q * ez; }
+      const D = A * C2 - B * B; if (Math.abs(D) > 1e-6) { const lim = l * 0.55, f = (c, x, z) => { const k = Math.min(1, lim / (Math.hypot(x, z) || 1)); c.x += x * k; c.z += z * k; }; f(c1, (X[0] * C2 - X[1] * B) / D, (Z[0] * C2 - Z[1] * B) / D); f(c2, (X[1] * A - X[0] * B) / D, (Z[1] * A - Z[0] * B) / D); } }
+    const out = [], N = Math.max(10, Math.ceil(l * 1.4)); for (let i = 0; i <= N; i++) { const t = i / N, u = 1 - t, k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t; out.push(V(a.x * k0 + c1.x * k1 + c2.x * k2 + b.x * k3, 0, a.z * k0 + c1.z * k1 + c2.z * k2 + b.z * k3)); } return out;
+  }
+  const bend = (P) => { const a = P[0], b = P[P.length - 1], l = flat(a, b) || 1; let m = 0; P.forEach((v) => { m = Math.max(m, Math.abs((v.x - a.x) * (b.z - a.z) - (v.z - a.z) * (b.x - a.x)) / l); }); return m; };
+  // весь полёт известен заранее: длина, время, высота в каждый момент
+  function build(pts, how) {
+    const P = curve(pts), cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + flat(P[i], P[i - 1])); const len = cum[P.length - 1], F = { P, cum, len, how, end: P[P.length - 1], t: 0, bend: bend(P) };
+    if (how.kind === 'shot') { F.v0 = how.flick ? 29 : 27; F.a = 4; } else if (how.lob) { F.T = 1.1 + len * 0.03; F.v0 = len / F.T; F.a = 0; } else { F.v0 = how.through ? clamp(9.5 + len * 0.4, 11, 19) : clamp(11.5 + len * 0.42, 13, 21); F.a = 3; }
+    if (F.a) F.T = (F.v0 - Math.sqrt(Math.max(1, F.v0 * F.v0 - 2 * F.a * len))) / F.a;
+    const y1 = how.kind === 'shot' ? how.gy : R; F.g = how.kind === 'shot' && how.gy < 0.7 ? 3.5 : how.lob || how.kind === 'shot' ? DOWN : 0; F.vy = F.g ? (y1 - R + F.g * F.T * F.T / 2) / F.T : 0;
+    if (how.kind === 'pass' && how.to >= 0) F.cut = cutOf(F); if (how.kind === 'shot') F.cut = cutOf(F); return F;
+  }
+  function posAt(F, t, out) { t = clamp(t, 0, F.T); const s = Math.min(F.len, F.v0 * t - F.a * t * t / 2); let i = 1; while (i < F.cum.length - 1 && F.cum[i] < s) i++; const k = clamp((s - F.cum[i - 1]) / Math.max(0.001, F.cum[i] - F.cum[i - 1]), 0, 1); out.lerpVectors(F.P[i - 1], F.P[i], k); out.y = Math.max(R, R + F.vy * t - F.g * t * t / 2); return s; }
+  // кто из соперников успеет к мячу: реакция, бег, длина ноги; высокий мяч не достать; у самого принимающего мяч уже его
+  const DEF = { sp: 4.6, react: 0.42, leg: 0.75, up: 1.75 };
+  // навес защитник ловит, только если стоит у точки приземления: пока мяч в воздухе, он за ним не успевает прочитать
+  const reactOf = (F) => (F.how.lob ? F.T - 0.6 : DEF.react);
+  function cutOf(F) { const shot = F.how.kind === 'shot', q = V(0, 0, 0); let best = null; for (let t = 0.06; t < F.T; t += 0.04) { const s = posAt(F, t, q); if (s < 1.2) continue; if (!shot && s > F.len - 1.4) break; if (q.y > DEF.up) continue; for (const o of them) { const d = Math.hypot(o.position.x - q.x, o.position.z - q.z); if (d - (shot ? 0.55 : DEF.leg) <= Math.max(0, t + 0.12 - (shot ? DEF.react : reactOf(F))) * (shot ? 2.6 : DEF.sp)) { best = { o, t, x: q.x, y: q.y, z: q.z }; break; } } if (best) break; }
+    // мяч на ход: кто раньше у точки — наш или соперник
+    if (!best && F.run) for (const o of them) { const t = Math.max(F.T, reactOf(F) + Math.max(0, flat(o.position, F.end) - DEF.leg) / 5); if (t < F.run - 0.1 && (!best || t < best.t)) best = { o, t, x: F.end.x, y: R, z: F.end.z }; }
+    return best; }
+
+  let kickS = null;
+  function go2(F) { // линия готова — игрок подходит к мячу и бьёт
+    phase = 'kick'; ring.visible = false; drawn = true; rot = null; const shot = F.how.kind === 'shot', p = us[holder], a = F.P[0], c = F.P[Math.min(2, F.P.length - 1)], dir = V(c.x - a.x, 0, c.z - a.z).normalize(), name = shot ? 'strike' : 'pass', H = C && C.hit[name] ? C.hit[name] : { t: 0.3, toe: 0.7 }, sp = shot ? 1.35 : 1.25;
+    p.userData.to = null; p.userData.v.set(0, 0, 0); p.userData.mode = ''; play(p, name, { fade: 0.1, speed: sp, at: shot ? 0.14 : 0 });
+    kickS = { t: 0, hit: (H.t - (shot ? 0.14 : 0)) / sp, from: p.position.clone(), to: a.clone().addScaledVector(dir, -H.toe), yaw: Math.atan2(dir.x, dir.z), p, F }; planMoves(F); if (!shot) aimCamTo(F);
+  }
+  function aimCamTo(F) { const h = holder; holder = F.how.to; aimCam(F.end); holder = h; base.from = F.P[0].clone(); }
+  // свободное место для партнёра: подальше от соперников и своих, с чистой линией от будущего владельца, ближе к воротам
+  function openSpot(p, from, taken) {
+    let best = p.position, bs = -1e9; const seg = (x, z, o) => { const dx = x - from.x, dz = z - from.z, k = clamp(((o.x - from.x) * dx + (o.z - from.z) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(from.x + dx * k - o.x, from.z + dz * k - o.z); };
+    for (const dx of [-6, -3, 0, 3, 6]) for (const dz of [-9, -6, -3, 0, 3]) { const x = p.position.x + dx, z = p.position.z + dz; if (Math.abs(x) > 15 || z < 5 || z > HL - 4) continue; let near = 9, lane = 9; them.forEach((o) => { near = Math.min(near, flat(o.position, { x, z })); lane = Math.min(lane, seg(x, z, o.position)); }); let sp = 9; taken.forEach((t) => { sp = Math.min(sp, flat(t, { x, z })); }); const far = Math.hypot(x - from.x, z - from.z);
+      const v = Math.min(near, 4.5) + Math.min(lane, 2.5) * 1.8 + Math.min(sp, 7) * 0.9 - dz * 0.42 - Math.abs(x) * 0.08 - Math.hypot(dx, dz) * 0.12 - Math.max(0, far - 17) * 0.4 - Math.max(0, 6 - far) * 0.8; if (v > bs) { bs = v; best = { x, z }; } }
+    return best;
+  }
+  function planMoves(F) {
+    const shot = F.how.kind === 'shot', E = F.end, T = F.T + kickS.hit, taken = [E];
+    us.forEach((p, i) => { if (!shot && i === F.how.to) { const d = flat(p.position, E); if (d > 0.3) go(p, E.x, E.z, clamp(d / Math.max(0.3, T) * 1.25, 3.5, 7.6)); else p.userData.to = null; } });
+    if (shot) { us.forEach((p, i) => { if (i !== holder && p.position.z > 6) go(p, p.position.x * 0.85, Math.max(5, p.position.z - 5), 5.5); }); }
+    else us.forEach((p, i) => { if (i === F.how.to) return; const t = openSpot(p, E, taken); taken.push(t); const n = () => go(p, t.x, t.z, 6); if (i === holder) kickS.after = n; else n(); });
+    const spot = (i) => (us[i].userData.to || us[i].position); let pr = null, pd = 1e9; them.forEach((o) => { const d = flat(o.position, E); if (d < pd) { pd = d; pr = o; } });
+    them.forEach((o) => {
+      if (F.cut && F.cut.o === o) { const d = flat(o.position, F.cut); go(o, F.cut.x, F.cut.z, clamp(d / Math.max(0.15, F.cut.t + kickS.hit - 0.1) * 1.3, 3, 7)); return; }
+      if (shot) { go(o, o.position.x * 0.8, Math.max(2.5, o.position.z - 2.5), 4.5); return; }
+      if (o === pr) { const g = Math.hypot(E.x, E.z) || 1, x = E.x - (E.x / g) * 3, z = E.z - (E.z / g) * 3; go(o, o.position.x + (x - o.position.x) * 0.7, o.position.z + (z - o.position.z) * 0.7, 5); return; } // встречает нового владельца со стороны ворот, но не вплотную
+      let m = E, md = 1e9; us.forEach((p, i) => { const t = spot(i), d = flat(t, o.position); if (d < md) { md = d; m = t; } }); const g = Math.hypot(m.x, m.z) || 1; go(o, o.position.x + (m.x - (m.x / g) * 2.2 - o.position.x) * 0.6, o.position.z + (m.z - (m.z / g) * 2.2 - o.position.z) * 0.6, 4.6);
     });
   }
+  // ---------- вратарь: выбирает сейв под точку удара, руки приходят к мячу в тот же миг ----------
+  function planSave(F) {
+    const q = V(0, 0, 0), side = Math.sign(F.end.x - gk.position.x) || 1, dx = Math.abs(F.end.x - gk.position.x), gy = F.how.gy, pw = L.gk || 1;
+    const name = dx < 0.8 ? (gy > 1.75 ? 'catchHi' : gy < 0.9 ? 'catchLo' : 'catch') : gy < 0.75 ? 'block' : 'dive', S = (C && C.hit[name]) || { t: 0.7, x: -1.4, y: 1.2, z: 0.8 };
+    const zc = gk.position.z + S.z * 0.85; let tc = F.T; for (let t = 0; t < F.T; t += 0.01) { posAt(F, t, q); if (q.z <= zc) { tc = t; break; } } posAt(F, tc, q);
+    const flip = name === 'dive' || name === 'block' ? (side < 0 ? 1 : -1) : 1, hx = S.x * flip, need = q.x - hx - gk.position.x, react = 0.2 + Math.min(0.2, F.bend * 0.05); // закрученный мяч читается позже
+    const can = clamp((tc - react) * 4.4, 0.15, name === 'dive' || name === 'block' ? 1.45 : 0.9) * pw, dy = q.y - S.y, okY = dy < (name === 'dive' ? 0.62 : 0.45) * Math.min(1, pw) && dy > -0.95, far = Math.abs(F.end.x - hx - gk.position.x) - 0.25, saved = Math.max(Math.abs(need), side * (F.end.x - hx - gk.position.x) > 0 ? far : 0) <= can && okY && Math.abs(F.end.x) < GW + 0.3 && gy < GH + 0.2 && tc > 0.16;
+    gkPlan = { name, S, flip, tc, x0: gk.position.x, x1: gk.position.x + clamp(need, -can, can), y1: saved ? dy : clamp(dy, -0.5, 0.3), saved, hold: saved && name !== 'dive' && name !== 'block' && F.v0 < 29.5, sp: 1.15, on: false };
+    gkPlan.st = Math.max(0, S.t / gkPlan.sp - tc); // клип начинается с середины, если мяч летит быстрее, чем длится прыжок
+  }
+  function saveTick(t) {
+    const g = gkPlan; if (!g) return; const t0 = Math.max(0.08, g.tc - g.S.t / g.sp);
+    if (!g.on && t >= t0) { g.on = true; if (!SIM) { const m = gk.userData.model; if (m) m.scale.x = g.flip; gk.rotation.set(0, 0, 0); gk.userData.mode = ''; play(gk, g.name, { fade: 0.07, speed: g.sp, at: Math.max(0, g.S.t - (g.tc - t) * g.sp) }); gk.userData.hold = true; } }
+    if (g.on) { const w = clamp((t - t0) / Math.max(0.12, g.tc - t0), 0, 1), e = w * w * (3 - 2 * w), dn = t > g.tc ? clamp((t - g.tc) / 0.45, 0, 1) : 0; gk.position.x = g.x0 + (g.x1 - g.x0) * e; gk.position.y = g.y1 * e * (1 - dn); }
+  }
+
   function tick(dt) {
-    if (phase === 'kick' && kickS) { const K = kickS; K.t += dt; const w = Math.min(1, K.t / K.hit); K.p.position.lerpVectors(K.from, K.to, w); if (K.t >= K.hit) { if (!SIM) SFX.kick(K.how.kind === 'shot' ? 1 : 0.6); fly(K.P, K.how); } return; }
+    if (phase === 'aim') { if (!path) { moveTick(dt); holdBall(1 - Math.exp(-dt * 14)); } else { const p = us[holder]; moveTick(dt); p.position.y = 0; ring.position.set(p.position.x, 0.02, p.position.z); } return; }
+    if (phase === 'over') { moveTick(dt); if (gkPlan) { gkPlan.t += dt; saveTick(gkPlan.t); } return; }
+    if (phase === 'kick' && kickS) { const K = kickS; K.t += dt; moveTick(dt); const w = Math.min(1, K.t / K.hit), e = w * w * (3 - 2 * w); K.p.position.lerpVectors(K.from, K.to, e); if (!SIM) turn(K.p, K.yaw, 1 - Math.exp(-dt * 16));
+      if (K.t >= K.hit) { const F = K.F; if (!SIM) SFX.kick(F.how.kind === 'shot' ? 1 : 0.6); phase = 'fly'; flight = F; kickS = null; F.t = 0; if (F.how.lob) flags.lob = true; F.from = F.P[0].clone(); if (F.how.kind === 'shot') planSave(F); else if (K.after) { K.p.userData.lag = 0.22; F.after = K.after; } } return; }
     if (phase !== 'fly' || !flight) return;
-    moveTick(dt);
-    const F = flight; F.t += dt; const s = Math.min(F.len, (F.t / F.dur) * F.len);
-    // точка паса едет за принимающим (он бежит навстречу)
-    if (F.how.kind === 'pass') F.P[F.P.length - 1].lerp(us[F.how.to].position, 0.25);
-    let i = F.cum.findIndex((c) => c >= s); if (i < 1) i = 1; const a = F.P[i - 1], b = F.P[i], k = (s - F.cum[i - 1]) / Math.max(0.001, F.cum[i] - F.cum[i - 1]);
-    ball.position.lerpVectors(a, b, k);
-    const u = s / F.len;
-    ball.position.y = R + (F.how.lob ? Math.sin(Math.PI * u) * Math.min(7, F.len * 0.2) : F.how.kind === 'shot' ? Math.sin(Math.PI * Math.min(1, u * 0.9)) * 1.1 + u * 0.6 : 0);
-    ball.rotation.x -= dt * 18;
-    // перехват: защитник у мяча, мяч низко, не в самом начале
-    if (u > 0.08) for (const o of them) { if (Math.hypot(o.position.x - ball.position.x, o.position.z - ball.position.z) < 0.85 && ball.position.y < 1.6) { cutBy = o; return end('cut'); } }
-    if (gkDive) { const g = gkDive, w = Math.max(0, Math.min(1, (F.t - g.t0) / (g.t1 - g.t0))); gk.position.x = g.from + (g.to - g.from) * (1 - Math.pow(1 - w, 2)); if (!g.anim && C && F.t >= g.t1 - C.hit.dive.t * 0.75) { g.anim = true; const m = gk.userData.model; if (m) m.scale.x = (g.to - g.from) * (gk.getWorldDirection(new THREE.Vector3()).z > 0 ? 1 : -1) < 0 ? -1 : 1; play(gk, 'dive', { at: 0.25, speed: 1.25 }); } }
-    if (F.how.kind === 'shot' && ball.position.z <= 0.2) {
-      const gx = ball.position.x;
-      if (Math.abs(Math.abs(gx) - GW) < 0.13) return end('post');
-      if (Math.abs(gx) > GW) return end('wide');
-      if (gkDive && gkDive.saved && !gkDive.miss) return end('save');
-      if (Math.abs(gx) > 2.2) flags.corner = true; if (F.how.curve) flags.curve = true; const f = F.how.from; if (f && (f.z > 16.5 || Math.abs(f.x) > 20.16)) flags.outside = true;
+    const F = flight; F.t += dt; if (F.after && F.t > 0.22) { F.after(); F.after = null; } moveTick(dt);
+    const px = ball.position.x, pz = ball.position.z; posAt(F, F.t, ball.position); ball.rotation.x -= Math.hypot(ball.position.x - px, ball.position.z - pz) * 5; if (F.how.kind === 'shot') ball.rotation.y += dt * F.bend * 5;
+    if (F.cut && F.t >= F.cut.t) { cutBy = F.cut.o; return end('cut'); }
+    if (gkPlan) { gkPlan.t = F.t; saveTick(F.t); if (gkPlan.saved && F.t >= gkPlan.tc) return end('save'); }
+    if (F.how.kind === 'shot') {
+      if (F.t < F.T) return; const gx = F.end.x, gy = F.how.gy;
+      if ((Math.abs(Math.abs(gx) - GW) < 0.12 && gy < GH + 0.1) || (Math.abs(gy - GH) < 0.1 && Math.abs(gx) < GW + 0.1)) return end('post');
+      if (Math.abs(gx) > GW || gy > GH) return end('wide');
+      if (Math.abs(gx) > 2.2) flags.corner = true; if (F.bend > 1.2) flags.curve = true; const f = F.from; if (f.z > 16.5 || Math.abs(f.x) > 20.16) flags.outside = true;
       return end('goal');
     }
-    if (s >= F.len) return end(F.how.kind === 'pass' ? 'recv' : 'wide');
+    if (F.t >= F.T) { const d = flat(us[F.how.to].position, ball.position); if (d < 1 || F.t > F.T + 2) end('recv'); } // мяч на ход ждёт, пока партнёр добежит
   }
   const buzz = (kind) => { if (!SIM) tell({ jg: 'haptic', kind }); };
   // мяч после развязки живёт сам: сетка гасит, штанга и вратарь отбивают, мимо — улетает, перехват — у ног защитника
   let cutBy = null, lb = null; const trail = [];
   function loose(r, F) {
-    const p = ball.position, a = F.P[Math.max(0, F.P.length - 6)], b = F.P[F.P.length - 1], d = b.clone().sub(a); d.y = 0; d.normalize(); const v = d.multiplyScalar(r === 'goal' ? 17 : 15), out = p.x >= gk.position.x ? 1 : -1;
-    if (r === 'save') v.set(out * 7, 3.5, 5); else if (r === 'post') v.set(-Math.sign(p.x) * 3, 1.5, 11); else if (r === 'cut') { lb = null; const o = cutBy; if (o) { play(o, 'slide', { fade: 0.08, at: 0.15 }); lb = { r, v: new THREE.Vector3(o.position.x - p.x, 0, Math.max(3, o.position.z - p.z)).setLength(6), t: 0 }; } return; } else v.y = 1;
+    const p = ball.position, a = V(0, 0, 0), b = V(0, 0, 0); posAt(F, Math.max(0, F.t - 0.05), a); posAt(F, F.t, b); const v = b.sub(a).multiplyScalar(20); if (v.length() < 3) v.set(0, 0, -12);
+    if (r === 'save') { if (gkPlan.hold) { lb = { r, v: V(0, 0, 0), t: 0, hold: true }; return; } const o = Math.sign(p.x - gk.position.x) || 1; v.set(o * (4 + Math.random() * 3), 2.5 + Math.random() * 2, 3 + Math.random() * 4); SFX.kick(0.5); }
+    else if (r === 'post') { const top = Math.abs(F.how.gy - GH) < 0.1; v.set(top ? v.x * 0.5 : -Math.sign(p.x) * 4, top ? 4 : 1.5, 9); }
+    else if (r === 'cut') { const o = cutBy; o.userData.to = null; if (!SIM) { play(o, F.how.kind === 'shot' ? 'pass' : 'slide', { fade: 0.08, at: F.how.kind === 'shot' ? 0.1 : 0.15 }); o.userData.mode = ''; } v.set((o.position.x - p.x) * 2 + (p.x >= 0 ? 2 : -2), 1, 5); }
     lb = { r, v, t: 0 };
   }
+  const hand = [new THREE.Vector3(), new THREE.Vector3()];
   function looseTick(dt) {
-    if (!lb || phase !== 'over' && phase !== 'talk') { return; } const p = ball.position, v = lb.v; lb.t += dt;
-    v.y -= 9.8 * dt; p.addScaledVector(v, dt); ball.rotation.x -= v.length() * dt * 2;
-    if (p.y < R) { p.y = R; v.y = Math.abs(v.y) > 0.8 ? -v.y * 0.55 : 0; v.x *= 0.86; v.z *= 0.86; } v.x *= 1 - dt * 0.5; v.z *= 1 - dt * 0.5;
+    if (!lb || (phase !== 'over' && phase !== 'talk')) return; const p = ball.position, v = lb.v; lb.t += dt;
+    if (lb.hold) { const h = gk.userData.hands; if (h) { h[0].getWorldPosition(hand[0]); h[1].getWorldPosition(hand[1]); p.lerpVectors(hand[0], hand[1], 0.5); p.z += 0.08; } return; }
+    v.y -= DOWN * dt; p.addScaledVector(v, dt); ball.rotation.x -= v.length() * dt * 2;
+    if (p.y < R) { p.y = R; v.y = Math.abs(v.y) > 0.8 ? -v.y * 0.55 : 0; const k = Math.exp(-dt * 6); v.x *= k; v.z *= k; } const k2 = Math.exp(-dt * 0.4); v.x *= k2; v.z *= k2;
     if (lb.r === 'goal') { // сетка: задняя и боковые стенки гасят мяч и прогибаются
       if (p.z < -2.0) { p.z = -2.0; netT = 1; v.multiplyScalar(0.12); v.z = 0.7; } if (Math.abs(p.x) > GW - 0.16) { p.x = Math.sign(p.x) * (GW - 0.16); v.x *= -0.15; } if (p.y > GH - 0.25 && p.z < -0.1) { p.y = GH - 0.25; v.y = -0.5; } if (p.z > -0.35 && lb.t > 0.2) { p.z = -0.35; v.z = 0; }
     }
@@ -522,18 +560,26 @@
   function end(r) {
     const F = flight; flight = null;
     if (r === 'recv') {
-      moveTick(5); moves = []; [...us, ...them].forEach((p) => { if (p.userData.running) { p.userData.running = false; anim(p, idleOf(p), { loop: true, fade: 0.2 }); } });
-      holder = F.how.to; passes++; if (F.how.through) flags.through = true; flags.pass = true; phase = 'aim';
-      play(us[holder], 'receive', { at: 0.15, speed: 1.2 }); gkSpot(); faceAll(); putBall(); if (SIM) return; buzz('tap'); tip('Ещё пас или удар, решай сам'); return;
+      holder = F.how.to; passes++; if (F.how.through) flags.through = true; flags.pass = true; phase = 'aim'; const p = us[holder]; p.userData.to = null;
+      // свободен — продвигается с мячом на пару шагов
+      const g = Math.hypot(p.position.x, p.position.z) || 1, x = p.position.x - (p.position.x / g) * 2.2, z = p.position.z - (p.position.z / g) * 2.2; if (z > 8 && them.every((o) => flat(o.userData.to || o.position, { x, z }) > 2.6 && flat(o.position, { x, z }) > 2.6)) go(p, x, z, 3.2);
+      snap(); setLob(false); if (SIM) return; ring.visible = true; buzz('tap'); SFX.kick(0.25); aimCam(p.userData.to || p.position); tip(passes === 1 ? 'Ещё пас или удар, решай сам' : 'Бей или отдавай'); return;
     }
-    phase = 'over'; moves = []; lastEnd = r; if (SIM) return; loose(r, F); trail.length = 0;
-    if (r === 'goal') { buzz('ok'); SFX.net(); SFX.roar(true); setTimeout(() => SFX.whistle(), 400); flash('ГОЛ!', '#c6ff3d'); const lv = lvI, first = !prog.stars[lv], G0 = goalId = {}; setTimeout(() => { if (goalId === G0) celebrate(); }, 1300);
-      finish = () => { if (goalId !== G0 || lvI !== lv || phase !== 'over') return; goalId = finish = null; if (first && L.post) talk(L.post, () => result(true)); else result(true); }; const f = finish; setTimeout(() => { if (finish === f) f(); }, 4600); return; }
-    buzz('bad'); if (r === 'post') SFX.post(); SFX.groan(); flash(r === 'post' ? 'ШТАНГА' : r === 'save' ? 'СЕЙВ' : r === 'cut' ? 'ПЕРЕХВАТ' : 'МИМО', '#ff4f66'); { const lv = lvI; setTimeout(() => { if (lvI === lv && phase === 'over') result(false, r); }, 1300); }
+    phase = 'over'; lastEnd = r; if (SIM) return; loose(r, F); trail.length = 0;
+    if (r === 'goal') { buzz('ok'); SFX.net(); SFX.roar(true); setTimeout(() => SFX.whistle(), 400); flash('ГОЛ!', '#c6ff3d'); const lv = lvI, first = !prog.stars[lv], G0 = goalId = {}; setTimeout(() => { if (goalId === G0) celebrate(); }, 900);
+      finish = () => { if (goalId !== G0 || lvI !== lv || phase !== 'over') return; goalId = finish = null; if (first && L.post) talk(L.post, () => result(true)); else result(true); }; const f = finish; setTimeout(() => { if (finish === f) f(); }, 4000); return; }
+    buzz('bad'); if (r === 'post') SFX.post(); SFX.groan(); flash({ post: 'ШТАНГА', save: 'СЕЙВ', cut: 'ПЕРЕХВАТ' }[r] || 'МИМО', '#ff4f66'); { const l0 = lb; setTimeout(() => { if (lb === l0 && phase === 'over') miss(r, F); }, 900); }
   }
+  // ошибка: без большого окна — подсказка и кнопки под пальцем
+  function miss(r, F) {
+    const shot = F.how.kind === 'shot'; $('#miss-t').textContent = r === 'cut' ? (shot ? 'Удар накрыли' : 'Перехватили пас') : r === 'post' ? (Math.abs(F.how.gy - GH) < 0.12 ? 'Перекладина' : 'Штанга') : r === 'save' ? 'Вратарь взял' : F.how.gy > GH ? 'Выше ворот' : 'Мимо ворот';
+    $('#miss-d').textContent = r === 'cut' ? 'Красная метка на линии показывает, где мяч перехватят. Изогни линию или пусти верхом.' : r === 'save' ? 'Целься ближе к штанге или под перекладину, закрученный мяч вратарь читает позже.' : 'Веди линию чуть ближе к центру ворот.';
+    $('#miss-b').hidden = passes < 1; $('#miss-n').hidden = passes < 1; $('#miss-a').textContent = passes < 1 ? 'Ещё раз' : 'Сначала'; $('#miss').classList.add('on');
+  }
+  $('#miss-a').addEventListener('click', () => start(lvI)); $('#miss-b').addEventListener('click', rewind);
   const BONUS = { goal: 'Забей', corner: 'Забей в угол', curve: 'Закрути удар', outside: 'Забей из-за штрафной', through: 'Отдай пас на ход', lob: 'Сделай навес', pass: 'Забей после паса' };
   function result(win, why) {
-    const goals = [['Забей гол', win], [L.par ? `Не больше ${L.par} ${L.par === 1 ? 'паса' : 'пасов'}` : 'Без пасов', win && passes <= L.par], [BONUS[L.bonus] || 'Бонус', win && !!flags[L.bonus]]];
+    const goals = [['Забей гол', win], [L.par ? `Не больше ${L.par} ${L.par === 1 ? 'паса' : 'пасов'}` : 'Без пасов', win && passes <= L.par], [BONUS[L.bonus] || 'Бонус', win && !rewound && !!flags[L.bonus]]];
     const stars = win ? goals.filter((g) => g[1]).length : 0;
     // награды — только за новые звёзды (лучший результат), приз уровня — за первое прохождение
     const got = { coins: 0, lime: 0, balls: 0 }, was = prog.paid[lvI] || 0;
@@ -543,9 +589,9 @@
       prog.paid[lvI] = Math.max(was, stars); prog.stars[lvI] = Math.max(prog.stars[lvI] || 0, stars); save();
       if (got.coins || got.lime || got.balls) grant(got);
     }
-    $('#rt').textContent = win ? 'Гол!' : why === 'post' ? 'Штанга!' : why === 'save' ? 'Вратарь взял' : why === 'cut' ? 'Перехват' : 'Мимо';
+    $('#rt').textContent = 'Гол!';
     const rw = [got.coins ? `+${got.coins} монет` : '', got.lime ? `+${got.lime} лаймовых` : '', got.balls ? `+${got.balls} мяч-дроп` : ''].filter(Boolean).join(' · ');
-    $('#rp').innerHTML = goals.map(([t, ok]) => `<span class="goalrow ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${t}</span>`).join('') + (rw ? `<b class="rw">${rw}</b>` : win ? '' : `<span class="hint2">${why === 'cut' ? 'Обведи соперника — изогни линию или навес' : why === 'post' ? 'Возьми чуть ближе к центру' : why === 'save' ? 'Бей в угол, закрути или махни быстрее: удар будет сильнее' : 'Целься в створ'}</span>`);
+    $('#rp').innerHTML = goals.map(([t, ok]) => `<span class="goalrow ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${t}</span>`).join('') + (rw ? `<b class="rw">${rw}</b>` : '');
     [...$('#rs').children].forEach((s, i) => { s.classList.remove('on'); if (i < stars) setTimeout(() => s.classList.add('on'), 250 + i * 220); });
     const last = lvI >= LEVELS.length - 1, chEnd = last || LEVELS[lvI + 1].ch !== L.ch;
     $('#next').hidden = !win; $('#next').textContent = last ? 'К истории' : chEnd ? 'Новая глава' : 'Дальше'; $('#next').dataset.exit = last || chEnd ? '1' : ''; $('#res').classList.add('on');
@@ -570,23 +616,55 @@
   $('#next').addEventListener('click', () => ($('#next').dataset.exit ? exit() : start(lvI + 1)));
 
   // ---------- цикл ----------
-  // след мяча при ударе и навесе — на слое линий
-  function drawTrail() {
-    if (phase === 'aim' || phase === 'talk') return; const live = phase === 'fly' && flight && (flight.how.kind === 'shot' || flight.how.lob);
-    if (live) { trail.push(ball.position.clone()); if (trail.length > 16) trail.shift(); } else if (!trail.length) { if (phase === 'over') { ix.setTransform(1, 0, 0, 1, 0, 0); ix.clearRect(0, 0, ink.width, ink.height); } return; }
-    const k = devicePixelRatio; ix.setTransform(k, 0, 0, k, 0, 0); ix.clearRect(0, 0, innerWidth, innerHeight); ix.lineCap = 'round';
-    for (let i = 1; i < trail.length; i++) { const [a, b] = toScreen(trail[i - 1]), [c, d] = toScreen(trail[i]), q = i / trail.length; ix.strokeStyle = `rgba(230,255,150,${(q * 0.5).toFixed(2)})`; ix.lineWidth = 1 + q * 7; ix.beginPath(); ix.moveTo(a, b); ix.lineTo(c, d); ix.stroke(); }
+  // ---------- слой линий: прицел, метки партнёров, след мяча, подсказка-палец ----------
+  function paint(now) {
+    const k = devicePixelRatio; ix.setTransform(k, 0, 0, k, 0, 0); ix.clearRect(0, 0, innerWidth, innerHeight); ix.lineCap = ix.lineJoin = 'round';
+    const live = phase === 'fly' && flight && (flight.how.kind === 'shot' || flight.how.lob);
+    if (live) { trail.push(ball.position.clone()); if (trail.length > 18) trail.shift(); } else if (trail.length) trail.shift();
+    for (let i = 1; i < trail.length; i++) { const [a, b] = toScreen(trail[i - 1]), [c, d] = toScreen(trail[i]), q = i / trail.length; ix.strokeStyle = `rgba(230,255,150,${(q * 0.55).toFixed(2)})`; ix.lineWidth = 1 + q * 7; ix.beginPath(); ix.moveTo(a, b); ix.lineTo(c, d); ix.stroke(); }
+    if (phase !== 'aim' || document.body.classList.contains('poster')) return;
+    const to = plan && plan.how.kind === 'pass' ? plan.how.to : -1;
+    us.forEach((p, i) => { if (i === holder) return; const m = mateMark(i), on = i === to; ix.fillStyle = on ? '#ffffff' : '#c6ff3d'; ix.strokeStyle = 'rgba(4,10,24,.7)'; ix.lineWidth = 3;
+      if (m.out) { ix.save(); ix.translate(m.x, m.y); ix.beginPath(); ix.arc(0, 0, 20, 0, 7); ix.fillStyle = 'rgba(4,10,24,.75)'; ix.fill(); ix.rotate(m.a); ix.fillStyle = '#c6ff3d'; ix.beginPath(); ix.moveTo(12, 0); ix.lineTo(-6, -9); ix.lineTo(-6, 9); ix.closePath(); ix.fill(); ix.restore(); return; }
+      const [x, y] = toScreen(V(p.position.x, 2.15, p.position.z)), b = Math.sin(now / 260 + i) * 2; ix.beginPath(); ix.moveTo(x - 9, y - 11 + b); ix.lineTo(x + 9, y - 11 + b); ix.lineTo(x, y + b); ix.closePath(); ix.stroke(); ix.fill();
+      if (on && !plan.how.through) oval(p.position, '#c6ff3d', 0.95); });
+    if (path && plan) line(plan); else if (path && path.end) { const [a, b] = toScreen(path.pts[0]); ix.strokeStyle = 'rgba(255,255,255,.6)'; ix.lineWidth = 6; ix.setLineDash([2, 13]); ix.beginPath(); ix.moveTo(a, b); path.pts.forEach((v) => { const [x, y] = toScreen(v); ix.lineTo(x, y); }); ix.lineTo(path.ax, path.ay); ix.stroke(); ix.setLineDash([]); }
+    else if (!drawn && !path && !rot && lvI < 6) ghost(now);
   }
-  let last = performance.now();
+  function oval(v, c, r) { ix.strokeStyle = c; ix.lineWidth = 4; ix.beginPath(); for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, [x, y] = toScreen(tv2.set(v.x + Math.cos(a) * r, 0.03, v.z + Math.sin(a) * r)); i ? ix.lineTo(x, y) : ix.moveTo(x, y); } ix.stroke(); }
+  const tv2 = new THREE.Vector3(), tq = new THREE.Vector3();
+  function line(F) {
+    const shot = F.how.kind === 'shot', col = shot ? '#ffd23c' : '#c6ff3d', S2 = [], n = 34; for (let i = 0; i <= n; i++) { const t = F.T * i / n; posAt(F, t, tq); S2.push([...toScreen(tq), t]); }
+    const draw = (a, st, w) => { if (a.length < 2) return; ix.strokeStyle = st; ix.lineWidth = w; ix.beginPath(); a.forEach(([x, y], i) => (i ? ix.lineTo(x, y) : ix.moveTo(x, y))); ix.stroke(); };
+    if (F.how.lob || shot) { ix.setLineDash([]); draw(F.P.map((v) => toScreen(v)), 'rgba(0,0,0,.28)', 5); } // тень дуги на газоне
+    const ct = F.cut ? F.cut.t : 1e9, ok = S2.filter((p) => p[3] <= ct), bad = S2.filter((p) => p[3] >= ct - F.T / n); draw(S2, 'rgba(0,0,0,.4)', 11); draw(ok, col, 6); if (F.cut) draw(bad, 'rgba(255,79,94,.55)', 5);
+    if (F.cut) { const [x, y] = toScreen(tq.set(F.cut.x, F.cut.y, F.cut.z)); ix.strokeStyle = '#ff4f5e'; ix.lineWidth = 6; ix.beginPath(); ix.moveTo(x - 10, y - 10); ix.lineTo(x + 10, y + 10); ix.moveTo(x + 10, y - 10); ix.lineTo(x - 10, y + 10); ix.stroke(); oval(F.cut.o.position, '#ff4f5e', 0.9); }
+    if (F.how.through) { oval(F.end, '#c6ff3d', 1.1); const r = us[F.how.to].position, [a, b] = toScreen(tq.set(r.x, 0.05, r.z)), [c, d] = toScreen(F.end); ix.strokeStyle = 'rgba(198,255,61,.6)'; ix.lineWidth = 3; ix.setLineDash([4, 8]); ix.beginPath(); ix.moveTo(a, b); ix.lineTo(c, d); ix.stroke(); ix.setLineDash([]); }
+    if (shot) { const [x, y] = toScreen(tq.set(F.end.x, F.how.gy, 0)), out = Math.abs(F.end.x) > GW - 0.05 || F.how.gy > GH - 0.05; ix.strokeStyle = 'rgba(4,10,24,.6)'; ix.lineWidth = 8; ix.beginPath(); ix.arc(x, y, 15, 0, 7); ix.stroke(); ix.strokeStyle = out ? '#ff4f5e' : '#ffd23c'; ix.lineWidth = 4; ix.stroke(); ix.fillStyle = ix.strokeStyle; ix.beginPath(); ix.arc(x, y, 4, 0, 7); ix.fill(); }
+  }
+  // первые уровни: призрачный палец показывает, что делать
+  function ghost(now) {
+    if (!settled()) return; const u = (now % 2200) / 1500; if (u > 1.15) return; const a = ball.position, shot = !L.par, e = shot ? tq.set(-2.7, 1.1, 0) : tq.copy(us[1].position), n = 26, bx = L.bonus === 'curve' ? 5 : 0; let last = null; ix.lineWidth = 6;
+    const ex = e.x, ey = shot ? 1.1 : 0, ez = e.z, thr = L.bonus === 'through' ? 5 : 0; for (let i = 0; i <= n; i++) { const t = i / n; if (t > u) break; const p = toScreen(tv2.set(a.x + (ex - a.x) * t + Math.sin(Math.PI * t) * bx, ey * t, a.z + (ez - thr - a.z) * t)); if (last) { ix.strokeStyle = `rgba(255,255,255,${0.15 + 0.55 * t})`; ix.beginPath(); ix.moveTo(last[0], last[1]); ix.lineTo(p[0], p[1]); ix.stroke(); } last = p; }
+    if (last) { ix.fillStyle = 'rgba(255,255,255,.35)'; ix.beginPath(); ix.arc(last[0], last[1], 20, 0, 7); ix.fill(); ix.fillStyle = '#fff'; ix.beginPath(); ix.arc(last[0], last[1], 9, 0, 7); ix.fill(); }
+  }
+  let last = performance.now(), slowN = 0, fastN = 0, qual = 2;
+  // слабый телефон: сначала чуть ниже чёткость, потом без теней — темп игры не меняется никогда
+  function perf(ms) { if (ms > 26) slowN++; else slowN = Math.max(0, slowN - 0.5); if (slowN > 45 && qual > 0) { slowN = 0; qual--; ren.setPixelRatio(Math.min(qual === 1 ? 1.5 : 1, devicePixelRatio || 1)); size(); if (!qual) { ren.shadowMap.enabled = false; scene.traverse((o) => { if (o.material && o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); }); } } }
   function loop(now) {
-    requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000) * (window.__slow || 1); last = now; // __slow — замедление для проверки
-    const shotNear = phase === 'fly' && flight && flight.how.kind === 'shot' && ball.position.z < 9, slowK = shotNear || (phase === 'over' && lb && lb.t < 0.22) ? 0.32 : 1;
-    tick(dt * slowK); looseTick(dt * slowK); drawTrail(); if (netT > 0) { netT = Math.max(0, netT - dt * 2.2); goalG.scale.z = 1 + Math.sin(netT * 14) * 0.09 * netT; }
-    celeTick(dt); [...us, ...them, gk].forEach((p) => { if (!p || !p.userData.mixer) return; p.userData.mixer.update(dt); if (p.userData.back > 0) { p.userData.back -= dt; if (p.userData.back <= 0.2 && !(p === gk && phase === 'over') && !(cele && cele.p === p)) { p.userData.back = 0; anim(p, idleOf(p), { loop: true, fade: 0.25 }); } } });
-    document.body.classList.toggle('action', phase !== 'aim' && phase !== 'talk');
+    requestAnimationFrame(loop); const raw = now - last; last = now; const dt = Math.min(0.12, raw / 1000); if (raw < 400 && L) perf(raw);
+    if (L && phase !== 'poster') {
+      // палец у края экрана во время рисования — камера сама поворачивается туда
+      if (path) { const e = path.x < 44 ? -1 : path.x > innerWidth - 44 ? 1 : 0; if (e) { yawOff += e * dt * 0.8; mark(); } if (path.pts.length > 1 || path.goal) trace(); }
+      for (let r = dt; r > 1e-5; r -= 1 / 60) { const h = Math.min(r, 1 / 60); tick(h); looseTick(h); celeTick(h); }
+    }
+    if (netT > 0) { netT = Math.max(0, netT - dt * 2.2); goalG.scale.z = 1 + Math.sin(netT * 14) * 0.09 * netT; }
+    [...us, ...them, gk].forEach((p) => { if (!p || !p.userData.mixer) return; const u = p.userData; u.mixer.update(dt); if (u.back > 0 && !(p === gk && gkPlan) && !(cele && cele.p === p)) { u.back -= dt; if (u.back <= 0.2) { u.back = 0; u.mode = ''; if (phase === 'over' && cele) anim(p, idleOf(p), { loop: true, fade: 0.25 }); } } });
+    document.body.classList.toggle('action', phase !== 'aim' && phase !== 'talk'); document.body.classList.toggle('draw', !!path);
+    $('#lob').hidden = us.length < 2 || phase !== 'aim';
     ring.scale.setScalar(1 + Math.sin(now / 250) * 0.08); if (ARENA.visible) ARENA.userData.flash.geometry.setDrawRange(((now / 130) | 0) * 7 % 80, 5);
-    if (L && phase !== 'poster') frameCam(false);
-    ren.render(scene, cam);
+    if (L && phase !== 'poster') { frameCam(dt, false); cam.updateMatrixWorld(); paint(now); }
+    if (!window.__norender) ren.render(scene, cam); // __norender — быстрые проверки
   }
   // ---------- постеры режимов (tools: ?poster): сцена по описанию, движения на паузе в нужной позе ----------
   function poster(cfg) {
@@ -600,12 +678,13 @@
     cam.position.set(...cfg.cam.p); cam.fov = cfg.cam.fov || 40; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); cam.lookAt(new THREE.Vector3(...cfg.cam.l));
     camP.copy(cam.position); camL.set(...cfg.cam.l); scene.fog.near = 60; scene.fog.far = 200;
     document.body.classList.add('poster'); $('#map').classList.remove('on'); $('#res').classList.remove('on');
-    path = cfg.line ? cfg.line.map(([x, z]) => new THREE.Vector3(x, 0, z)) : null; drawInk(); path = null;
   }
   window.__hero = { STORY, scr: ([x, y, z]) => toScreen(new THREE.Vector3(x, y, z)),
-    // прогон без кадров: ходы [[точки], длительность] подряд; ответ — чем кончилось и какие цели выполнены
-    sim: (lv, plays) => { SIM = true; start(lv); for (const [pts, dur] of plays) { if (phase !== 'aim') break; const b = ball.position; release([new THREE.Vector3(b.x, 0, b.z), ...pts.map(([x, z]) => new THREE.Vector3(x, 0, z))], dur); if (phase === 'aim') break; for (let k = 0; k < 900 && (phase === 'kick' || phase === 'fly'); k++) tick(1 / 60); } SIM = false;
-      const sts = { end: lastEnd || phase, passes, holder, ball: [ball.position.x, ball.position.z], us: us.map((p) => [p.position.x, p.position.z]), them: them.map((p) => [p.position.x, p.position.z]), bonus: !!flags[L.bonus], par: passes <= L.par }; return sts; }, flags: () => flags, poster, dbg: () => [...us, ...them].map((p) => { const v = new THREE.Vector3(); let n = 0, vis = 0, bb = new THREE.Box3(); p.traverse((o) => { if (o.isMesh) { n++; if (o.visible) vis++; } }); p.getWorldPosition(v); const hips = p.getObjectByName('Hips'); const h = new THREE.Vector3(); if (hips) hips.getWorldPosition(h); return [p.userData.team, v.toArray().map((x) => +x.toFixed(1)), h.toArray().map((x) => +x.toFixed(1)), n, vis]; }), start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), release: (pts, dur) => release(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), dur || 500) };
+    // прогон без кадров: ходы { pts, m (номер партнёра) или shot: [x, y], lob } подряд; ответ — чем кончилось и какие цели выполнены
+    sim: (lv, plays) => { SIM = true; start(lv); const rest = () => { for (let k = 0; k < 240 && !settled(); k++) tick(1 / 60); holdBall(1); }; let k0 = 0;
+      for (const pl of plays) { if (phase !== 'aim') break; const b = ball.position, pts = [V(b.x, 0, b.z), ...pl.pts.map(([x, z]) => V(x, 0, z))]; let F; if (pl.shot) F = build([...pts, V(pl.shot[0], 0, 0)], { kind: 'shot', gy: pl.shot[1] }); else { const e = pts.pop(); F = aimAt(pts, e, pl.m === undefined ? -1 : pl.m, !!pl.lob); } if (!F) { lastEnd = 'none'; break; } if (pl.peek) { SIM = false; return { cut: F.cut && F.cut.t, T: F.T }; } go2(F); for (let k = 0; k < 900 && (phase === 'kick' || phase === 'fly'); k++) tick(1 / 60); if (phase === 'aim') rest(); }
+      SIM = false; return { end: phase === 'aim' && lastEnd !== 'none' ? 'aim' : lastEnd, passes, holder, ball: [ball.position.x, ball.position.z], us: us.map((p) => [p.position.x, p.position.z]), them: them.map((p) => [p.position.x, p.position.z]), gk: gkPlan && { n: gkPlan.name, saved: gkPlan.saved, hold: gkPlan.hold }, bonus: !!flags[L.bonus], par: passes <= L.par }; },
+    flags: () => flags, poster, dbg: () => [...us, ...them].map((p) => { const v = new THREE.Vector3(); let n = 0, vis = 0, bb = new THREE.Box3(); p.traverse((o) => { if (o.isMesh) { n++; if (o.visible) vis++; } }); p.getWorldPosition(v); const hips = p.getObjectByName('Hips'); const h = new THREE.Vector3(); if (hips) hips.getWorldPosition(h); return [p.userData.team, v.toArray().map((x) => +x.toFixed(1)), h.toArray().map((x) => +x.toFixed(1)), n, vis]; }), start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), rewind, cam: () => ({ yawOff, pitOff, zoom, base }), settled, plan: () => plan && { kind: plan.how.kind, to: plan.how.to, gy: plan.how.gy, x: plan.end.x, cut: !!plan.cut, thr: !!plan.how.through }, gk: () => gkPlan && { n: gkPlan.name, saved: gkPlan.saved, hold: gkPlan.hold, tc: gkPlan.tc }, hands: () => { const h = gk.userData.hands; return h.map((o) => o.getWorldPosition(new THREE.Vector3()).toArray()); }, hit: () => C.hit };
   // модель игроков грузится — пока карта уровней
   loadCh38().catch((e) => { console.warn('player.glb', e); C = null; }).then(() => { $('#boot').classList.add('off'); if (EMBED || Q.has('lv')) start(Math.max(0, Math.min(LEVELS.length - 1, +Q.get('lv') || 0))); else showMap(); requestAnimationFrame(loop); });
 })();
