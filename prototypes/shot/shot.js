@@ -2746,10 +2746,11 @@ const MT = { score: [0, 0], clock: 0, st: 'play', stT: 0, last: 0, next: null, r
 const AI = { think: 0.2, shootD: SMALL ? 17 : 22, tackleD: 1.15, tackleCd: 1.2, keepAway: SMALL ? 5 : 9.15, passMin: SMALL ? 3.5 : 5, open: SMALL ? 1.25 : 1.6, hold: SMALL ? 0.8 : 1.6, sup: SMALL ? 8 : 12, aimIn: SMALL ? 0.5 : 1.2, noiseK: SMALL ? 0.62 : 1, cover: SMALL ? 15 : 24, back: SMALL ? 13 : 20 };
 // сложность соперников (?diff=0|1|2, выбирается в хабе): как часто думают, как охотно отбирают, как точно и часто бьют,
 // насколько быстрее бегают, как реагирует их вратарь. Наши боты — всегда «средние».
+// 3 на 3: gap — сколько метров второй защитник оставляет нашему партнёру, shade — насколько он встаёт на линию паса (0…1).
 const DIFFS = [
-  { think: 0.3, tackle: 0.22, noise: 2.6, want: 0.7, spd: 0.95, gk: { reaction: 0.25, diveReach: 2.6, readError: 0.2, catchHands: 19 } },
-  { think: 0.2, tackle: 0.4, noise: 2.0, want: 1, spd: 1, gk: { reaction: 0.18, diveReach: 2.8, readError: 0.16, catchHands: 21 } },
-  { think: 0.14, tackle: 0.55, noise: 1.4, want: 1.25, spd: 1.03, gk: { reaction: 0.15, diveReach: 3.0, readError: 0.14, catchHands: 22 } },
+  { think: 0.3, tackle: 0.22, noise: 2.6, want: 0.7, spd: 0.95, gap: 3.2, shade: 0, gk: { reaction: 0.25, diveReach: 2.6, readError: 0.2, catchHands: 19 } },
+  { think: 0.2, tackle: 0.4, noise: 2.0, want: 1, spd: 1, gap: 2.3, shade: 0.25, gk: { reaction: 0.18, diveReach: 2.8, readError: 0.16, catchHands: 21 } },
+  { think: 0.14, tackle: 0.55, noise: 1.4, want: 1.25, spd: 1.03, gap: 1.15, shade: 1, gk: { reaction: 0.15, diveReach: 3.0, readError: 0.14, catchHands: 22 } },
 ];
 const DIFF = DIFFS[Math.max(0, Math.min(2, Number(Q.get('diff') ?? 1) || (Q.get('diff') === '0' ? 0 : 1)))];
 const DF = (team) => (team === 1 ? DIFF : DIFFS[1]);
@@ -3307,11 +3308,44 @@ function fireBotStrike(a) {
 }
 // без мяча, мяч у своих: открыться — точка сбоку/впереди владельца, не на линии паса за соперником, не в ногах у владельца
 const SPOTS = SMALL ? [[-7, 5], [7, 5], [-8, 0.5], [8, 0.5], [-5.5, -5], [5.5, -5], [-4, 9], [4, 9]] : [[-10, 8], [10, 8], [-14, 1], [14, 1], [-9, -6], [9, -6], [-5, 14], [5, 14]]; // поле полное — открываются шире
+// 3 на 3: где открыться нашему партнёру. Перебираем точки вокруг владельца и берём ту, куда пас дойдёт: линия не закрыта
+// (соперники — там, где будут через 0,3 с), рядом никого, не вплотную к владельцу, лучше впереди и недалеко бежать.
+function openSpot(P, own, ov, foes, fz, keep, wall) {
+  const F = foes.map((f) => ({ x: f.P.p.x + f.P.v.x * 0.3, z: f.P.p.z + f.P.v.z * 0.3 })), ox = own.x + ov.x * 0.5, oz = own.z + ov.z * 0.5;
+  const sd0 = Math.abs(P.p.x - ox) > 1 ? Math.sign(P.p.x - ox) : 0;
+  const cost = (x, z) => {
+    if (Math.abs(x) > MATCH.HW - 1.5 || z < 2.2 || z > MATCH.L - 2.2) return 1e6;
+    let sc = Math.hypot(x - P.p.x, z - P.p.z) * 0.5 - Math.max(-5, Math.min(5, (z - oz) * fz)) * 0.16;
+    const thr = segDist(P.p.x, P.p.z, x, z, ox, oz); if (thr < 3) sc += (3 - thr) * 1.6; // не бежит сквозь своего с мячом
+    if (sd0 && (x - ox) * sd0 < 1) sc += 2.5; // держит свою сторону
+    if (Math.abs(x - ox) < 3.5) sc += (3.5 - Math.abs(x - ox)) * 0.7;
+    const dO = Math.hypot(x - ox, z - oz); if (dO < 5) sc += (5 - dO) * 3; if (dO > 11) sc += (dO - 11) * 0.8;
+    for (const f of F) {
+      const nearOwn = Math.hypot(f.x - ox, f.z - oz) < 1.3; // прессингующий вплотную перекрывает только свою сторону
+      const lane = segDist(ox, oz, x, z, f.x, f.z), side = (f.x - ox) * (x - ox) + (f.z - oz) * (z - oz) > 0;
+      if (lane < 2.1 && (!nearOwn || side)) sc += (2.1 - lane) * 3.4;
+      const d = Math.hypot(f.x - x, f.z - z); if (d < 3.4) sc += (3.4 - d) * 1.1;
+    }
+    if (wall) sc -= Math.max(-3, Math.min(4, (z - wall.z) * fz)) * 0.7; // забегание после стенки — вперёд
+    return sc; };
+  let bx = P.p.x, bz = P.p.z, bs = cost(bx, bz);
+  if (keep) { const kx = Math.max(1.5 - MATCH.HW, Math.min(MATCH.HW - 1.5, ox + keep.dx)), kz = Math.max(2.2, Math.min(MATCH.L - 2.2, oz + keep.dz)), s = cost(kx, kz) - 1.6; if (s < bs) { bs = s; bx = kx; bz = kz; } } // без веской причины не передумывает
+  for (const r of [6, 8.5, 11]) for (let k = 0; k < 16; k++) { const g = k * Math.PI / 8, x = ox + Math.sin(g) * r, z = oz + Math.cos(g) * r, s = cost(x, z); if (s < bs) { bs = s; bx = x; bz = z; } }
+  return { x: bx, z: bz, dx: bx - ox, dz: bz - oz }; // dx, dz — место относительно владельца: бежим вместе с ним
+}
 function botSupport(a, mates, foes, loose = false) {
   const ai = a.ai, P = a.P, team = a.team, fz = fwdZ(team);
   const ow = B.state === 'held' ? GK[B.owner === 'gk2' ? 1 : 0].pl.holder.position : (owning() && actorOf(B.owner)) ? actorOf(B.owner).P.p : B.p;
   const wall = smallMatch() && !loose && team === 0 && run.wallRun;
   const overlap = wall && wall.P === P && simT < wall.until;
+  if (smallMatch() && team === 0 && !loose && B.state !== 'held' && !MT.restart) {
+    const oa = owning() && actorOf(B.owner), ov = oa ? oa.P.v : B.v;
+    ai.open3 = openSpot(P, ow, ov, foes, fz, ai.open3, overlap ? wall : null);
+    ai.tx = ai.open3.x; ai.tz = ai.open3.z; const go = Math.hypot(ai.tx - P.p.x, ai.tz - P.p.z);
+    ai.sprint = go > 3 || (overlap && (ai.tz - P.p.z) * fz > 2.5); if (go < 1) ai.want = { x: ow.x - P.p.x, z: ow.z - P.p.z }; // на месте — лицом к мячу
+    return;
+  }
+  ai.open3 = null;
   const spot = (k, out) => { const [sd, fw] = SPOTS[k], wide = B.state === 'held' ? 1.6 : 1; out.x = clampX(ow.x + sd * wide, 2); out.z = clampZ(ow.z + fw * fz * (B.state === 'held' ? 2 : 1), 2.5); return out; };
   const score = (k) => { const c = spot(k, supT); let sc = Math.hypot(c.x - P.p.x, c.z - P.p.z) * 0.25 + Math.abs(Math.hypot(c.x - ow.x, c.z - ow.z) - AI.sup) * 0.4;
     for (const f of foes) { if (segDist(ow.x, ow.z, c.x, c.z, f.P.p.x, f.P.p.z) < 1.8) sc += 5; if (Math.hypot(f.P.p.x - c.x, f.P.p.z - c.z) < 2.5) sc += 2; }
@@ -3410,10 +3444,10 @@ function botDefend(a, mates, foes) {
       // Stay goal-side of the runner while shading the lane for a cutback.
       const dz=C.z-O.z, dx=C.x-O.x, lane=Math.hypot(dx,dz)||1;
       const danger=1-THREE.MathUtils.smoothstep(gl,4,13);
-      const shade=Math.min(lane*.26,1.35)*(1-.55*danger);
-      tx=O.x+other.P.v.x*.26+gx/gl*(1.15+.45*danger)+dx/lane*shade;
-      tz=O.z+other.P.v.z*.26+gz/gl*(1.15+.45*danger)+dz/lane*shade;
-      const help=(1-THREE.MathUtils.smoothstep(cg,3,9))*(1-danger)*.74;
+      const shade=Math.min(lane*.26,1.35)*(1-.55*danger)*DIFF.shade, gap=1.15+(DIFF.gap-1.15)*(1-danger); // у ворот держит плотно на любой сложности
+      tx=O.x+other.P.v.x*.26+gx/gl*(gap+.45*danger)+dx/lane*shade;
+      tz=O.z+other.P.v.z*.26+gz/gl*(gap+.45*danger)+dz/lane*shade;
+      const help=(1-THREE.MathUtils.smoothstep(cg,3,9))*(1-danger)*(.3+.44*DIFF.shade);
       tx+=(C.x*.6-tx)*help; tz+=(C.z+(G.z-C.z)*.36-tz)*help;
     } else if (cg > 0 && cg < AI.cover) { const k = Math.min(1, (AI.cover - cg) / 8), bx = C.x + ((G.x - C.x) / cg) * Math.min(3.5, cg * 0.45), bz = C.z + ((G.z - C.z) / cg) * Math.min(3.5, cg * 0.45); tx += (bx - tx) * k; tz += (bz - tz) * k; }
     ai.tx = clampX(tx, 1); ai.tz = clampZ(tz, 1.5); ai.sprint = Math.hypot(ai.tx - P.p.x, ai.tz - P.p.z) > 5;
