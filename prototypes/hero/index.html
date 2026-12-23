@@ -17,7 +17,7 @@
   .hud .goal span { font: 800 13px var(--f); color: #cfe0ff; }
   .hud .x { pointer-events: auto; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; font: 800 18px var(--f); }
   .tip { position: fixed; left: 50%; bottom: calc(var(--sb) + 22px); z-index: 3; transform: translateX(-50%); padding: 10px 16px; border-radius: 14px; background: rgba(4,10,24,.7); font: 800 15px var(--f); white-space: nowrap; pointer-events: none; transition: opacity .3s; }
-  .flash { position: fixed; left: 50%; top: 38%; z-index: 4; transform: translate(-50%, -50%) scale(.5); font: italic 900 min(64px, 14.5vw) var(--f); text-transform: uppercase; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.5), 0 0 30px var(--c, #c6ff3d); opacity: 0; pointer-events: none; }
+  .flash { position: fixed; left: 50%; top: 56%; z-index: 4; transform: translate(-50%, -50%) scale(.5); font: italic 900 min(64px, 14.5vw) var(--f); text-transform: uppercase; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.5), 0 0 30px var(--c, #c6ff3d); opacity: 0; pointer-events: none; }
   .confetti { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
   body.poster :is(.hud, .tip) { display: none !important; }
   .card p .goalrow { display: block; text-align: left; margin: 3px auto; width: max-content; font: 800 15px var(--f); color: #9fb2cc; } .card p .goalrow.ok { color: #c6ff3d; }
@@ -83,7 +83,7 @@
 </head>
 <body>
 <canvas id="gl"></canvas><canvas id="ink"></canvas>
-<div class="hud"><a class="x" id="home" href="../../index.html" aria-label="В игру" style="display:grid;place-items:center;text-decoration:none">‹</a><span class="lv" id="lvn">1</span><span class="goal"><b id="lvt">—</b><span id="lvd"></span></span><button class="x" id="toMap" aria-label="Уровни">☰</button></div>
+<div class="hud"><a class="x" id="home" href="../../index.html" aria-label="В игру" style="display:grid;place-items:center;text-decoration:none">‹</a><span class="lv" id="lvn">1</span><span class="goal"><b id="lvt">—</b><span id="lvd" hidden></span></span><button class="x" id="toMap" aria-label="Уровни">☰</button></div>
 <div class="tip" id="tip">Веди пальцем от мяча</div>
 <div class="side"><button id="cam0" aria-label="Вернуть камеру"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5"/></svg></button><button id="lob" aria-label="Высота паса"><svg viewBox="0 0 24 24"><path class="lo" d="M3 17h17m-5-5 5 5-5 5"/><path class="hi" d="M3 19C6 6 15 4 20 13m1-6-1 6.4-6-1.6"/></svg><b>Низом</b></button></div>
 <div class="miss" id="miss"><h3 id="miss-t"></h3><p id="miss-d"></p><div class="btns"><button class="btn" id="miss-a">Сначала</button><button class="btn lime" id="miss-b">Назад на пас</button></div><small id="miss-n">После возврата можно взять две звезды из трёх</small></div>
@@ -96,6 +96,6 @@
 <script src="../../js/playerkit.js?v=20261220-face2"></script>
 <script src="../../js/arena3d.js?v=20261220-h2"></script>
 <script src="../../js/storydata.js?v=20261223-p1"></script>
-<script src="hero.js?v=20261223-p1"></script>
+<script src="hero.js?v=20261224-p2"></script>
 </body>
 </html>
