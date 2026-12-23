@@ -200,6 +200,8 @@
     const clips = {}, hit = {};
     const add = (name, from, axes) => { const c = src(from); if (c) { clips[name] = inPlace(c, axes); clips[name].name = name; } return c; };
     add('idle', 'soccer_idle', [0, 1]); add('gk_idle', 'goalkeeper_idle', [0, 1]) || add('gk_idle', 'soccer_idle', [0, 1]);
+    // стойки: у каждого своя, время от времени меняются (раньше все стоящие играли одну запись с одного кадра)
+    add('idle2', 'offensive_idle', [0, 1]); add('ready', 'goalkeeper_idle_2', [0, 1]); add('ready2', 'goalkeeper_idle', [0, 1]); add('ask', 'goalkeeper_directing_2', [0, 1]);
     const st = add('strike', 'strike_foward_jog', [0, 1]); if (st) hit.strike = { t: 0.48, d: fwd(st, 0.48) };
     add('pass', 'kick_soccerball_2', [0, 1]); hit.pass = { t: 0.3 }; hit.strike = hit.strike || { t: 0.48 };
     add('receive', 'receive_soccerball', [0, 1]); add('jog', 'jog_forward', [0, 1]); add('slide', 'soccer_tackle', [0, 1, 2]) || add('slide', 'soccer_tackle_2', [0, 1, 2]);
@@ -226,11 +228,18 @@
   // включить движение: плавный переход от прежнего; once — после конца вернуться к стойке
   function anim(p, name, { loop = false, fade = 0.15, at = 0, speed = 1 } = {}) {
     if (SIM) return null;
-    const mx = p.userData.mixer; if (!mx || !C.clips[name]) return null;
+    const mx = p.userData.mixer; if (mx && name === 'idle') { name = pickIdle(p); const T = C.clips[name].duration; if (!at) at = Math.random() * T * 0.9; speed *= 0.88 + Math.random() * 0.24; } else if (mx && name === 'jog' && !at) at = Math.random() * C.clips.jog.duration;
+    if (!mx || !C.clips[name]) return null;
     const A = p.userData.act[name] || (p.userData.act[name] = mx.clipAction(C.clips[name]));
     const prev = p.userData.cur; A.reset(); A.time = at; A.timeScale = speed; A.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); A.clampWhenFinished = true; A.enabled = true; A.play();
     if (prev && prev !== A) { if (fade) prev.crossFadeTo(A, fade, false); else prev.stop(); }
     p.userData.cur = A; p.userData.back = loop ? 0 : (C.clips[name].duration - at) / speed; return A;
+  }
+  // какая стойка сейчас: с мячом — спокойная, соперник — пригнулся и ждёт, партнёр — иногда поднимает руку и просит мяч
+  const IDLES = { us: ['idle', 'idle2', 'idle2', 'ask'], them: ['ready', 'ready2', 'idle2', 'ready'], hold: ['idle2'] };
+  function pickIdle(p) {
+    const u = p.userData, L_ = (u.team === 'them' ? IDLES.them : us[holder] === p ? IDLES.hold : IDLES.us).filter((n) => C.clips[n]), busy = [...us, ...them].filter((o) => o !== p).map((o) => o.userData.idle);
+    const list = L_.filter((n) => n !== u.idle && !(n === 'ask' && busy.includes('ask'))); u.idle = (list.length ? list : L_.length ? L_ : ['idle'])[Math.floor(Math.random() * (list.length || L_.length || 1))]; u.idleT = 4 + Math.random() * 5; return u.idle;
   }
   const idleOf = (p) => (p.userData.team === 'gk' ? 'gk_idle' : 'idle');
   const play = (p, n, o) => (C ? anim(p, n, o) : null);
@@ -344,6 +353,7 @@
     if (u.back > 0) return; // разовое движение (подкат, приём) не перебиваем
     if (s > 0.7) turn(p, Math.atan2(v.x, v.z), 1 - Math.exp(-dt * 11)); else { const t = p === us[holder] ? vt.set(p.position.x * 0.5, 0, -4) : ball.position; turn(p, Math.atan2(t.x - p.position.x, t.z - p.position.z), 1 - Math.exp(-dt * 6)); }
     const mode = s > (u.mode === 'jog' ? 0.35 : 0.8) ? 'jog' : 'idle'; if (mode !== u.mode) { u.mode = mode; play(p, mode, { loop: true, fade: 0.2 }); }
+    else if (mode === 'idle' && u.idle && (u.idleT -= dt) <= 0) { if (p === us[holder] && u.idle === 'idle2') u.idleT = 9; else play(p, 'idle', { loop: true, fade: 0.5 }); }
     if (mode === 'jog' && u.cur) u.cur.timeScale = clamp(s / 3, 0.7, 2.2);
   }
   function moveTick(dt) {

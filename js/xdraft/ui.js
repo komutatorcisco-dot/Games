@@ -224,6 +224,13 @@ const XDraft = (() => {
     return typeof Cards !== 'undefined' ? Cards.html(c, { w: 132 }) : `<div class="xc big ${c.rar}"><b class="xc-r">${p.r}</b><small>${c.pos}</small>${faceImg(p)}<span class="xc-n">${esc(surname(p.name))}</span></div>`;
   }
   // карточка-щит как в FUT: цвет — редкость, слева рейтинг/позиция/флаг/клуб, справа лицо, снизу фамилия
+  // ширина карточки считается от экрана: на поле, на скамейке, в ряду из пяти и крупно (уменьшать её стилями нельзя — собрана целиком)
+  function cardW(zone, big) {
+    const W = Math.min(window.innerWidth || 390, 560), H = window.innerHeight || 844;
+    if (big) return Math.round(Math.min(W * 0.62, H * (H < 720 ? 0.235 : 0.3), 260));
+    if (zone === 'pick') return Math.floor((W - 28 - 24) / 5 - 6);
+    return Math.round(zone === 'xi' ? W * 0.15 : 64);
+  }
   function mini(p, opts) {
     const { slotPos, ch, sys, idx, zone, big } = opts;
     const cap = zone === 'xi' && A() && A().captSlot === idx;
@@ -238,7 +245,7 @@ const XDraft = (() => {
     }
     // карточка игрока драфта — та же, что в коллекции (редкость, лицо, клуб, флаг); позиция — слота, если игрок в нём стоит
     const card = typeof Cards !== 'undefined' && Cards.get(p.name);
-    if (card) return `<button class="fu cardmode ${off ? 'off' : ''} ${big ? 'big' : ''}" data-z="${zone}" data-i="${idx}">${Cards.html({ ...card, r: p.r, pos: XD.RU[slotPos || p.pos[0]] }, { w: big ? 160 : 96 })}${cap ? '<i class="fu-c">C</i>' : ''}</button>${chem}`;
+    if (card) return `<button class="fu cardmode ${off ? 'off' : ''} ${big ? 'big' : ''}" style="--cw:${cardW(zone, big)}px" data-z="${zone}" data-i="${idx}">${Cards.html({ ...card, r: p.r, pos: XD.RU[slotPos || p.pos[0]] }, { w: cardW(zone, big) })}${cap ? '<i class="fu-c">C</i>' : ''}</button>${chem}${zone === 'pick' ? '' : `<em class="fu-nm">${esc(surname(p.name))}</em>`}`;
     return `<button class="fu ${p.icon ? 'legend' : rarOf(p.r)} ${off ? 'off' : ''} ${big ? 'big' : ''}" data-z="${zone}" data-i="${idx}">
       <span class="fu-l"><b>${p.r}</b><small>${XD.RU[slotPos || p.pos[0]]}</small><em>${p.flag}</em>${cr ? `<img src="img/clubs/${cr}" alt="">` : ''}</span>
       ${p.face ? `<img class="fu-f" src="${faceSrc(p.face)}" alt="${esc(p.name)}">` : '<span class="fu-sil"></span>'}

@@ -106,10 +106,10 @@ function offBalance(P, sv) {
 function spreadShot(sv, sd, pw = 0) { if (!sd) return sv; const a = gauss() * sd, c = Math.cos(a), sn = Math.sin(a), x = sv.v.x, z = sv.v.z; sv.v.x = x * c + z * sn; sv.v.z = -x * sn + z * c; if (pw) { const m = 1 + gauss() * pw; sv.v.x *= m; sv.v.z *= m; } return sv; }
 // 3 на 3 и 4 на 4 (2.11) — маленькое поле и средние ворота 5×2 м, как в мини-футболе; 5+ — полное поле 105×68
 const SMALL = Q.get('big') !== '1' && (!MATCH_ON || NSIDE <= 4); // всё — на маленьком поле и со средними воротами (2.11); ?big=1 — старое большое
-const MATCH = SMALL ? { L: NSIDE === 4 ? 48 : 42, HW: NSIDE === 4 ? 15 : 13, N: NSIDE, time: Math.max(30, Math.min(900, Number(Q.get('mt')) || 120)) } // матч — 2 минуты (2.11)
+const MATCH = SMALL ? { L: NSIDE === 4 ? 48 : MATCH_ON ? 36 : 42, HW: NSIDE === 4 ? 15 : MATCH_ON ? 11 : 13, N: NSIDE, time: Math.max(30, Math.min(900, Number(Q.get('mt')) || 120)) } // матч — 2 минуты (2.11)
   : { L: 105, HW: 34, N: NSIDE, time: Math.max(30, Math.min(900, Number(Q.get('mt')) || (NSIDE > 3 ? 300 : 180))) };
 // разметка: штрафная [полуширина, глубина], вратарская, точка пенальти, дуга, центральный круг
-const MK = SMALL ? { box: [7.5, 7], area: [3.8, 2.5], spot: 7, arc: 0, circle: 4 } : { box: [20.16, 16.5], area: [9.16, 5.5], spot: 11, arc: 9.15, circle: 9.15 };
+const MK = SMALL ? { box: MATCH_ON && NSIDE === 3 ? [6.5, 6] : [7.5, 7], area: [3.8, 2.5], spot: 7, arc: 0, circle: MATCH_ON && NSIDE === 3 ? 3.4 : 4 } : { box: [20.16, 16.5], area: [9.16, 5.5], spot: 11, arc: 9.15, circle: 9.15 };
 const NIGHT = Q.get('night') === '1'; // по умолчанию — дневной матч
 const SHOTS = 5, G = 9.81, R = 0.11, GW = SMALL ? 2.5 : 3.66, GH = SMALL ? 2.0 : 2.44; // GW — полуширина ворот
 let NET_D = 1.5, NET_TOP = 1.5; // глубина сетки внизу и под крышей (ворота-модель — ровная коробка 1,5 м)
@@ -1180,7 +1180,7 @@ function play(pl, name, { t = 0, loop = false, fade = 0.25, speed = 1, hold = In
   const a = pl.mixer.clipAction(variant(mirror ? name + '_L' : name, fx, fz, name.startsWith('h_') ? 1 : pl.hs || 1)); // h_ — записано на своём скелете
   a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; a.timeScale = speed; a.time = t; a.setEffectiveWeight(1);
   if (pl.name === 'loco' && pl.loco) { // из смешанного бега: гасим обе записи (и незавершённый прошлый переход)
-    const o = pl.loco; for (const x of new Set([o.idle, o.jog, o.prev, o.drib, o.dribL, ...(o.dirs || []).map((d) => d.a), ...(o.run || []).map((r) => r.a)])) if (x && x !== a) { if (fade > 0) x.fadeOut(fade); else x.stop(); }
+    const o = pl.loco; for (const x of new Set([o.idle, ...(o.idles || []), o.jog, o.prev, o.drib, o.dribL, ...(o.dirs || []).map((d) => d.a), ...(o.run || []).map((r) => r.a)])) if (x && x !== a) { if (fade > 0) x.fadeOut(fade); else x.stop(); }
     o.prev = null; if (fade > 0) a.fadeIn(fade);
   } else if (pl.act && pl.act !== a && fade > 0) a.crossFadeFrom(pl.act, fade, false); else if (pl.act && pl.act !== a) pl.act.stop();
   a.play(); Object.assign(pl, { act: a, name, hold, lock, lift, t0: t, t, follow });
@@ -1215,25 +1215,39 @@ function mirrorClip(c, name) {
     return u; });
   return new THREE.AnimationClip(name, c.duration, tracks);
 }
+// стойки на месте: у каждого своя, со своей фазой и скоростью, раз в несколько секунд — другая (раньше все стояли одинаково)
+const IDLE_SET = [['idle', 'soccer_idle', 'goalkeeper_idle_2'], ['goalkeeper_idle_2', 'idle', 'goalkeeper_idle']]; // наши, соперники
+function idleInit(pl, L) {
+  const me = actors().find((a) => a.pl === pl), set = pl.own ? ['idle'] : IDLE_SET[me && me.team === 1 ? 1 : 0]; // своя модель — только проверенная под неё запись
+  L.idles = set.map((n) => (n === 'idle' ? L.idle : pl.mixer.clipAction(variant(n, 1, 1, pl.hs || 1)))); L.idN = Math.floor(Math.random() * set.length); L.idT = 3 + Math.random() * 5; L.idW = L.idles.map((_, i) => (i === L.idN ? 1 : 0));
+}
+function idleStart(L) { L.idles.forEach((a) => { a.time = Math.random() * a.getClip().duration; a.timeScale = 0.86 + Math.random() * 0.28; }); }
+function idleTick(L, dt, k0) {
+  L.idT -= dt; if (L.idT <= 0) { L.idT = 4 + Math.random() * 5; if (L.idles.length > 1) L.idN = (L.idN + 1 + Math.floor(Math.random() * (L.idles.length - 1))) % L.idles.length; }
+  const k = 1 - Math.exp(-dt * 5); let sum = 0; L.idW = L.idW.map((w, i) => { const v = w + ((i === L.idN ? 1 : 0) - w) * k; sum += v; return v; });
+  L.idles.forEach((a, i) => a.setEffectiveWeight(k0 * L.idW[i] / sum));
+}
 function loco(pl, sp, dt, P) {
   const hs = pl.hs || 1, L = pl.loco || (pl.loco = { idle: pl.mixer.clipAction(variant('idle', 1, 1, hs)), jog: pl.mixer.clipAction(variant('jog', 1, 1, hs)), dirs: null, f: 1, prev: null, ph: 0 });
   if (MATCH_ON && !L.dirs) L.dirs = LOCO8.map(([n, ang, mo, mb, ph]) => ({ a: n === 'jog' ? L.jog : pl.mixer.clipAction(variant(n, 1, 1, hs)), ang: ang * Math.PI / 180, m: pl.own ? mo : mb, off: ph - LOCO8[0][4], w: 0 }));
+  if (MATCH_ON && !L.idles) idleInit(pl, L);
   if (pl.own && heroDrib && !L.drib) { L.drib = pl.mixer.clipAction(heroDrib); L.dw = 0; // своя модель: ведение мяча — своя запись
     if (!heroDribL) heroDribL = mirrorClip(heroDrib, 'dribble_left'); L.dribL = pl.mixer.clipAction(heroDribL); } // и её зеркало — ведение левой
   if (pl.own && heroMoves && !L.run) L.run = RUN_CLIPS.map(([n, m, off]) => ({ a: pl.mixer.clipAction(heroMoves[n]), m, off })); // своя модель: быстрый бег и рывок
-  const all = (L.dirs ? [L.idle, ...L.dirs.map((d) => d.a)] : [L.idle, L.jog]).concat(L.drib ? [L.drib, L.dribL] : [], L.run ? L.run.map((r) => r.a) : []);
+  const all = (L.dirs ? [L.idle, ...L.dirs.map((d) => d.a)] : [L.idle, L.jog]).concat(L.idles ? L.idles.filter((a) => a !== L.idle) : [], L.drib ? [L.drib, L.dribL] : [], L.run ? L.run.map((r) => r.a) : []);
   if (pl.name !== 'loco') {
     // было движение из самого бега (например, стойка после розыгрыша) — без нарастания: иначе на 0,3 с сквозь вес
     // проступала поза покоя скелета (у своей модели она «в газоне»)
     L.prev = all.includes(pl.act) ? null : pl.act; L.f = L.prev ? 0 : 1;
     for (const a of all) { a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); a.setEffectiveWeight(0); }
+    if (L.idles) idleStart(L);
     Object.assign(pl, { name: 'loco', act: L.jog, hold: Infinity, lock: null, lift: 0, follow: true });
   }
   // Recover faster after passing while preserving the previous pose at the blend boundary.
   const blendTime = smallMatch() && L.prev && L.prev.getClip().name.toLowerCase().includes('pass') ? 0.18 : 0.3;
   L.f = Math.min(1, L.f + dt / blendTime);
   const w = THREE.MathUtils.smoothstep(sp, 0.3, 1.9);
-  L.idle.setEffectiveWeight((1 - w) * L.f);
+  if (L.idles) idleTick(L, dt, (1 - w) * L.f); else L.idle.setEffectiveWeight((1 - w) * L.f);
   if (L.prev && !all.includes(L.prev)) { L.prev.setEffectiveWeight(1 - L.f); if (L.f >= 1) { L.prev.stop(); L.prev = null; } }
   // ведение (своя модель, мяч у ноги, бежит): плавно переходит с бега на запись ведения
   // на рывке с мячом (быстрее 4 м/с) — не ведение в два раза быстрее (семенит), а настоящий бег и рывок: мяч толкает вперёд
@@ -2741,7 +2755,7 @@ const NO_RENDER = Q.get('trace') === '1' && Q.get('nr') === '1'; // провер
 const MT = { score: [0, 0], clock: 0, st: 'play', stT: 0, last: 0, next: null, restart: null, gkHold: null, kickTeam: 0, paused: false, shown: '' };
 // мерки ИИ: маленькое поле 42×26 м в 2,5 раза короче большого — раньше боты считали по большому (удар с 22 м, партнёр
 // в 14 м вбок за бровкой, угол ворот большого размера) и почти не пасовали
-const AI = { think: 0.2, shootD: SMALL ? 17 : 22, tackleD: 1.15, tackleCd: 1.2, keepAway: SMALL ? 5 : 9.15, passMin: SMALL ? 3.5 : 5, open: SMALL ? 1.25 : 1.6, hold: SMALL ? 0.8 : 1.6, sup: SMALL ? 8 : 12, aimIn: SMALL ? 0.5 : 1.2, noiseK: SMALL ? 0.62 : 1, cover: SMALL ? 15 : 24, back: SMALL ? 13 : 20 };
+const AI = { think: 0.2, shootD: MATCH_ON && NSIDE === 3 ? 12.5 : SMALL ? 17 : 22, tackleD: 1.15, tackleCd: 1.2, keepAway: SMALL ? 5 : 9.15, passMin: SMALL ? 3.5 : 5, open: SMALL ? 1.25 : 1.6, hold: SMALL ? 0.8 : 1.6, sup: SMALL ? 8 : 12, aimIn: SMALL ? 0.5 : 1.2, noiseK: SMALL ? 0.62 : 1, cover: SMALL ? 15 : 24, back: SMALL ? 13 : 20 };
 // сложность соперников (?diff=0|1|2, выбирается в хабе): как часто думают, как охотно отбирают, как точно и часто бьют,
 // насколько быстрее бегают, как реагирует их вратарь. Наши боты — всегда «средние».
 // 3 на 3: gap — сколько метров второй защитник оставляет нашему партнёру, shade — насколько он встаёт на линию паса (0…1).
@@ -3305,7 +3319,7 @@ function fireBotStrike(a) {
   if (ok) { kicked(s.pw); MT.last = a.team; MT.kicker = a.pl; statShot(a.team); }
 }
 // без мяча, мяч у своих: открыться — точка сбоку/впереди владельца, не на линии паса за соперником, не в ногах у владельца
-const SPOTS = SMALL ? [[-7, 5], [7, 5], [-8, 0.5], [8, 0.5], [-5.5, -5], [5.5, -5], [-4, 9], [4, 9]] : [[-10, 8], [10, 8], [-14, 1], [14, 1], [-9, -6], [9, -6], [-5, 14], [5, 14]]; // поле полное — открываются шире
+const SPOTS = MATCH_ON && NSIDE === 3 ? [[-6, 4.5], [6, 4.5], [-7, 0.5], [7, 0.5], [-5, -4.5], [5, -4.5], [-3.5, 7.5], [3.5, 7.5]] : SMALL ? [[-7, 5], [7, 5], [-8, 0.5], [8, 0.5], [-5.5, -5], [5.5, -5], [-4, 9], [4, 9]] : [[-10, 8], [10, 8], [-14, 1], [14, 1], [-9, -6], [9, -6], [-5, 14], [5, 14]]; // поле полное — открываются шире
 // 3 на 3: где открыться нашему партнёру. Перебираем точки вокруг владельца и берём ту, куда пас дойдёт: линия не закрыта
 // (соперники — там, где будут через 0,3 с), рядом никого, не вплотную к владельцу, лучше впереди и недалеко бежать.
 function openSpot(P, own, ov, foes, fz, keep, wall) {
@@ -4720,6 +4734,8 @@ if (TRACE) window.__ball = (x, z, vx = 0, vz = 0) => { if (B.state === 'owned' |
     GK.push({ pl: wall[wall.length - 1], S: { st: 'pos', t: 0, v: new THREE.Vector3(), want: '', wantT: 0 }, kick: null });
     Object.assign(BP.CFG.keeper, { reaction: 0.18, reactionJitter: 0.08, diveReach: 2.8, diveTime: 0.52 }); GK[0].kc = Object.assign({}, DIFF.gk);
     GK[1].kc = gkFromCard(LINEUP[NSIDE - 1]);
+    // 3 на 3: бьют с 6–12 м, времени на прыжок меньше — вратари быстрее читают удар и прыгают резче (иначе залетало 8 из 10 в створ)
+    if (NSIDE === 3 && SMALL) GK.forEach((g) => { if (!g || !g.kc) return; g.kc.reaction *= 0.62; g.kc.reactionJitter = 0.05; g.kc.diveTime = 0.44; g.kc.diveReach += 0.2; g.kc.readError *= 0.75; });
     BP.CFG.player.bounds = { x: MATCH.HW + 1, zMin: 0.25, zMax: MATCH.L - 0.25 };
     $('.modes').style.display = 'none';
   }
