@@ -65,12 +65,12 @@ const FCM = (() => {
   // меню снизу: Команда · События · [Главная] · Задания · Магазин — главная по центру, как кнопка «домой»
   // 22.12 (решение пользователя): три режима — своими вкладками: «Клуб» (состав, матчи, коллекция, рынок) · «История» ·
   // Главная · «Мини-игры» · «Магазин». Задания, события и лига — значками на главной.
-  const TITLE = { team: 'Клуб', match: 'Матчи', div: 'Дивизионы', coll: 'Коллекция', market: 'Рынок', story: 'История', modes: 'Мини-игры', events: 'События', quests: 'Задания', store: 'Магазин', league: 'Лига канала' };
-  const BACK = { div: 'match', match: 'team', coll: 'team', market: 'team' };
-  const GROUP = { team: 'team', match: 'team', div: 'team', coll: 'team', market: 'team', sbc: 'team', story: 'story', play: 'play', events: 'play', quests: 'play', league: 'play', board: 'play', modes: 'modes', store: 'store' };
+  const TITLE = { team: 'Клуб', match: 'Матчи', div: 'Дивизионы', coll: 'Коллекция', market: 'Рынок', story: 'История', modes: 'Мини-игры', events: 'События', quests: 'Задания', store: 'Магазин', league: 'Лига канала', career: 'Карьера' };
+  const BACK = { div: 'match', career: 'match', match: 'team', coll: 'team', market: 'team' };
+  const GROUP = { team: 'team', match: 'team', div: 'team', coll: 'team', market: 'team', sbc: 'team', career: 'team', story: 'story', play: 'play', events: 'play', quests: 'play', league: 'play', board: 'play', modes: 'modes', store: 'store' };
   const CLUB = [['team', 'Состав'], ['match', 'Матчи'], ['coll', 'Коллекция'], ...(ECON.market.on ? [['market', 'Рынок']] : [])];
   const dvPrize = () => { try { return !!Division.S().prize; } catch (e) { return false; } };
-  function clubNav() { if (GROUP[tab] !== 'team' || HOST[tab] || focusI >= 0 || swapI >= 0) return ''; const on = tab === 'div' ? 'match' : tab;
+  function clubNav() { if (GROUP[tab] !== 'team' || HOST[tab] || focusI >= 0 || swapI >= 0) return ''; const on = tab === 'div' ? 'match' : tab; if (tab === 'career') return '';
     return `<div class="fm-clubnav">${CLUB.map(([id, t]) => `<button class="${id === on ? 'on' : ''}" data-fm-tab="${id}">${t}${id === 'match' && dvPrize() ? '<em class="fm-dot"></em>' : ''}</button>`).join('')}</div>`; }
   function nav() {
     const L = [['team', 'Клуб'], ['story', 'История'], ['play', 'Главная'], ['modes', 'Мини-игры'], ['store', 'Магазин']], g = GROUP[tab] || 'play';
@@ -295,7 +295,7 @@ const FCM = (() => {
   // «Клуб → Матчи»: дивизион крупно, ниже остальные футбольные режимы
   function match() {
     let D = null; try { D = dvBar(); } catch (e) { D = null; }
-    return `<div class="mt">${D ? `<section class="mt-dv"><button class="mt-em" data-fm-tab="div" aria-label="Дивизионы">${dvBadge(D.i, true)}</button><div><b>${esc(Division.name(D.i))}</b><span class="hm-bar"><i style="width:${D.pct}%"></i></span><em>${D.nx ? `${D.s.pts} / ${D.nx}` : `${D.s.pts}`} очков</em></div>
+    return `<div class="mt">${typeof CMode !== 'undefined' ? CMode.tile() : ''}${D ? `<section class="mt-dv"><button class="mt-em" data-fm-tab="div" aria-label="Дивизионы">${dvBadge(D.i, true)}</button><div><b>${esc(Division.name(D.i))}</b><span class="hm-bar"><i style="width:${D.pct}%"></i></span><em>${D.nx ? `${D.s.pts} / ${D.nx}` : `${D.s.pts}`} очков</em></div>
         ${D.s.prize ? '<button class="fm-btn gold mt-pr" data-fm-tab="div">Забрать награду недели</button>' : ''}<button class="fm-btn" data-fm-tab="div">Дивизионы</button><button class="fm-btn gold" data-dv-play>Играть</button></section>` : ''}
       <div class="fm-plates">${PLATES.filter((x) => !x.cat && !/hero|"3"/.test(x.go)).map(plate).join('')}</div></div>`;
   }
@@ -936,7 +936,7 @@ const FCM = (() => {
     if (tab === 'play' && typeof Division !== 'undefined' && Division.S().last && !Division.S().last.seen) tab = 'div'; // после матча дивизиона — сразу итог
     park();
     if (tab === 'team' && root && root.dataset.view !== 'team') { focusI = -1; swapI = -1; } // 23.11: вход в «Команду» — всегда весь состав (камера тоже на общем виде)
-    const body = HOST[tab] ? `<div class="fm-host fm-host-${tab}"></div>` : { play, team, match, story: () => Story.view(), events, quests, store, coll, modes, div: divView, league: leagueView, market: () => Market.render() }[tab]();
+    const body = HOST[tab] ? `<div class="fm-host fm-host-${tab}"></div>` : { play, team, match, story: () => Story.view(), career: () => CMode.render(), events, quests, store, coll, modes, div: divView, league: leagueView, market: () => Market.render() }[tab]();
     const entering = tab === 'team' && root.dataset.view !== 'team';
     root.dataset.view = tab;
     const oldTrk = root.querySelector('.ps2-track'), keepX = oldTrk && root.dataset.view === tab ? oldTrk.scrollLeft : null;
@@ -954,7 +954,7 @@ const FCM = (() => {
     // вход в «Команду» (5.11): камера сразу на поле (без наезда), карточки — сразу, с коротким появлением
     // 22.11: карточки ждут, пока сцена отрисуется (первые кадры после входа телефон занят 3D), и только потом выпрыгивают по очереди —
     // иначе анимация пролетала за время этих кадров и состав просто «появлялся»
-    if (bg3) { bg3.view({ market: 'store', story: 'quests', match: 'play', modes: 'events' }[tab] || tab, entering); bg3.onFrame = tab === 'team' ? placeCards : null; syncMen(); placeCards(); }
+    if (bg3) { bg3.view({ market: 'store', story: 'quests', match: 'play', modes: 'events', career: 'events' }[tab] || tab, entering); bg3.onFrame = tab === 'team' ? placeCards : null; syncMen(); placeCards(); }
     // 23.11 (переписано): появление состава — Web Animations прямо на каждой карточке (видеокарта, 60 кадров), без классов и CSS-таймеров.
     // Карточки скрыты первые 90 мс (пока экран собирается и встают позиции), затем волной от дальних к ближним:
     // опускаются сверху с прозрачности, чуть «пружинят» и садятся на место.
@@ -1016,6 +1016,7 @@ const FCM = (() => {
     root.addEventListener('click', (e) => {
       if (typeof Story !== 'undefined' && Story.click(e, render)) return;
       { const gx = e.target.closest('[data-gx]'); if (gx) { Sound.play('tap'); const n = root.querySelector('#gx-' + gx.dataset.gx), m = root.querySelector('.fm-main'); if (n && m) m.scrollTo({ top: n.offsetTop - 6, behavior: 'smooth' }); return; } }
+      if (tab === 'career' && CMode.click(e, render)) { e.stopPropagation(); return; }
       if (tab === 'market' && Market.click(e)) return;
       if (tab === 'events' && sub.events === 'car' && typeof ClubPath !== 'undefined' && ClubPath.click(e, carGo, render)) return;
       if (e.target.closest('[data-fm-hback]')) { Sound.play('tap'); if (tab === 'sbc') { const b = document.getElementById('sbc-back'); if (b) b.click(); return; } tab = tab === 'myclub' ? 'play' : 'play'; Screens.current = 'hub'; return render(); }

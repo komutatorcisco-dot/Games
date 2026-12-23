@@ -40,7 +40,7 @@ const NSIDE = MATCH_ON ? Math.max(2, Math.min(11, Number(Q.get('n')) || 3)) : 3;
 const LINEUP = Array.from({ length: NSIDE }, (_, i) => i).map((i) => { const v = Q.get('p' + i); if (!v) return null; const a = v.split('|'); return { name: a[0].slice(0, 16), r: +a[1] || 65, st: a.slice(2, 8).map((x) => +x || 65), pos: a[8] || '', fx: a[9] !== undefined && a[9] !== '' ? +a[9] : null, fy: a[10] !== undefined && a[10] !== '' ? +a[10] : null, h: +a[11] || 0, num: +a[12] || 0 }; });
 // соперник из дивизиона (14.11): состав живого игрока ?q0…q(N−1) (вратарь последний), ?oname — его команда на табло
 const OPP = Array.from({ length: NSIDE }, (_, i) => i).map((i) => { const v = Q.get('q' + i); if (!v) return null; const a = v.split('|'); return { name: a[0].slice(0, 16), r: +a[1] || 65, st: a.slice(2, 8).map((x) => +x || 65), pos: a[8] || '' }; });
-const ONAME = (Q.get('oname') || '').slice(0, 18);
+const ONAME = (Q.get('oname') || '').slice(0, 18), UNAME = (Q.get('uname') || 'Джексоны').slice(0, 18); // uname — клуб карьеры тренера
 // место в схеме из «Моего состава» (x %, y % на схеме хаба: y = 93 — свои ворота, 16 — чужие) → [x м, глубина]
 const hxyOf = (c) => (c && c.fx !== null && c.fy !== null && NSIDE > 3 ? [((c.fx - 50) / 50) * MATCH.HW * 0.8, (100 - c.fy) / 100] : null);
 const k01 = (v) => Math.max(0, Math.min(1, ((v || 65) - 60) / 35)); // характеристика 60…95 → 0…1
@@ -2800,6 +2800,8 @@ function homeOf(a, attacking) {
 }
 // цвета — как в записи матча FC Mobile: мы — синие с жёлтыми гетрами, соперник — оранжевая футболка и чёрные шорты
 const KIT_US = { shirt: '#2357c9', shorts: '#2357c9', socks: '#f1c21b' }, KIT_THEM = { shirt: '#f0602a', shorts: '#1c1d22', socks: '#f0602a' }, KIT_GK2 = { shirt: '#2fbf71', shorts: '#1d2430', socks: '#2fbf71' };
+// карьера (24.12): цвета клубов ?ku=футболка-шорты и ?kt= для соперника
+[['ku', KIT_US], ['kt', KIT_THEM]].forEach(([k, kit]) => { const m = /^([0-9a-f]{6})-([0-9a-f]{6})$/i.exec(Q.get(k) || ''); if (m) Object.assign(kit, { shirt: '#' + m[1], shorts: '#' + m[2], socks: '#' + m[1] }); });
 const teamOf = (id) => (id === 'me' || id === 'mate' || id === 'gk2' || (typeof id === 'string' && id[0] === 't') ? 0 : 1); // наши: me, mate, t2…; соперники: o1…, gk
 const attackZ = (team) => (team === 0 ? 0 : MATCH.L); // ворота, которые атакует команда
 const ownZ = (team) => (team === 0 ? MATCH.L : 0);
@@ -3985,7 +3987,7 @@ function matchOver() {
   state = 'over'; MT.st = 'over'; cancelCharge(); btn.press = false; sfx.whistle(); setTimeout(sfx.whistle, 450);
   const [a, b] = MT.score;
   $('#endT').textContent = a > b ? 'Победа!' : a < b ? 'Поражение' : 'Ничья';
-  $('#endP').textContent = `Джексоны ${a} : ${b} Гости`;
+  $('#endP').textContent = `${UNAME} ${a} : ${b} ${ONAME || 'Гости'}`;
   $('#again').textContent = 'Реванш'; $('#end').classList.add('on'); matchHud(true);
   matchSummary();
   if (EMBED) { try { parent.postMessage({ jg: 'football-result', mode: 'match', score: MT.score.slice() }, location.origin); } catch (e) { /* без хаба */ } }
@@ -4001,7 +4003,7 @@ function matchSummary() {
   const rows = [['Владение', p0 + '%', 100 - p0 + '%', p0, 100 - p0], ['Удары', S.shots[0], S.shots[1]], ['В створ', S.on[0], S.on[1]], ['Передачи', S.passes[0], S.passes[1]],
     ['Точность передач', acc(0), acc(1), S.passes[0] ? (S.passOk[0] / S.passes[0]) * 100 : 0, S.passes[1] ? (S.passOk[1] / S.passes[1]) * 100 : 0], ['Отборы', S.tackles[0], S.tackles[1]], ['Угловые', S.corners[0], S.corners[1]], ['Фолы', S.fouls[0], S.fouls[1]], ['Жёлтые карточки', S.yellow[0], S.yellow[1]], ['Красные карточки', S.red[0], S.red[1]]];
   if (NSIDE > 3) rows.push(['Офсайды', S.off[0], S.off[1]]);
-  box.innerHTML = '<h3><span>Джексоны</span><span>Гости</span></h3>' + rows.map(([n, a, b, wa, wb]) => { const x = wa ?? +a, y = wb ?? +b, w = x + y > 0 ? (x / (x + y)) * 100 : 0;
+  box.innerHTML = `<h3><span>${UNAME.replace(/[<>&]/g, '')}</span><span>${(ONAME || 'Гости').replace(/[<>&]/g, '')}</span></h3>` + rows.map(([n, a, b, wa, wb]) => { const x = wa ?? +a, y = wb ?? +b, w = x + y > 0 ? (x / (x + y)) * 100 : 0;
     return `<div class="row"><span>${a}</span><i style="--w:${w.toFixed(0)}%"><em>${n}</em></i><span>${b}</span></div>`; }).join('');
 }
 let bannerT = 0;
@@ -4063,7 +4065,7 @@ function resetMatch() {
     mate: ours[0], allies: ours.slice(1), opp, meAI: { tkCd: 0, slowT: 0, tk: null, hxy: hxyOf(LINEUP[0]) } };
   run.mate.P.yaw = Math.PI;
   $('#end').classList.remove('on'); defShown = null;
-  $('#who').textContent = 'Джексоны'; $('#dots').textContent = ONAME || 'Гости';
+  $('#who').textContent = UNAME; $('#dots').textContent = ONAME || 'Гости';
   state = 'play'; celebrate = -1; if (MOM) momReset(); else kickoff(0, true); matchHud(true); matchButtons();
   $('#hint').textContent = 'Слева джойстик, справа кнопки. Держи «Удар», чтобы ударить сильнее';
   let seen = false; try { seen = localStorage.getItem('shot.match.hint1') === '1'; localStorage.setItem('shot.match.hint1', '1'); } catch (e) { /* без памяти */ }
