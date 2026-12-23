@@ -228,6 +228,7 @@ function smoothNoise(n = 128, cells = 8, seed = 7) { // плавный бесш�
 const pitchU = {};
 function pitchLook(tv) {
   if (!pitchU.gp) return; const P = LOOK.pitch, L = tv && TVL(), T = tv ? Object.assign({}, P, LOOK.pitchTV, L ? L.pitch : null) : P;
+  if(smallMatch()) Object.assign(T,{ stripeA:'#33753e',stripeB:'#488b46',stripeWidth:5.25,macro:.042,detail:.4,warm:.08,grain:.62 });
   pitchU.gp2.value.y = L ? L.paint : P.paint.match(/[\d.]+/g).map(Number)[3];
   pitchU.stripeA.value.set(T.stripeA); pitchU.stripeB.value.set(T.stripeB); pitchU.gp.value.set(T.stripeWidth, T.macro, T.detail, T.paintDetail); pitchU.gp2.value.z = T.far || 0; pitchU.gp3.value.set(T.soft || 0, T.grain || 0, T.warm || 0, T.grainK || 1);
 }
@@ -243,6 +244,7 @@ function tvLook() {
   ren.toneMappingExposure = L ? L.exposure : LOOK.exposure; scene.environmentIntensity = L ? L.env : LOOK.env; hemi.intensity = NIGHT ? 0.9 : L ? L.hemi : 0.18;
   if (!NIGHT) { key.color.set(L ? L.sun.color : LOOK.sun.color); key.intensity = L ? L.sun.intensity : LOOK.sun.intensity; }
   key.shadow.radius = L ? L.shadowRadius : LOOK.shadow.radius;
+  if(smallMatch() && !NIGHT){ hemi.intensity=.52; key.color.set('#fff2da'); }
   if (!training) training = buildTraining(scene, Object.assign({ aniso: Math.min(PQ.aniso, ren.capabilities.getMaxAnisotropy()) }, MATCH_ON ? { X: MATCH.HW + 7, Z0: -6.5, Z1: MATCH.L + 6.5, trees: [MATCH.HW + 45, -36, MATCH.L + 36] } : null));
   const tr = !!(L && L.envKind === 'training') && !MATCH_ON; if (training) training.visible = tr; if (STADIUM) STADIUM.group.visible = !tr; // матч — стадион с трибунами (как в FC Mobile), тренировка — база
 }
@@ -332,7 +334,18 @@ function netPanels(D, T, far) {
   const hex = (cx, cy) => { g.beginPath(); for (let k = 0; k <= 6; k++) { const an = (k * Math.PI) / 3; g.lineTo(cx + a * Math.cos(an), cy + a * Math.sin(an)); } g.stroke(); };
   for (const [cx, cy] of [[0, 0], [3 * a, 0], [0, h], [3 * a, h], [1.5 * a, h / 2], [1.5 * a, -h / 2], [1.5 * a, 1.5 * h]]) hex(cx, cy);
   const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8;
-  const CU = 0.27, CV = CU * (h / (3 * a)); // размер узора в метрах: соты ~9 см
+  let CU = 0.27, CV = CU * (h / (3 * a));
+  if (smallMatch()) {
+    // Mip-filtered square mesh. Opposite edges of each tile join without a seam.
+    c.width = c.height = 64;
+    g.clearRect(0,0,64,64);
+    for (const [width,colour] of [[8,'rgba(9,24,44,.50)'],[4.4,'#f3fcff']]) {
+      g.lineWidth=width; g.strokeStyle=colour; g.strokeRect(0,0,64,64);
+    }
+    tex.anisotropy=Math.min(2,ren.capabilities.getMaxAnisotropy());
+    tex.needsUpdate=true;
+    CU=2*GW/Math.round(2*GW/0.165); CV=GH/Math.round(GH/0.165);
+  } // размер узора в метрах: соты ~9 см
   const P = [], UV = [], I = [], V = (x, y, z) => new THREE.Vector3(x, y, z);
   // полотно по четырём углам (A — низ-лево, B — низ-право, C — верх-право, Dd — верх-лево), nu×nv клеток; sag — провисание внутрь
   const panel = (A, B, C, Dd, nu, nv, sag = 0) => {
@@ -354,7 +367,7 @@ function netPanels(D, T, far) {
   net.geo = new THREE.BufferGeometry(); net.geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); net.geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); net.geo.setIndex(I);
   net.pos = net.geo.attributes.position; net.base = Float32Array.from(P);
   const mat = new THREE.MeshBasicMaterial({ map: tex, color: LOOK.net.color, transparent: true, opacity: LOOK.net.panelOpacity, side: THREE.DoubleSide, depthWrite: false });
-  mat.forceSinglePass = true;
+  mat.forceSinglePass = true; if (smallMatch()) { mat.opacity=0.93; mat.color.set(0xffffff); }
   if (far) mat.onBeforeCompile = (sh) => { // дальняя сетка проявляется там, где ближняя (объёмная) исчезает
     sh.vertexShader = 'varying float vNetD;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vNetD = -mvPosition.z;');
     sh.fragmentShader = 'varying float vNetD;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', `diffuseColor.a *= smoothstep(${LOOK.net.fadeFrom.toFixed(1)}, ${LOOK.net.fadeTo.toFixed(1)}, vNetD);\n#include <alphatest_fragment>`);
@@ -379,7 +392,32 @@ function goalSimple() { // запасные ворота, если модель 
 }
 // ворота — модель romullus (Sketchfab, CC BY-SA 4.0), сетка облегчена gltfpack; колышется в шейдере от удара мяча
 const netU = { uHit: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 9)) } };
+function matchGoalFrame() {
+  // Nine supports and three front bars share a single draw call per goal.
+  const metal=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.48,metalness:0,emissive:0x394659});
+  const bars=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,12,1,true),metal,12);
+  const a=new THREE.Vector3(), b=a.clone(), mid=a.clone(), rot=new THREE.Quaternion(), matrix=new THREE.Matrix4();
+  let n=0;
+  function bar(x,y,z,X,Y,Z,r,color) {
+    a.set(x,y,z); b.set(X,Y,Z); mid.addVectors(a,b).multiplyScalar(.5);
+    const length=b.distanceTo(a); rot.setFromUnitVectors(AY,b.sub(a).normalize());
+    bars.setMatrixAt(n,matrix.compose(mid,rot,a.set(r,length,r)));bars.setColorAt(n++,new THREE.Color(color));
+  }
+  const r=.063, d=NET_D,t=NET_TOP;
+  for (const x of [-GW,GW]) {
+    bar(x,0,0,x,GH+.014,0,r,0xffffff);
+    bar(x,.026,0,x,.026,-d,.026,0xdbe5ed);
+    bar(x,0,-d,x,GH,-t,.021,0x8299af);
+    bar(x,GH,0,x,GH,-t,.024,0xb7cddd);
+    bar(x,GH-.34,0,x,GH,-.39,.018,0xd7e3ed);
+  }
+  bar(-GW-r,GH,0,GW+r,GH,0,r,0xffffff);
+  bar(-GW,.028,-d,GW,.028,-d,.028,0xdce9f5);
+  bars.count=n; bars.castShadow=true; scene.add(bars);
+  netPanels(d,t,false);
+}
 async function goalModel() {
+  if(smallMatch()) return matchGoalFrame();
   const g = (await loader.loadAsync('assets/goal.glb')).scene;
   g.traverse((o) => {
     if (!o.isMesh) return;
@@ -411,20 +449,37 @@ function netTick(dt) {
   net.hits.forEach((h) => (h.t += dt)); net.hits = net.hits.filter((h) => h.t < 1.6).slice(-4);
   netU.uHit.value.forEach((v, i) => { const h = net.hits[i]; if (h) v.set(h.x, h.y, h.a, h.t); else v.set(0, 0, 0, 9); });
   if (!net.pos) return;
-  const a = net.pos.array, b = net.base;
+  const dst=net.far?net.away:net.pos; const a = dst.array, b = net.base;
   for (let i = 0; i < a.length; i += 3) {
     let dz = 0;
     for (const h of net.hits) { const dx = b[i] - h.x, dy = b[i + 1] - h.y, w = Math.exp(-(dx * dx + dy * dy) / 0.9); dz += h.a * w * Math.exp(-h.t * 3) * Math.cos(h.t * 14); }
+    if(smallMatch()){
+      const edge=Math.min(GW-Math.abs(b[i]),b[i+1],GH-b[i+1]);
+      dz *= THREE.MathUtils.smoothstep(edge,0,.32) * THREE.MathUtils.smoothstep(-b[i+2],.1,NET_D);
+    }
     a[i + 2] = b[i + 2] - dz;
   }
-  net.pos.needsUpdate = true;
+  dst.needsUpdate = true;
 }
 
 // ---------- трибуны (stadium-lite.js) ----------
 let crowd = null, STADIUM = null;
 // смена качества на лету: разрешение, тени, «ворс» ткани, число людей, мелкие детали стадиона.
 // (Разрешение разметки газона и анизотропия выбираются при загрузке.)
+// Only lower the 3D buffer. HTML joystick, labels and hit testing keep CSS resolution.
+const mobileBudget={elapsed:0,count:0,slow:0,fast:0,scaled:false};
+function mobileStep(w,dt) {
+  if(!(dt>0 && dt<.25))return 0;
+  w.elapsed+=dt;w.count++;
+  if(w.elapsed<1.6)return 0;
+  const avg=w.elapsed/w.count; w.elapsed=w.count=0;
+  w.slow=avg>.036?w.slow+1:0; w.fast=avg<.023?w.fast+1:0;
+  if(!w.scaled && w.slow>=2){ w.scaled=true;w.fast=w.slow=0;return .84; }
+  if(w.scaled && w.fast>=5){ w.scaled=false;w.fast=w.slow=0;return 1; }
+  return 0;
+}
 function applyQuality(name) {
+  Object.assign(mobileBudget,{elapsed:0,count:0,slow:0,fast:0,scaled:false});
   QL = name; PQ = GFX.PROFILES[name];
   ren.setPixelRatio(Math.min(PQ.pixelRatio, devicePixelRatio)); ren.setSize(innerWidth, innerHeight);
   const recompile = ren.shadowMap.enabled !== PQ.shadows;
@@ -455,7 +510,10 @@ const CLIP = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 999)];
 function smallClip() { if (!SMALL) return; const yaw = (TV_CAMS[camKey()] && TV_CAMS[camKey()].yaw) || 0; // камера сбоку — убираем ближнюю боковую трибуну, сзади ворот — трибуну за спиной
   if (yaw > 60) CLIP[0].set(new THREE.Vector3(0, 0, -1), MATCH.L + 3); else CLIP[0].set(new THREE.Vector3(-1, 0, 0), MATCH.HW + 3); }
 function stadium() {
-  STADIUM = buildStadium(scene, { aniso: Math.min(PQ.aniso, ren.capabilities.getMaxAnisotropy()), ledBrightness: LOOK.led.brightness, ledSpeed: LOOK.led.speed });
+  STADIUM = buildStadium(scene, { aniso: Math.min(PQ.aniso, ren.capabilities.getMaxAnisotropy()), ledBrightness: LOOK.led.brightness * (smallMatch() ? .52 : 1), ledSpeed: LOOK.led.speed });
+  if(smallMatch()) STADIUM.group.traverse(o=>{
+    if(o.material?.isMeshLambertMaterial && o.material.map) o.material.color.set('#77879e');
+  });
   crowd = STADIUM.crowd; crowd.userData.U = STADIUM.U;
   STADIUM.setCrowd(PQ.crowd); STADIUM.setDetail(PQ.detail);
   // маленькое поле (3 на 3, 4 на 4): трибуны подвигаем к полю — стадион поменьше, без пустого газона вокруг
@@ -526,7 +584,31 @@ function blob(target, size) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ color: '#000000', alphaMap: blobTex, transparent: true, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.renderOrder = 1; scene.add(m); blobs.push({ m, target, size }); return m;
 }
+// Soft planted-foot occlusion, batched across all six players.
+let boots=null;
+function bootShadows(){
+  if(!boots){
+    boots=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+      new THREE.MeshBasicMaterial({color:0x07121c,transparent:true,alphaMap:blobTex,opacity:.88,depthWrite:false}),24);
+    boots.frustumCulled=false;boots.renderOrder=1;scene.add(boots);
+  }
+  let n=0;
+  for(const b of blobs){
+    if(!b.feet || !b.target.visible)continue;
+    if(PQ.blobs && n<24){const e=b.bone.matrixWorld.elements; bootMat.makeScale(1.38,1,.74).setPosition(e[12]-.26,.014,e[14]+.09); boots.setMatrixAt(n++,bootMat);}
+    for(const foot of b.feet){
+      if(!foot || n>=24)continue;
+      const e=foot.matrixWorld.elements, k=1-THREE.MathUtils.smoothstep(e[13],.08,.44);
+      if(k<.02)continue;
+      bootMat.makeScale(.48*k,1,.46*k).setPosition(e[12],.016,e[14]);
+      boots.setMatrixAt(n++,bootMat);
+    }
+  }
+  boots.count=n;boots.instanceMatrix.needsUpdate=true;
+}
+const bootMat=new THREE.Matrix4();
 function blobTick() {
+  if(smallMatch())bootShadows();
   // с настоящими тенями пятна под игроками не нужны (иначе двойное тёмное пятно); под мячом остаётся маленькая мягкая
   // «контактная» тень — она показывает, где мяч касается газона
   const contact = !PQ.blobs;
@@ -638,6 +720,7 @@ async function player(kit, mine = false) { // общая полная модел
   const hips = m.getObjectByName('Hips');
   Object.assign(blobs.find((x) => x.m === bl), { bone: hips, player: true }); // тень идёт за тазом: записанные движения двигают игрока сами
   const footL = m.getObjectByName('LeftFoot'), footR = m.getObjectByName('RightFoot'), toeL = m.getObjectByName('LeftToeBase'), toeR = m.getObjectByName('RightToeBase');
+  if(smallMatch())blobs.find(x=>x.m===bl).feet=[footL,footR];
   const body = ['LeftHand', 'RightHand', 'Spine2', 'Head'].map((n) => m.getObjectByName(n)); // чем вратарь касается мяча
   return { holder, model: m, kit, mixer: new THREE.AnimationMixer(m), hips, hipsRest: hips.position.clone(), body, footL, footR, toeL, toeR, act: null, t: 0, hs: own ? HERO.hs : 1, own: !!own };
 }
@@ -663,9 +746,10 @@ function heroKitShader(o) {
     diffuseColor.rgb = mix(diffuseColor.rgb, uSkinC * clamp(mx / 0.42, 0.35, 1.5), sk * uSkinK);
     // волосы и брови: тёмные места на голове перекрашиваются (чёрные, каштановые, русые, светлые, рыжие)
     float hr = uHairK * step(0.885, h) * (1.0 - smoothstep(0.1, 0.2, mx)) * (1.0 - sk);
-    diffuseColor.rgb = mix(diffuseColor.rgb, uHairC * (0.55 + mx * 3.0), hr); }`);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uHairC * (0.55 + mx * 3.0), hr);
+    ${smallMatch() ? 'diffuseColor.rgb *= 1.06 + sk * 0.16; totalEmissiveRadiance += diffuseColor.rgb * (0.065 + 0.16*sk);' : ''} }`);
   };
-  mt.customProgramCacheKey = () => 'heroKit';
+  mt.customProgramCacheKey = () => smallMatch() ? 'heroKitMatch2' : 'heroKit';
 }
 const hexKit = (q) => { const k = (q || '').split('.').filter((c) => /^[0-9a-f]{6}$/i.test(c)); return k.length ? { shirt: '#' + k[0], shorts: '#' + (k[1] || k[0]), socks: '#' + (k[2] || k[1] || k[0]) } : null; };
 const myKit = hexKit(Q.get('kit')); // без ?kit= — своя белая форма модели
@@ -879,8 +963,15 @@ function onEvents(ev) {
       if (kick) kick.post = t; if (run) run.lastPost = t; if (FREE()) toast(t);
     } else if (MATCH_ON && e.type === 'touch') { MT.last = teamOf(e.s.who); const a = actorOf(e.s.who); if (a) checkOffside(a); else if (MT.off && teamOf(e.s.who) !== MT.off.team) MT.off = null; }
     else if (MATCH_ON && e.type === 'goal') matchGoal(e.end);
-    else if (MATCH_ON && e.type === 'net' && e.end === 1) sfx.net(e.v);
-    else if (e.type === 'net') { net.hits.push({ x: B.p.x, y: B.p.y, t: 0, a: Math.min(0.55, e.v * 0.025) }); sfx.net(e.v); }
+    else if (MATCH_ON && !smallMatch() && e.type === 'net' && e.end === 1) sfx.net(e.v);
+    else if (e.type === 'net') { if(smallMatch() && net.away) {
+        const far=e.end===1;
+        if(net.far!==far){
+          net.hits.length=0; const old=net.far?net.away:net.pos;
+          old.array.set(net.base);old.needsUpdate=true;net.far=far;
+        }
+      }
+      net.hits.push({ x: net.far?-B.p.x:B.p.x, y: B.p.y, t: 0, a: Math.min(0.55, e.v * 0.025) }); sfx.net(e.v); }
     else if (e.type === 'side') sfx.net(3);
     else if (e.type === 'goal') finish(true, 'ГОЛ!', 'goal');
   }
@@ -1167,7 +1258,7 @@ function loco(pl, sp, dt, P) {
   for (let i = 0; i < n8; i++) { const d = Math.atan2(Math.sin(ang - D[i].ang), Math.cos(ang - D[i].ang)); if (d >= 0 && d < bd) { bd = d; best = i; } } // ближайшая запись «слева» по углу
   const j = (best + 1) % n8, span = Math.atan2(Math.sin(D[j].ang - D[best].ang), Math.cos(D[j].ang - D[best].ang)) || 1, u = THREE.MathUtils.clamp(bd / span, 0, 1);
   // веса меняются плавно (за ~0,1 с), а не скачком при резком повороте скорости
-  const kw = 1 - Math.exp(-dt * 12); for (let i = 0; i < n8; i++) { const t = i === best ? 1 - u : i === j ? u : 0; D[i].w += (t - D[i].w) * kw; }
+  const kw = 1 - Math.exp(-dt * (smallMatch() ? 14 + Math.min(sp,6) : 12)); for (let i = 0; i < n8; i++) { const t = i === best ? 1 - u : i === j ? u : 0; D[i].w += (t - D[i].w) * kw; }
   // шагов в секунду — чтобы опорная стопа стояла: скорость / метров за цикл (по смеси записей)
   let cps = 0, ws = 0; for (const d of D) { cps += d.w * (sp / d.m); ws += d.w; } cps /= ws || 1;
   if (wr > 0) cps = cps * (1 - wr) + wr * sp / (L.run[0].m * (1 - wsp) + L.run[1].m * wsp); // у рывка шаг длиннее
@@ -1180,7 +1271,22 @@ function loco(pl, sp, dt, P) {
 // таз в мировых координатах ↔ в координатах скелета (у скелета Mixamo свой поворот и масштаб 0,01)
 function tickPlayer(pl, dt) {
   if (!pl.act) return;
+  if(pl.scanBone && pl.scanRest)pl.scanBone.quaternion.copy(pl.scanRest);
   pl.mixer.update(dt);
+  if(smallMatch() && pl.name==='loco' && !pl.mv && state==='play'){
+    if(pl.scanBone===undefined)pl.scanBone=pl.model.getObjectByName('Head')||null;
+    const bone=pl.scanBone;
+    if(bone){
+      // Head follows the ball; never feed last frame's offset back into the mixer.
+      if(!pl.scanRest)pl.scanRest=new THREE.Quaternion();
+      pl.scanRest.copy(bone.quaternion);
+      const h=pl.holder, dx=B.p.x-h.position.x, dz=B.p.z-h.position.z;
+      const d=Math.atan2(dx,dz)-h.rotation.y;
+      const target=dx*dx+dz*dz>1.3 ? THREE.MathUtils.clamp(Math.atan2(Math.sin(d),Math.cos(d))*.54,-.62,.62) : (pl.twist||0)*.35;
+      pl.scan=(pl.scan||0)+(target-(pl.scan||0))*(1-Math.exp(-dt*7));
+      bone.rotateY(pl.scan);
+    }
+  } else {pl.scanRest=null;pl.scan=0;}
   if (pl.act.time >= pl.hold) { pl.act.time = pl.hold; pl.act.paused = true; }
   pl.t = pl.act.time;
   if (Math.abs(pl.twist || 0) > 0.005) torsoTwist(pl, pl.twist);
@@ -2362,7 +2468,17 @@ function keeperAI(h) {
     tx = (bp.x / Math.max(dist, 0.1)) * o; tz = Math.max(0.35, (bp.z / Math.max(dist, 0.1)) * o); vmax = K.forward;
     if (dist < 8) { const cur = Math.hypot(k.position.x, k.position.z); if (cur > o) { tx = (bp.x / Math.max(dist, 0.1)) * cur; tz = Math.max(0.35, (bp.z / Math.max(dist, 0.1)) * cur); } } // соперник близко — не пятится к воротам
   }
-  const ready = (MATCH_ON ? gkCur === 0 && run.charge >= 0 : run.charge >= 0) || ((B.state === 'owned' || B.state === 'strike') && foeHas && dist < 14);
+  if(smallMatch() && GKS.st!=='rush' && foeHas && bp.z>0 && MT.restart?.kind!=='pen'){
+    // Bisect the visible goal mouth, not the line to its centre.
+    const left=Math.hypot(bp.x+GW,bp.z), right=Math.hypot(bp.x-GW,bp.z);
+    const base=GW*(left-right)/(left+right);
+    const onLine=base+(bp.x-base)*Math.min(.86,tz/Math.max(.15,bp.z));
+    const weight=.78*THREE.MathUtils.smoothstep(bp.z,.5,2.4);
+    tx=THREE.MathUtils.clamp(tx+(onLine-tx)*weight,-GW+.28,GW-.28);
+    // Square up before contact; do not read a player's charge input.
+    if(dist<12 && Math.abs(tx-k.position.x)>.5)vmax=Math.max(vmax,K.lateral);
+  }
+  const ready = smallMatch() ? foeHas && dist<14 : (MATCH_ON ? gkCur === 0 && run.charge >= 0 : run.charge >= 0) || ((B.state === 'owned' || B.state === 'strike') && foeHas && dist < 14);
   // бросок в ноги: рядом с мячом во время выхода
   // свободный медленный мяч подбирает, подбежав вплотную (руки достают); бросок в ноги — только когда мяч у соперника или быстрый
   // катящийся мяч — туда, где он будет к моменту, когда руки дойдут до земли (~0,3 с)
@@ -2390,9 +2506,10 @@ function keeperAI(h) {
   let dy = Math.atan2(bp.x - k.position.x, bp.z - k.position.z) - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); k.rotation.y += dy * (1 - Math.exp(-h * 8));
   // поза по скорости в осях вратаря: стойка, приставной шаг влево/вправо, бег вперёд/назад (с задержкой против дёрганья)
   const vf = GKS.v.x * fx + GKS.v.z * fz, vl = GKS.v.x * fz - GKS.v.z * fx, sp = Math.hypot(vf, vl);
-  const want = sp < 0.45 ? (ready ? 'gk_ready' : 'gk_idle') : Math.abs(vl) > Math.abs(vf) * 1.2 ? (vl > 0 ? 'gk_step' : 'gk_side2') : vf >= 0 ? 'jog' : 'jog_back';
+  const setFeet = smallMatch() && ready && GKS.st!=='rush' && sp < (keeper.name==='gk_ready'?1.24:.9);
+  const want = setFeet || sp < 0.45 ? (ready ? 'gk_ready' : 'gk_idle') : Math.abs(vl) > Math.abs(vf) * 1.2 ? (vl > 0 ? 'gk_step' : 'gk_side2') : vf >= 0 ? 'jog' : 'jog_back';
   if (want !== GKS.want) { GKS.want = want; GKS.wantT = 0; } else GKS.wantT += h;
-  if (keeper.name !== want && GKS.wantT > 0.12) play(keeper, want, { loop: true, fade: 0.25, follow: true });
+  if (keeper.name !== want && GKS.wantT > (smallMatch() && ready ? .065 : .12)) play(keeper, want, { loop:true, fade:smallMatch() && ready ? .14 : .25, follow:true });
   const nat = { gk_step: 2.2, gk_side2: 3.0, jog: 2.48, jog_back: 2.24 }[keeper.name];
   if (nat && keeper.act) keeper.act.timeScale = THREE.MathUtils.clamp(sp / nat, 0.6, 1.8);
 }
@@ -2471,7 +2588,7 @@ function bodyAnim(pl, P, dt, who0) { // положение, наклон, бег
   // в беге наклон делает корпус (позвоночник, spineLean), а не вся модель: наклон модели вокруг точки на газоне уводил
   // внутреннюю / заднюю стопу под газон, groundFix подбрасывал игрока на 6–16 см и потом медленно опускал («проваливается,
   // меняется рост»). В остальных движениях — как раньше, вся модель. Наклон «вперёд» теперь — по ходу игрока, а не по оси X поля
-  const kl = 1 - Math.exp(-dt * 6), up = pl.name === 'loco' && !pl.mv, BL = pl.bodyLean || (pl.bodyLean = { z: 0, x: 0 });
+  const kl = 1 - Math.exp(-dt * (smallMatch() ? 9 : 6)), up = pl.name === 'loco' && !pl.mv, BL = pl.bodyLean || (pl.bodyLean = { z: 0, x: 0 });
   h.rotation.z += ((up ? 0 : lean) - h.rotation.z) * kl; h.rotation.x += ((up ? 0 : pitch) - h.rotation.x) * kl;
   BL.z += ((up ? lean : 0) - BL.z) * kl; BL.x += ((up ? pitch : 0) - BL.x) * kl;
   // замах занят до конца движения ноги; запись может закончиться раньше этого запаса — тогда до её конца (иначе поза застывает навсегда)
@@ -3134,6 +3251,15 @@ function botWithBall(a, mates, foes) {
   const near = foes.map((f) => ({ f, d: Math.hypot(f.P.p.x - P.p.x, f.P.p.z - P.p.z) })).sort((x, y) => x.d - y.d)[0];
   // удар: в дальний от вратаря угол, с ошибкой; только если линию не закрывает полевой соперник
   const big = NSIDE > 3; // 11 на 11: смелее — бьют чаще и издалека, в последней трети реже отдают назад
+
+  // A wide attacker can cut the ball back to a free runner instead of forcing a tight-angle shot.
+  if(smallMatch() && team===1 && mates.length && Math.abs(P.p.x)>GW+.9 && dGoal<11 && ai.holdT>.32){
+    const mate=mates[0], t=mate.P.p;
+    const free=foes.every(f=>segDist(P.p.x,P.p.z,t.x,t.z,f.P.p.x,f.P.p.z)>1.05 && Math.hypot(t.x-f.P.p.x,t.z-f.P.p.z)>1.7);
+    if(free && !isOffside(mate) && Math.abs(t.x)<GW && Math.abs(t.z-gz)<10 && startPass(P,a.id,a.pl,.26,'ground')){
+      ai.pass.recv=mate;ai.holdT=0;return;
+    }
+  }
   if (dGoal < (big ? 27 : AI.shootD) && Math.abs(P.p.z - gz) > 2) {
     const side = gk.x > P.p.x * 0.3 ? -1 : 1, tx = side * (GW - AI.aimIn) + (Math.random() * 2 - 1) * DF(team).noise * AI.noiseK; // в угол, но не всегда точно: бывает и мимо
     const clear = foes.every((f) => segDist(P.p.x, P.p.z, tx, gz, f.P.p.x, f.P.p.z) > (big || SMALL ? 0.75 : 1.0));
@@ -3207,6 +3333,15 @@ function botSupport(a, mates, foes, loose = false) {
   if (loose) { ai.pace = 0.8; }
 }
 // оборона: ближайший к владельцу прессингует (со стороны своих ворот), второй страхует — держит второго соперника
+function pressChoice(a,b,carrier,previous){
+  // Stable shared assignment, including ties. Penalise a defender chasing from behind.
+  const c=carrier.P, px=c.p.x+c.v.x*.22, pz=c.p.z+c.v.z*.22;
+  const cost=q=>Math.hypot(q.P.p.x-px,q.P.p.z-pz)
+    +Math.min(1.5,Math.max(0,(q.P.p.z-pz)*fwdZ(q.team))*.35)
+    -(previous===q.id?1.25:0);
+  const diff=cost(a)-cost(b);
+  return Math.abs(diff)<1e-6 ? (a.id<b.id?a.id:b.id) : diff<0?a.id:b.id;
+}
 function botDefend(a, mates, foes) {
   const ai = a.ai, P = a.P, team = a.team, G = { x: 0, z: ownZ(team) };
   if (B.state === 'held' && teamOf(B.owner) !== team) { // мяч у чужого вратаря — отходим из его штрафной
@@ -3228,7 +3363,9 @@ function botDefend(a, mates, foes) {
     ai.role = role;
   }
   const m = NSIDE > 3 ? (mates.filter((x) => x.id !== 'me').sort((x, y) => dC(x.P) - dC(y.P))[0] || mates[0]) : mates[0];
-  const presser = NSIDE > 3 ? ai.role === 'press' : (team === 0 && btn.second && (m.id === 'me' || dC(P) <= dC(m.P))) || !m || (ai.role === 'press' ? dC(P) < dC(m.P) + 2 : dC(P) + 2 < dC(m.P)) || (m.id === 'me' && !(btn.press) && dC(P) < dC(m.P) + 1.5 && dC(m.P) > 6);
+  const coordinated=smallMatch() && team===1 && m && carrier && carrier.team!==team;
+  if(coordinated) MT.press3=pressChoice(a,m,carrier,MT.press3);
+  const presser = coordinated ? MT.press3===a.id : NSIDE > 3 ? ai.role === 'press' : (team === 0 && btn.second && (m.id === 'me' || dC(P) <= dC(m.P))) || !m || (ai.role === 'press' ? dC(P) < dC(m.P) + 2 : dC(P) + 2 < dC(m.P)) || (m.id === 'me' && !(btn.press) && dC(P) < dC(m.P) + 1.5 && dC(m.P) > 6);
   ai.role = presser ? 'press' : 'cover';
   if (presser) {
     const d = dC(P), off = d > 3 ? 1.3 : 0.75, lead = carrier && d > 2 ? Math.min(0.6, d / 8) : 0;
@@ -3269,7 +3406,16 @@ function botDefend(a, mates, foes) {
     let tx = O.x + (gx / gl) * 2.4, tz = O.z + (gz / gl) * 2.4;
     // владелец мяча подошёл к штрафной — страхующий встаёт на линию удара (между мячом и центром ворот)
     const cg = Math.hypot(C.x - G.x, C.z - G.z);
-    if (cg < AI.cover) { const k = Math.min(1, (AI.cover - cg) / 8), bx = C.x + ((G.x - C.x) / cg) * Math.min(3.5, cg * 0.45), bz = C.z + ((G.z - C.z) / cg) * Math.min(3.5, cg * 0.45); tx += (bx - tx) * k; tz += (bz - tz) * k; }
+    if(coordinated) {
+      // Stay goal-side of the runner while shading the lane for a cutback.
+      const dz=C.z-O.z, dx=C.x-O.x, lane=Math.hypot(dx,dz)||1;
+      const danger=1-THREE.MathUtils.smoothstep(gl,4,13);
+      const shade=Math.min(lane*.26,1.35)*(1-.55*danger);
+      tx=O.x+other.P.v.x*.26+gx/gl*(1.15+.45*danger)+dx/lane*shade;
+      tz=O.z+other.P.v.z*.26+gz/gl*(1.15+.45*danger)+dz/lane*shade;
+      const help=(1-THREE.MathUtils.smoothstep(cg,3,9))*(1-danger)*.74;
+      tx+=(C.x*.6-tx)*help; tz+=(C.z+(G.z-C.z)*.36-tz)*help;
+    } else if (cg > 0 && cg < AI.cover) { const k = Math.min(1, (AI.cover - cg) / 8), bx = C.x + ((G.x - C.x) / cg) * Math.min(3.5, cg * 0.45), bz = C.z + ((G.z - C.z) / cg) * Math.min(3.5, cg * 0.45); tx += (bx - tx) * k; tz += (bz - tz) * k; }
     ai.tx = clampX(tx, 1); ai.tz = clampZ(tz, 1.5); ai.sprint = Math.hypot(ai.tx - P.p.x, ai.tz - P.p.z) > 5;
   }
 }
@@ -4316,6 +4462,10 @@ function frame() {
   const dt = raw * slow; clock += dt;
   // «Авто»: качество подстраивается по замеру кадров (с задержкой и порогами — gfx.js)
   if (autoQ && state !== 'load') autoQ.frame(now - prevNow);
+  if(smallMatch() && QL==='low' && state==='play' && !paused && !document.hidden){
+    const scale=mobileStep(mobileBudget,now-prevNow);
+    if(scale)ren.setPixelRatio(Math.min(1,devicePixelRatio)*scale);
+  }
   prevNow = now;
   if (fpsEl) { fpsN++; fpsT += raw; fpsWorst = Math.max(fpsWorst, raw); if (fpsT > 1) { const i = ren.info.render; fpsEl.textContent = `${Math.round(fpsN / fpsT)} к/с · ${(1000 * fpsT / fpsN).toFixed(1)} мс · худший ${Math.round(fpsWorst * 1000)} мс · ${i.calls} вызовов · ${(i.triangles / 1000).toFixed(0)} тыс. треуг. · ${QL}`; fpsN = 0; fpsT = 0; fpsWorst = 0; } }
   if (paused || LS.coachOn) return; // пауза (и подсказка тренера): ничего не считаем и не рисуем
@@ -4549,7 +4699,13 @@ if (TRACE) window.__ball = (x, z, vx = 0, vz = 0) => { if (B.state === 'owned' |
   await goalModel().catch(() => goalSimple());
   if (MATCH_ON) { // вторые ворота — копия первых, развёрнутая к полю на линии z = L
     const g2 = new THREE.Group(); g2.position.set(0, 0, MATCH.L); g2.rotation.y = Math.PI;
-    for (const o of scene.children.filter((o) => !before.has(o))) g2.add(o.clone());
+    for (const o of scene.children.filter((o) => !before.has(o))) {
+      const copy=o.clone();
+      if(smallMatch() && o.geometry===net.geo) {
+        copy.geometry=o.geometry.clone(); net.away=copy.geometry.attributes.position;
+      }
+      g2.add(copy);
+    }
     scene.add(g2);
   }
   prepKick(); prepStrike(); prepKeeper();
