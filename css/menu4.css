@@ -1,0 +1,74 @@
+/* 23.12: вторая уборка меню — спокойный фон под списками, лига наградами-значками, матчи без обрезанной плитки, коллекция крупнее. Подключается последним. */
+/* фон: на экранах со списками стадион уходит в темноту — щиты с буквами не лезут под текст (главная, состав и история — как были) */
+.fcm:is([data-view="match"], [data-view="div"], [data-view="coll"], [data-view="events"], [data-view="quests"], [data-view="league"], [data-view="store"], [data-view="modes"], [data-view="board"], [data-view="sbc"]) { background: radial-gradient(120% 50% at 50% 0, rgba(36,74,150,.55), transparent 70%), linear-gradient(180deg, rgba(11,22,50,.96), rgba(7,13,30,.97)) !important; }
+
+@media (orientation: portrait) {
+  /* круглая «Главная»: подпись не прячется под кнопкой */
+  .fm-tab.home .fm-ti { margin-top: -38px !important; width: 52px !important; height: 52px !important; }
+  body.fcm-on .fm-tab.home.on .fm-ti { transform: none; color: #0a1f00 !important; } body.fcm-on .fm-tab.home.on .fm-ti * { color: #0a1f00 !important; }
+  .fcm > .fm-nav { z-index: 6; }
+  .fm-tab.home .fm-dot { top: -20px !important; right: calc(50% - 26px) !important; }
+
+  /* Матчи: все пять режимов видны сразу, последний — во всю ширину */
+  .mt .fm-plates { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: auto !important; gap: 10px; }
+  .mt .fm-plates .fm-plate { height: clamp(84px, 13.2vh, 124px) !important; min-height: 0 !important; aspect-ratio: auto !important; }
+  .mt .fm-plates .fm-plate:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .mt-dv { padding: 10px 14px 14px; } .mt-dv .dvb2.big, .mt-dv .dvb.big { width: min(32vw, 124px) !important; }
+
+  /* Лига: место, награды значками в одну строку */
+  .lg-empty { padding: 14px 16px !important; min-height: 0 !important; height: auto !important; align-self: start; font-size: 15px !important; line-height: 1.35; }
+  .lg { align-content: start; grid-template-rows: none !important; grid-auto-rows: max-content; gap: 10px; }
+  .lg-t { margin: 6px 2px 0; font: 900 18px "Inter Tight", sans-serif; }
+  .lg .lg-pzs { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 8px; }
+  body.fcm-on .lg-pz { display: grid !important; grid-template-columns: 62px minmax(0, 1fr); align-items: center; justify-items: start; min-height: 58px; height: auto !important; padding: 6px 14px 6px 8px !important; border-radius: 16px; }
+  .lg-pz > b { justify-self: center; font-size: 18px !important; white-space: nowrap; } .lg-pz:is(.p1, .p2, .p3) > b { font-size: 32px !important; }
+  .lg-rw { display: grid; grid-template-columns: 56px 74px minmax(0, 1fr); width: 100%; align-items: center; }
+  .lg-rw i { display: flex; align-items: center; gap: 6px; font: 900 16px "Inter Tight", sans-serif; font-style: normal; color: #fff; }
+  .lg-rw i:nth-last-child(1) { grid-column: 3; } .lg-rw i:nth-last-child(2) { grid-column: 2; }
+  .lg-rw img { width: 28px; height: 28px; } .lg-rw i > i { flex: none; width: 20px !important; height: 20px !important; }
+
+  /* таблица — сразу под твоим местом и в одну колонку (имена целиком), награды ниже; подписи у цифр видны */
+  .lg-c { display: flex !important; flex-direction: column; gap: 8px; } .lg-c > * { flex: none; } .lg-c :is(.lg-t, .lg-pzs) { order: 3; } .lg-c .lg-last { order: 4; margin-bottom: 22px; flex-wrap: wrap; } .lg-last > small { flex: 1 0 100%; font: 800 13px "Inter Tight", sans-serif; }
+  .lg-rows { grid-template-columns: minmax(0, 1fr) !important; gap: 5px !important; overflow: visible !important; }
+  .lg-r { min-height: 42px; } .lg-r i { font-size: 15px !important; } .lg-r em { font-size: 16px !important; }
+  body.fcm-on .lg-me > small { display: block !important; font-size: 13px !important; letter-spacing: 0 !important; text-transform: none !important; }
+  .lg-me { grid-template-columns: minmax(0, 1fr) !important; } .lg-me > .lg-nb { width: 100%; min-width: 0; box-sizing: border-box; }
+  .lg-me .lg-pl { font-size: 46px !important; line-height: 1 !important; }
+  body.fcm-on .lg-nb { display: flex !important; align-items: center; justify-content: flex-start; gap: 8px; min-height: 36px; padding: 6px 12px !important; }
+  body.fcm-on .lg-nb small { display: block !important; order: 0; font-size: 13px !important; color: #b9c6da; letter-spacing: 0; text-transform: none; white-space: nowrap; } .lg-nb b { order: 1; white-space: nowrap; }
+  .lg-nb span { order: 2; margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fm-evw > .fm-evtabs button { text-align: center; }
+
+  /* Коллекция: «почти собраны» — четыре клуба в две колонки, с гербом и воздухом */
+  .fm-gal .cl-head { grid-row: 2 !important; } .fm-gal .cl-bar { grid-row: 3 !important; height: 8px !important; margin: 2px 0 6px; } .fm-gal .gl-tools { grid-row: auto; }
+  .fm-gal .gl-almost { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+  .fm-gal .gl-al { grid-template-columns: 40px minmax(0, 1fr) !important; min-height: 68px; padding: 8px 10px !important; gap: 10px; }
+  .fm-gal .gl-al:nth-child(n+5) { display: none !important; }
+  .fm-gal .gl-al :is(img, .gl-noc) { width: 38px !important; height: 38px !important; } .fm-gal .gl-al > span:last-child { gap: 5px; }
+  .fm-gal .gl-al b { font-size: 14px !important; } .fm-gal .gl-al small { font-size: 12px !important; white-space: nowrap; }
+  .fm-gal .gl-row { min-height: 66px; padding: 8px 12px !important; } .fm-gal .gl-list { gap: 8px; }
+
+  /* События: дорога заданий — одной полосой, без пустой панели */
+  .cr3-road { min-height: 0 !important; height: 78px !important; }
+  .cr3-r { gap: 10px !important; align-content: start !important; }
+
+  /* Задания: четыре вкладки помещаются */
+  .fcm[data-view="quests"] .fm-rail { overflow: visible; }
+  .fcm[data-view="quests"] .fm-rail button { flex: 1 1 auto; justify-content: center; padding: 0 6px !important; }
+  .fcm[data-view="quests"] .fm-rail b { font-size: 13px !important; text-transform: none !important; }
+  .fcm[data-view="quests"] .fm-rail button { position: relative; min-width: 0; }
+  .fcm[data-view="quests"] .fm-rail small.hot { position: absolute; top: -3px; right: -2px; width: 11px; height: 11px; border-radius: 50%; background: #ff3b4e; box-shadow: 0 0 0 2px #0b1424; font-size: 0 !important; }
+  .fcm[data-view="quests"] .fm-rail { gap: 6px !important; }
+}
+@media (orientation: portrait) and (max-width: 379px) {
+  .fcm[data-view="league"] .fm-title { font-size: 19px !important; }
+  body.fcm-on .fm-evw > .fm-evtabs button { flex: 1 1 auto; padding: 0 8px !important; font-size: 13px !important; }
+  .fm-gal .gl-al { grid-template-columns: 32px minmax(0, 1fr) !important; padding: 8px !important; gap: 8px; } .fm-gal .gl-al :is(img, .gl-noc) { width: 32px !important; height: 32px !important; }
+  .mt .fm-plates .fm-plate { height: 80px !important; } .mt-dv .dvb2.big, .mt-dv .dvb.big { width: 92px !important; } .mt-dv .fm-btn { min-height: 46px; }
+  .mt, .mt .fm-plates { gap: 8px; }
+}
+@media (orientation: landscape) {
+  .lg .lg-t { display: none; } .lg .lg-empty ~ .lg-pzs { grid-column: 1 / -1; } .lg:has(> .lg-empty) { grid-template-rows: auto auto; align-content: start; }
+  .lg-rw { display: grid; gap: 3px; justify-items: center; } .lg-rw i { display: flex; align-items: center; gap: 4px; font: 800 12px "Inter Tight", sans-serif; font-style: normal; }
+  .lg-rw img { width: 18px; height: 18px; } .lg-rw i > i { flex: none; width: 14px !important; height: 14px !important; }
+}

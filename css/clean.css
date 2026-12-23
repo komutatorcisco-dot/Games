@@ -9,7 +9,7 @@
     .fm-qh-t small, .fm-qh-tm small, .fm-qp-t small, .fm-qp-nx small, .ps2-t small, /* задания и пропуск */
     .fm-rail button small:not(.hot),                               /* «12 игр» в разделах слева (награды — точкой на вкладке) */
     .cr-l > small, .cr-tk small, .cr-st b, .cr-prize > small, .cr-next > small, /* карьера */
-    .lg-h small, .lg-tm small, .lg-me > small, .lg-nb small, .lg-prize small, .lg-last small, /* лига */
+    .lg-h small, .lg-tm small, .lg-prize small, /* лига */
     .dv-l small:not(.dv-rec), .dv .mk-note, .dv-wk small,         /* дивизион */
     .fm-pf-tg small, .fm-cv-own, .fm-pf-me small,                 /* профиль, окно карточки */
     .hm-t.lg .hm-t-tx small, .hm-t.mini .hm-t-tx small, .cr-prize > em  /* «Неделя · награды», «48 игр», «за все 7 заданий» */

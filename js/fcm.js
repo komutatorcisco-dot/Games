@@ -128,8 +128,8 @@ const FCM = (() => {
     const D = typeof League !== 'undefined' ? League.data : null;
     if (typeof League !== 'undefined') League.load(false, () => { if (tab === 'league') render(); });
     const M = ['🥇', '🥈', '🥉'], F = (v) => Number(v || 0).toLocaleString('ru-RU');
-    const prizes = ECON.league.places.map(([a, b, z]) => `<span class="lg-pz ${a <= 3 ? 'p' + a : ''}"><b>${a === b ? (M[a - 1] || a) : `${a}–${b}`}</b><small>${League.prizeText(z).replace(/ · /g, '<br>')}</small></span>`).join('');
-    if (!D) return `<div class="lg"><div class="lg-empty">${typeof League !== 'undefined' && League.ready() ? 'Загружаем таблицу…' : 'Лига работает в Telegram: открой игру через бота @JacksonGamesbot'}</div><div class="lg-pzs">${prizes}</div></div>`;
+    const prizes = ECON.league.places.map(([a, b, z]) => `<span class="lg-pz ${a <= 3 ? 'p' + a : ''}"><b>${a === b ? (M[a - 1] || a) : `${a}–${b}`}</b><span class="lg-rw" aria-label="${esc(League.prizeText(z))}">${z.angry ? `<i><img src="img/packs/angry-160.webp?v=a2" alt="">${z.angry}</i>` : ''}${z.lime ? `<i>${Lime.ico()}${z.lime}</i>` : ''}${z.coins ? `<i>${coin}${F(z.coins)}</i>` : ''}</span></span>`).join('');
+    if (!D) return `<div class="lg"><div class="lg-empty">${typeof League !== 'undefined' && League.ready() ? 'Загружаем таблицу…' : 'Лига работает в Telegram: открой игру через бота @JacksonGamesbot'}</div><h3 class="lg-t">Награды недели</h3><div class="lg-pzs">${prizes}</div></div>`;
     const me = D.me, nx = D.above, bl = D.below;
     const meBox = me ? `<div class="lg-me"><small>Твоё место</small><b class="lg-pl">${me.place <= 3 ? M[me.place - 1] : ''}${me.place}</b><em>${F(me.score)} ${cup} за неделю</em>
         ${nx ? `<div class="lg-nb up"><small>До ${me.place - 1}-го места</small><b>+${F(nx.score - me.score + 1)} ${cup}</b><span>${esc(nx.emoji || '⚽')} ${esc(nx.nick)} · ${F(nx.score)}</span></div>` : '<div class="lg-nb up top"><b>Ты первый! Держись</b></div>'}
@@ -144,7 +144,7 @@ const FCM = (() => {
       <div class="lg-l">${prize}${meBox}</div>
       <div class="lg-c">
         <div class="lg-h"><span><b>Неделя</b><small>Трофеи за матчи в дивизионах · ${D.total} ${plural(D.total, 'игрок', 'игрока', 'игроков')}</small></span><span class="lg-tm">${ico('timer')}<span><small>Итоги через</small><b>${left(D.weekEnd - Date.now())}</b></span></span></div>
-        <div class="lg-pzs">${prizes}</div>
+        <h3 class="lg-t">Награды недели</h3><div class="lg-pzs">${prizes}</div>
         <div class="lg-rows">${rows}</div>${last}
       </div></div>`;
   }
@@ -654,8 +654,8 @@ const FCM = (() => {
     let c = {}; try { c = Rewards.claimable(); } catch (e) { /* ок */ }
     // 21.11: в разделах слева — «N наград» вместо непонятного «Забрать: N»
     const rw = (k) => (k ? `${k} ${k % 10 === 1 && k % 100 !== 11 ? 'награда' : [2, 3, 4].includes(k % 10) && ![12, 13, 14].includes(k % 100) ? 'награды' : 'наград'}` : '');
-    const L = [['day', 'Ежедневные', rw(n(lists.day))], ['week', 'Недельные', rw(n(lists.week))], ['season', 'Сезон', rw(n(lists.season))],
-      ['pass', 'Пропуск', rw(c.pass)], ['road', 'Путь трофеев', rw(c.road)]];
+    const L = [['day', 'День', rw(n(lists.day))], ['week', 'Неделя', rw(n(lists.week))], ['season', 'Сезон', rw(n(lists.season))],
+      ['pass', 'Пропуск', rw(c.pass)], ['road', 'Трофеи', rw(c.road)]];
     if (sub.quests === 'pass') return `<div class="fm-split">${rail(L, 'quests')}<div class="fm-body">${passView()}</div></div>`;
     if (sub.quests === 'road') return `<div class="fm-split">${rail(L, 'quests')}<div class="fm-body">${roadView()}</div></div>`;
     const list = lists[sub.quests], rank = (x) => (x.done && !x.got ? 0 : x.got ? 2 : 1);
