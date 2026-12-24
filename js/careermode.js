@@ -178,15 +178,15 @@ const CMode = (() => {
     const s = S(), nPl = s.sq.filter((p) => E.out(p) || p.h < 35).length;
     return seg('team', [['xi', 'Состав'], ['pl', 'Игроки', nPl || ''], ['tr', 'Тренировка']]) + { xi: lineup, pl: people, tr: training }[sub.team](s);
   }
-  // игрок — просто лицо на траве: без карточки и круга, шея закруглена, рейтинг сбоку от головы, фамилия под ней
+  // игрок стоит на полоске сил: слева настроение, справа рейтинг и потеря силы (усталость, чужая позиция), снизу фамилия
   let nmCtx; const nmW = (t) => { try { nmCtx = nmCtx || document.createElement('canvas').getContext('2d'); nmCtx.font = '800 13px "Inter Tight", Inter, Arial, sans-serif'; return Math.ceil(nmCtx.measureText(t).width) || t.length * 8; } catch (e) { return t.length * 8; } };
   const fitN = (n) => { if (n.length < 12) return n; if (n.includes('-')) return n.slice(n.lastIndexOf('-') + 1); const w = n.split(' '); return w.length > 1 && w[0].length > 4 ? w[0] : n; };
-  function kit(p, club, n, num, foot = '', cls = '') {
-    const t = fitN(n), own = p.fc || fid(p), u = own || photo(p.k);
-    return `<span class="k9 ${!u ? 'np' : own || !u.startsWith('img/career/') ? 'wide' : ''} ${cls}" style="--n:${nmW(t)}">${face(p, 60, shirt(p, 52, club))}<em class="kn">${num}</em><b class="nm9"><span>${esc(t)}</span></b>${foot}</span>`;
+  function kit(p, club, n, num, foot = '', x = null) {
+    const t = fitN(n), own = p.fc || fid(p), u = own || photo(p.k), d = x ? Math.ceil(E.eff({ ...p, f: x.f }) - p.r - (x.off ? 6 : 0) - 0.5) : 0, h = p.h == null ? 60 : p.h;
+    return `<span class="k9 ${!u ? 'np' : own || !u.startsWith('img/career/') ? 'wide' : ''}" style="--n:${nmW(t)}">${face(p, 60, shirt(p, 52, club))}<s class="br9">${x ? `<i style="width:${Math.round(cl(x.f, 4, 100))}%;background:${hue(x.f, 60, 72)}"></i>` : ''}</s>${x ? `<s class="md9" style="color:${h < 35 ? '#ff6b75' : h < 55 ? '#ffc94d' : '#4fd37a'}">${I('smile')}</s>` : ''}<em class="kn">${d < 0 ? `<small>−${-d}</small>` : ''}${num}</em><b class="nm9"><span>${esc(t)}</span></b>${foot}</span>`;
   }
-  // игрок на поле или на скамейке: лицо, рейтинг и фамилия; у уставшего рейтинг оранжевый, фамилия целиком; уставшему подчёркиваем рейтинг
-  const chipP = (s, p, act, cls = '', f = p.f) => { return `<button data-a="${act}" class="pq ${cls} ${E.out(p) ? 'out' : ''}" style="${tcol(s.club)}">${kit(p, s.club, nm(s, p), p.r, '', f < 72 ? 'low' : '')}${s.cap === p.i ? '<i>К</i>' : ''}</button>`; };
+  // игрок на поле или на скамейке: вид как в карьерах больших футбольных игр, фамилия целиком; уставшему подчёркиваем рейтинг
+  const chipP = (s, p, act, cls = '', f = p.f) => { return `<button data-a="${act}" class="pq ${cls} ${E.out(p) ? 'out' : ''}" style="${tcol(s.club)}">${kit(p, s.club, nm(s, p), p.r, '', { f, off: /\boff\b/.test(cls) })}${s.cap === p.i ? '<i>К</i>' : ''}</button>`; };
   const rowsOf = (s) => { const F = E.FORMS[s.fm]; return [F[2], F[1], F[0], 1].map((n, k) => { const from = [1 + F[0] + F[1], 1 + F[0], 1, 0][k]; return Array.from({ length: n }, (_, i) => from + i); }); };
   const pitchV = (s, one) => `<section class="ck-field f${Math.max(...E.FORMS[s.fm])}">${rowsOf(s).map((r) => `<div>${r.map((i) => { const p = E.by(s, s.xi[i]); return p ? one(p, i) : ''; }).join('')}</div>`).join('')}</section>`;
   // скамейка: подходящие на выбранное место — первыми
