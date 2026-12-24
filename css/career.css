@@ -176,3 +176,4 @@
 .ck-tl i { position: absolute; bottom: 50%; width: 5px; height: 10px; margin-left: -2px; border-radius: 3px 3px 0 0; background: var(--c); box-shadow: 0 0 0 1px rgba(255,255,255,.55); } .ck-tl i.dn { bottom: auto; top: 50%; border-radius: 0 0 3px 3px; } .ck-tl i.save { height: 15px; } .ck-tl i.goal { z-index: 1; width: 15px; height: 15px; margin: 0 0 2px -7px; border-radius: 50%; border: 3px solid var(--c); background: #fff; box-shadow: 0 0 0 1.5px #fff; } .ck-tl i.goal.dn { margin: 2px 0 0 -7px; }
 .ck-feed { height: 112px; } .ck-feed p:nth-child(n+4) { display: none; } @media (max-height: 700px) { .ck-feed { height: 74px; } .ck-feed p:nth-child(n+3) { display: none; } }
 .ck .ck-m { overflow-x: clip; }
+.ck-lv { grid-template-columns: minmax(0, 1fr); } .ck-lv header > * { min-width: 0; } @media (max-width: 350px) { .ck-lv header span b { font-size: 12px; letter-spacing: -.02em; } }
