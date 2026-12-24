@@ -234,6 +234,33 @@
   .lr-big { display: flex; justify-content: space-between; align-items: center; margin: 16px 0; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.05); }
   .lr-big b { font: 900 24px var(--fd); color: #34d26a; } .lr-big b.fail { color: var(--acc); } .lr-big span { font: 800 15px var(--f); }
   /* 23.12: кнопки матча — цветные, со значком и крупной подписью */
+  /* повтор гола */
+  .rp { display: none; position: fixed; inset: 0; z-index: 4; pointer-events: none; } body.replay .rp { display: block; }
+  .rp::before, .rp::after { content: ""; position: absolute; left: 0; right: 0; height: 11vh; background: #06070d; animation: rpb .3s ease-out; } .rp::before { top: 0; transform-origin: top; } .rp::after { bottom: 0; transform-origin: bottom; }
+  @keyframes rpb { from { transform: scaleY(0); } }
+  .rp b { position: absolute; z-index: 1; left: 16px; top: calc(11vh + 12px); padding: 6px 12px; border-radius: 8px; background: var(--acc); color: #17181c; font: 900 15px var(--fd); }
+  .rp span { position: absolute; z-index: 1; left: 0; right: 0; bottom: 4vh; text-align: center; color: rgba(255,255,255,.75); font: 700 14px var(--f); }
+  body.replay .sb, body.replay .tools, body.replay .hint, body.replay .mmw, body.replay .offme, body.replay .melbl, body:has(.mend.on) :is(.sb, .tools, .pad, .mmw, .hint, .offme, .melbl) { visibility: hidden; }
+  /* итоги матча */
+  .mend { position: fixed; inset: 0; z-index: 6; display: none; flex-direction: column; justify-content: center; gap: 12px; padding: calc(var(--st, 0px) + 14px) 16px calc(var(--sb, 0px) + 14px); box-sizing: border-box; background: linear-gradient(180deg, rgba(8,12,24,.93), rgba(8,10,18,.8) 55%, rgba(8,10,18,.95)); color: #fff; }
+  .mend.win { background: linear-gradient(180deg, rgba(20,84,50,.95), rgba(8,14,20,.86) 48%, rgba(8,10,18,.96)); } .mend.loss { background: linear-gradient(180deg, rgba(96,24,38,.95), rgba(14,10,18,.86) 48%, rgba(8,10,18,.96)); }
+  .mend.on { display: flex; } .me-b { width: 100%; max-width: 420px; margin: 0 auto; min-height: 0; overflow: hidden auto; display: grid; gap: 12px; }
+  .mend.on .me-b > * { animation: mein .38s cubic-bezier(.2,.9,.3,1.15) backwards; } .me-b > :nth-child(2) { animation-delay: .06s !important; } .me-b > :nth-child(3) { animation-delay: .14s !important; } .me-b > :nth-child(4) { animation-delay: .22s !important; } .me-b > :nth-child(n+5) { animation-delay: .3s !important; }
+  @keyframes mein { from { opacity: 0; transform: translateY(16px) scale(.97); } } @media (prefers-reduced-motion: reduce) { .mend.on .me-b > *, .rp::before, .rp::after { animation: none; } }
+  .mend h2 { margin: 0; text-align: center; font: 900 36px/1 var(--fd); letter-spacing: -.02em; } .mend.win h2 { color: var(--acc); }
+  .me-s { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; } .me-s > span { display: grid; justify-items: center; gap: 6px; min-width: 0; text-align: center; font: 800 15px/1.15 var(--f); overflow-wrap: anywhere; }
+  .me-s > b { font: 900 60px/1 var(--fd); font-variant-numeric: tabular-nums; } .me-s > b i { font-style: normal; opacity: .5; margin: 0 6px; }
+  .me-c { display: none; } .me-c.has { display: block; } .me-c img { width: 48px; height: 48px; object-fit: contain; display: block; }
+  .me-g { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .me-g ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; align-content: start; } .me-g li { display: flex; align-items: center; gap: 8px; min-width: 0; } .me-g ul + ul li { justify-content: flex-end; text-align: right; }
+  .me-g li span { min-width: 0; } .me-g b { display: block; font: 800 15px/1.2 var(--f); overflow: hidden; text-overflow: ellipsis; } .me-g small { font: 600 13px var(--f); color: rgba(255,255,255,.65); }
+  .mf { flex: none; display: none; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: rgba(255,255,255,.14); } .mf.has { display: block; } .mf img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; display: block; }
+  .me-m { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(100deg, rgba(255,205,70,.3), rgba(255,205,70,.1)); } .me-m.them { background: rgba(255,255,255,.09); } .me-m .mf { width: 58px; height: 58px; }
+  .me-m span { flex: 1; min-width: 0; display: grid; gap: 2px; } .me-m b { font: 900 20px/1.1 var(--fd); overflow: hidden; text-overflow: ellipsis; } .me-m small { font: 600 13px/1.25 var(--f); color: rgba(255,255,255,.75); } .me-m em { padding: 6px 10px; border-radius: 10px; background: #ffcd46; color: #241900; font: 900 20px/1 var(--fd); font-style: normal; } .me-m.them em { background: rgba(255,255,255,.2); color: #fff; }
+  .me-r { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } .me-r[hidden] { display: none; } .me-r span { padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.12); font: 800 14px var(--f); }
+  .me-t { display: grid; gap: 7px; } .me-t > div { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; } .me-t b { font: 800 15px var(--f); } .me-t b:last-child { text-align: right; } .me-t span { font: 600 13px var(--f); color: rgba(255,255,255,.75); text-align: center; }
+  .me-t span i { display: block; height: 4px; margin-top: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--acc) var(--w), rgba(255,255,255,.22) var(--w)); }
+  .me-f { width: 100%; max-width: 420px; margin: 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; flex: none; } .me-f .btn { margin: 0; width: 100%; min-height: 52px; } .me-f [hidden] { display: none; }
+  @media (max-height: 700px) { .mend h2 { font-size: 28px; } .me-s > b { font-size: 48px; } .me-b { gap: 9px; } .me-c img { width: 38px; height: 38px; } .me-m { padding: 9px 12px; } .me-m .mf { width: 48px; height: 48px; } }
   body.match .pbtns { transform: none; }
   body.match .pbtns button { gap: 2px; font: 800 12px/1 var(--f); color: #fff; white-space: nowrap; background: linear-gradient(180deg, var(--c1), var(--c2)); box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -4px 0 rgba(0,0,0,.22), 0 4px 10px rgba(0,0,0,.35); text-shadow: 0 1px 2px rgba(0,0,0,.45); opacity: .93; }
   body.match .pbtns button > svg:not(.ring) { display: block; width: 44%; height: auto; stroke-width: 2.4; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
@@ -272,6 +299,8 @@
 <div class="msg" id="msg"></div>
 <div class="hint glass" id="hint">Проведи пальцем от мяча к воротам. Быстрее — сильнее, изогни линию — мяч закрутится.</div>
 <div class="end" id="end"><div class="card glass" id="endCard"><div class="end-l"><h2 id="endT"></h2><p id="endP"></p><div class="endg" id="endG"></div><button class="btn" id="again">Ещё серия</button><button class="btn sec" id="toMenu" hidden>Выйти</button></div><div class="mstats" id="endS" hidden></div><small class="credits">Мяч: LeMon74, CC BY 4.0 · ворота: romullus, CC BY-SA 4.0 · трава и небо: ambientCG, CC0 · игрок и движения: Mixamo</small></div></div>
+<div class="rp"><b>Повтор</b><span>Нажми, чтобы пропустить</span></div>
+<div class="mend" id="mend"></div>
 <div class="fade" id="fade"></div>
 <div class="lhud" id="lhud" hidden><div class="lh-a"><b id="lhL">ПОПЫТКА</b><span id="lhA">1/1</span></div><div class="lh-p"><small>ОЧ.</small><b id="lhP">0</b></div></div>
 <div class="coach" id="coach" hidden><div class="ch-card"><div class="ch-ava"><span>ДЖ</span></div><div class="ch-t"><b id="chT"></b><p id="chP"></p><small>Далее — коснитесь</small></div></div></div>
@@ -288,6 +317,6 @@
 <div class="rot" id="rot"><div><svg viewBox="0 0 48 80" fill="none" stroke="#fff" stroke-width="3"><rect x="4" y="4" width="40" height="72" rx="7"/><path d="M19 68h10"/></svg>
   <b>Поверни телефон</b><p>Играем стоя</p><button class="btn" id="rotBtn">Во весь экран</button></div></div>
 <div class="load" id="load"><div><div class="hexl"><span>ДЖ</span></div><b>Джексоны</b><small>Выходим на поле</small><span class="lb"><i id="loadbar"></i></span></div></div>
-<script type="module" src="shot.js?v=20261224-c3"></script>
+<script type="module" src="shot.js?v=20261224-g1"></script>
 </body>
 </html>

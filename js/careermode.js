@@ -200,7 +200,12 @@ const CMode = (() => {
     App.openFootball('match', null, Object.assign(q, { n: '3', diff: String(dr < -1 ? 0 : dr <= 4 ? 1 : 2), uname: s.club.slice(0, 18), oname: o.t.slice(0, 18), ku: c1.slice(1, 7) + '-' + c2.slice(1, 7), kt: kt.slice(1, 7) + '-' + (kt === o1 ? o2 : '#1c1d22').slice(1, 7) }));
   }
   // счёт из футбола (app.js): true — это был матч карьеры
-  function footballResult(score) { const s = S(); if (!s || !s.live) return false; if (Date.now() - s.live > 45 * 60e3) { s.live = 0; return false; } const m = E.next(s); if (!m) return false; const d = s.duo || []; E.finish(s, m, E.opp(s, m), score, Array.from({ length: Math.min(8, score[0]) }, () => d[Math.random() < 0.6 ? 0 : 1]).filter(Boolean), '3x3'); view = 'hub'; save(); return true; }
+  // чем ответить экрану итогов: лица, эмблемы; в основную игру карьера ничего не даёт — вторая попытка тоже невозможна
+  function endInfo(s, o, T) {
+    const src = (h) => { const d = document.createElement('div'); d.innerHTML = h; const i = d.querySelector('img'); return i ? i.getAttribute('src') : ''; };
+    return { faces: T.map((p) => (p ? photo(p.k) : '')), crests: [src(crest(s.club, 54)), src(crest(o.t, 54))], rows: ['Матч записан в карьеру'], main: 'К клубу', next: false, exit: true, one: true };
+  }
+  function footballResult(score, who) { const s = S(); if (!s || !s.live) return false; if (Date.now() - s.live > 45 * 60e3) { s.live = 0; return false; } const m = E.next(s); if (!m) return false; const d = s.duo || []; const o = E.opp(s, m), T = trio(s), info = endInfo(s, o, T); E.finish(s, m, o, score, (Array.isArray(who) ? who.slice(0, 8).map((i) => T[i] && T[i].i) : Array.from({ length: Math.min(8, score[0]) }, () => d[Math.random() < 0.6 ? 0 : 1])).filter((x) => x !== undefined && x !== null), '3x3'); s.live = 0; view = 'hub'; save(); return info; }
 
   const footballExit = () => { const s = S(); if (s && s.live) { s.live = 0; save(); } }; // вышел без счёта — матч ждёт, а следующий чужой матч сюда не засчитается
   function click(e, re) {

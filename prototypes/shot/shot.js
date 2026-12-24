@@ -917,7 +917,8 @@ world.onSphere = (q, c) => {
   return gkCtx(0, () => gkSphere(q, c));
 };
 function gkSphere(q, c) {
-  if (MATCH_ON && MT.shotPend && MT.shotPend.team !== 1 - gkCur) { MST().on[MT.shotPend.team]++; MT.shotPend = null; } // удар в створ — вратарь коснулся
+  if (kick && kick.weak && simT - kick.weak < 0.5) return 'pass'; // задел кончиками пальцев — мяч уже летит дальше
+  if (MATCH_ON && MT.shotPend && MT.shotPend.team !== 1 - gkCur) { pst(keeper).s++; MST().on[MT.shotPend.team]++; MT.shotPend = null; } // удар в створ — вратарь коснулся
   const K = BP.CFG.keeper, first = simT - lastGkTouch > 0.15; lastGkTouch = simT;
   // ловля — только при настоящем касании: обе кисти у мяча или мяч в корпус, и мяч не слишком быстрый
   const hands = keeper.sph.filter((h) => h.name.endsWith('Hand'));
@@ -932,6 +933,15 @@ function gkSphere(q, c) {
   if (state !== 'over' && state !== 'goal' && FREE() && q.name.endsWith('Hand') && c.rel < K.gather && B.p.y < K.gatherH) {
     B.state = 'held'; B.owner = 'gk'; B.v.set(0, 0, 0); B.w.set(0, 0, 0); if (kick) kick.held = true;
     sfx.hands(true); finish(false, 'Подобрал', 'miss'); return 'stop';
+  }
+  // отбил рукой в матче 3 на 3: мяч уходит в сторону от ворот — в поле (можно добить) или за штангу на угловой
+  if (smallMatch() && q.kind === 'hand' && kick && kick.dived && !kick.touched && state === 'play') {
+    kick.touched = true;
+    { const ex = THREE.MathUtils.smoothstep(Math.abs(B.p.x), 0.9, 1.7) * THREE.MathUtils.smoothstep(B.v.length(), 13, 21); // сильный удар в угол: чем дальше тянуться, тем чаще только касание
+      if (Math.random() < 0.5 * ex) { kick.weak = simT; B.v.multiplyScalar(0.82); B.v.y += (Math.random() - 0.4) * 1.2; sfx.hands(false); toast('Задел!'); return 'pass'; } }
+    const dir = gkCur === 0 ? 1 : -1, sp = Math.min(26, B.v.length()), sd = Math.abs(B.p.x) > 0.5 ? Math.sign(B.p.x) : Math.random() < 0.5 ? -1 : 1, far = Math.abs(B.p.x) > 1.45;
+    B.v.set(sd * (far ? 6.5 : 3.2 + Math.random() * 2.6 + sp * 0.06), 0.6 + Math.random() * 1.8, dir * (far ? -1.2 : 2.4 + Math.random() * 2.2 + sp * 0.05)); B.w.set(0, 0, 0);
+    sfx.hands(false); sfx.buzz('medium'); toast('Отбил!'); return 'stop';
   }
   if (first) { sfx.hands(false); sfx.buzz('medium'); if (FREE()) toast(q.kind === 'hand' ? 'Отбил!' : 'Блок!'); else finish(false, 'Отбил!', 'miss'); }
   return 'bounce';
@@ -1022,6 +1032,37 @@ function prepKeeper() {
     a.stop(); info.tab = tab; GKC[name] = info;
   }
   keeper.act = null; h.position.copy(keep[0]); h.rotation.copy(keep[1]);
+}
+// Руки к мячу (матч 3 на 3): запись прыжка всегда летит на одно и то же расстояние, и мяч в 30–80 см от вратаря проходил
+// мимо рук. Последние ~0,2 с до мяча кисти тянутся в точку, где он пройдёт, — не дальше длины руки, корпус подвигается
+// к нему с ограниченной скоростью. Ошибка чтения (kick.e0) остаётся: слабый вратарь промахивается чаще.
+const GKR = { lead: 0.2, slide: 2.6, err: 0.8, max: 0.62 }, grT = new THREE.Vector3(), grQ = new THREE.Quaternion(), grS = new THREE.Vector3(), grH = new THREE.Vector3();
+const armBones = (pl, L) => (pl.ikA || (pl.ikA = {}))[L] || (pl.ikA[L] = ['Arm', 'ForeArm', 'Hand'].map((n) => pl.model.getObjectByName(L + n)));
+function keeperReach(j, dt) {
+  if (!smallMatch()) return; const pl = GK[j].pl, k = j === gkCur ? kick : GK[j].kick, dir = j === 0 ? 1 : -1; // dir — куда смотрит вратарь по z
+  const live = k && k.dived && !k.wide && !k.touched && B.state === 'free' && state === 'play' && B.v.z * dir < -3;
+  if (!live && pl.grW > 0.03 && pl.grP) { // после касания руки не отдёргиваются, а плавно возвращаются в запись
+    pl.grW *= Math.exp(-dt * 9); pl.model.updateMatrixWorld(true);
+    for (const L of ['Left', 'Right']) { const b = armBones(pl, L); b[0].getWorldPosition(grS); b[2].getWorldPosition(grH); const tg = grT.copy(pl.grP[L]).add(grS); grH.lerp(tg, pl.grW); b[2].getWorldQuaternion(grQ); legIK(pl, L, grH, grQ.clone(), { yaw: pl.holder.rotation.y }, b); }
+    return;
+  }
+  pl.grW = 0; let w = 0;
+  if (live) {
+    const A = armBones(pl, 'Left'), C = armBones(pl, 'Right'); if (A.some((x) => !x) || C.some((x) => !x)) return;
+    pl.model.updateMatrixWorld(true); A[0].getWorldPosition(grS); C[0].getWorldPosition(grH); grS.add(grH).multiplyScalar(0.5); // между плечами
+    const zp = grS.z + dir * 0.36, t = (B.p.z - zp) / -B.v.z; // когда мяч дойдёт до вытянутых рук
+    if (t > -0.03 && t < GKR.lead + 0.08) {
+      w = 1 - THREE.MathUtils.smoothstep(t, 0.05, GKR.lead + 0.08);
+      const e = (k.e0 || 0) * GKR.err * dir; grT.set(B.p.x + B.v.x * t + e, Math.max(0.12, B.p.y + B.v.y * t - 4.9 * t * t), zp);
+      const dx = grT.x - grS.x, need = Math.sign(dx) * Math.max(0, Math.abs(dx) - 0.3), st = THREE.MathUtils.clamp(need, -GKR.slide * dt, GKR.slide * dt); // тело — поближе к мячу
+      if (Math.abs(dx) < 2.2) { pl.holder.position.x += st; if (pl.lock) pl.lock.x += st; pl.holder.updateMatrixWorld(true); }
+      for (const [L, sd] of [['Left', 1], ['Right', -1]]) {
+        const b = armBones(pl, L); b[0].getWorldPosition(grS); b[2].getWorldPosition(grH); const tg = grT.clone(); tg.x += sd * dir * 0.1;
+        tg.sub(grS); if (tg.length() > GKR.max) tg.setLength(GKR.max); tg.add(grS);
+        grH.lerp(tg, w); pl.grW = w; ((pl.grP ||= {})[L] ||= new THREE.Vector3()).subVectors(grH, grS); b[2].getWorldQuaternion(grQ); legIK(pl, L, grH, grQ.clone(), { yaw: pl.holder.rotation.y }, b);
+      }
+    }
+  }
 }
 function keeperDive() { // сейв (и для штрафного с пенальти, и для «1 на 1»)
   // дальний удар: времени больше, чем нужно на прыжок, — не прыгает сразу (иначе падает раньше, чем прилетит мяч),
@@ -1260,7 +1301,8 @@ function loco(pl, sp, dt, P) {
     L.drib.setEffectiveWeight(w * dw * L.f * kR); L.dribL.setEffectiveWeight(w * dw * L.f * (1 - kR)); }
   // быстрый бег и рывок (своя модель): чем быстрее бежит вперёд, тем больше этих записей вместо трусцы; шаг — в той же фазе
   const fwd = !P || sp < 0.05 ? 1 : Math.max(0, (P.v.x * Math.sin(P.yaw) + P.v.z * Math.cos(P.yaw)) / sp);
-  const wr = L.run ? THREE.MathUtils.smoothstep(sp, 4.0, 5.2) * fwd * fwd : 0, wsp = THREE.MathUtils.smoothstep(sp, 5.4, 6.3);
+  const wr = L.run ? THREE.MathUtils.smoothstep(sp, smallMatch() ? 2.2 : 4.0, smallMatch() ? 3.7 : 5.2) * fwd * fwd : 0, // в 3 на 3 игроки почти всё время бегут 2,5–4 м/с: запись трусцы — на полусогнутых и без работы рук, поэтому настоящий бег начинается раньше
+    wsp = THREE.MathUtils.smoothstep(sp, 5.4, 6.3);
   const runW = (ph) => { if (!L.run) return; const ww = [1 - wsp, wsp];
     L.run.forEach((r, i) => { r.a.timeScale = 0; r.a.time = (((ph + r.off) % 1) + 1) % 1 * r.a.getClip().duration; r.a.setEffectiveWeight(w * L.f * (1 - dw) * wr * ww[i]); }); };
   if (!L.dirs || !P) { L.jog.setEffectiveWeight(w * L.f * (1 - dw) * (1 - wr)); L.jog.timeScale = THREE.MathUtils.clamp(sp / JOG_SPEED, 0.75, 2.1); runW((L.jog.time / L.jog.getClip().duration) % 1); return; } // на рывке частоту ног ограничиваем
@@ -1349,8 +1391,8 @@ const ikA = new THREE.Vector3(), ikB = new THREE.Vector3(), ikC = new THREE.Vect
 const legBones = (pl, L) => (pl.ik || (pl.ik = {}))[L] || (pl.ik[L] = ['UpLeg', 'Leg', 'Foot', 'ToeBase'].map((n) => pl.model.getObjectByName(L + n)));
 function setWorldQ(bone, qW) { bone.parent.getWorldQuaternion(ikQ2).invert(); bone.quaternion.copy(ikQ2.multiply(qW)); bone.updateMatrixWorld(true); }
 // голеностоп ноги L — в точку tgt (мир), стопа сохраняет мировой поворот footQ (подошва не заваливается)
-function legIK(pl, L, tgt, footQ, P) {
-  const [up, leg, foot] = legBones(pl, L); if (!up || !leg || !foot) return;
+function legIK(pl, L, tgt, footQ, P, bones = legBones(pl, L)) { // bones — та же подстройка для рук (плечо — локоть — кисть)
+  const [up, leg, foot] = bones; if (!up || !leg || !foot) return;
   up.getWorldPosition(ikA); leg.getWorldPosition(ikB); foot.getWorldPosition(ikC);
   const a = ikA.distanceTo(ikB), b = ikB.distanceTo(ikC), c = THREE.MathUtils.clamp(ikA.distanceTo(tgt), Math.abs(a - b) + 1e-3, a + b - 1e-3);
   ikN.subVectors(ikA, ikB).cross(ikV.subVectors(ikC, ikB)); if (ikN.lengthSq() < 1e-8) ikN.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); ikN.normalize();
@@ -2020,7 +2062,7 @@ function firePass(P, who, job, recv) {
   if (MATCH_ON && job.kind === 'lofted') { const tm = teamOf(who); if (depthOf(tm, tgt.z) < 18 && Math.abs(tgt.x) < 20) { const dx = tgt.x - B.p.x, dz = tgt.z - B.p.z, dl = Math.hypot(dx, dz) || 1; tgt.x += (dx / dl) * 2.3; tgt.z += (dz / dl) * 2.3; job.cross = true; } }
   const pa = MATCH_ON && actorOf(who), pe = pa ? pa.pl.passErr || 0 : 0; // точность паса — по карточке
   const pv = spreadShot(BP.passVelocity(B, tgt, job.kind === 'lofted' || job.loft ? 'lofted' : 'ground', job.power), pe, pe * 0.6);
-  if (BP.applyShot(B, pv, BP.controlPoint(P, B), who, simT)) { B.inGoal = false; B.goal = false; B.netHit = false; if (MATCH_ON) { statPass(teamOf(who)); markOffside(who); } if (who === 'me' && TEAM()) run.swapNow = true; sfx.kick(0.1 + job.power * 0.25); run.lastPass = { who, t: simT, tgt };
+  if (BP.applyShot(B, pv, BP.controlPoint(P, B), who, simT)) { B.inGoal = false; B.goal = false; B.netHit = false; if (MATCH_ON) { statPass(teamOf(who), who); markOffside(who); } if (who === 'me' && TEAM()) run.swapNow = true; sfx.kick(0.1 + job.power * 0.25); run.lastPass = { who, t: simT, tgt };
     if (MATCH_ON) { const ra = actors().find((q) => q.P === recv); if (smallMatch()) {
         // Keep the physical player across swapControl, which exchanges logical ids.
         run.wallRun = who === 'me' && ra && ra.team === 0 && job.kind === 'ground'
@@ -2987,7 +3029,7 @@ function trySlide(a) {
     if (own) { // отбор: из-за спины — хуже
       const O = own.P, rx = PP.p.x - O.p.x, rz = PP.p.z - O.p.z, rl = Math.hypot(rx, rz) || 1, front = (Math.sin(O.yaw) * rx + Math.cos(O.yaw) * rz) / rl;
       if (Math.random() > Math.min(0.97, (front > -0.4 ? 0.9 : 0.6) * (a.pl.defK || 1) * (own.pl.physK || 1))) return;
-      cancelOwnerAction(own.id); BP.release(B, own.id, simT, 0.7, false); MST().tackles[a.team]++; MT.passPend = null;
+      cancelOwnerAction(own.id); BP.release(B, own.id, simT, 0.7, false); MST().tackles[a.team]++; pst(a.pl).t++; MT.asst = null; MT.passPend = null;
       { if (Math.random() < 0.45) fallDown(own); else stagger(own); const oa = own.id === 'me' ? run.meAI : own.ai; if (oa) { oa.slowT = 1; oa.tkCd = Math.max(oa.tkCd || 0, 1.2); } } // подкат: иногда падает через ногу, чаще теряет равновесие
     }
     const sp = 3 + Math.random() * 2, side = (Math.random() - 0.5) * 2;
@@ -3103,7 +3145,7 @@ function tackleTick(a, h) {
       const won = Math.random() < p;
       if (TRACE) console.log('tackle', JSON.stringify({ id: a.id, on: own.id, d: +d.toFixed(2), front: +front.toFixed(2), shield, p: +p.toFixed(2), won }));
       if (won) { // выбил: мяч свободен, катится к ногам отбиравшего
-        ok = true; cancelOwnerAction(own.id); BP.release(B, own.id, simT, 0.7, false); MST().tackles[a.team]++; MT.passPend = null;
+        ok = true; cancelOwnerAction(own.id); BP.release(B, own.id, simT, 0.7, false); MST().tackles[a.team]++; pst(a.pl).t++; MT.asst = null; MT.passPend = null;
         // у кого отобрали — теряет равновесие (корпус вперёд) и на миг скорость; изредка падает
         { if (Math.random() < 0.1) fallDown(own); else stagger(own); const oa = own.id === 'me' ? run.meAI : own.ai; if (oa) { oa.slowT = 0.6; oa.tkCd = Math.max(oa.tkCd || 0, 1.2); } } // отбор стоя: обычно теряет равновесие, редко падает; 1,2 с без отбора — не отбирает сразу обратно
         B.v.set(fx * 1.2 + P.v.x * 0.45, 0.15, fz * 1.2 + P.v.z * 0.45); B.w.set(0, 0, 0); MT.last = a.team; sfx.touch();
@@ -3830,8 +3872,10 @@ const MST = () => MT.stats || (MT.stats = { poss: [0, 0], shots: [0, 0], on: [0,
 // ?min=75 — матч идёт с этой минуты до 90-й (часы показывают 75'…90'), ?sc=0-1 — счёт на старте (первый выход: «с 75-й минуты»)
 const MIN0 = Math.max(0, Math.min(85, Number(Q.get('min')) || 0)), SC0 = (Q.get('sc') || '').split('-').map((x) => Math.max(0, Math.min(9, Number(x) || 0)));
 const matchMin = () => Math.max(1, Math.min(90, Math.ceil(MIN0 + ((MATCH.time - MT.clock) / MATCH.time) * (90 - MIN0))));
-function statPass(team) { MST().passes[team]++; MT.passPend = { team }; MT.shotPend = null; }
-function statGot(team, how = 'int') { if (MT.passPend) { if (MT.passPend.team === team) MST().passOk[team]++; else MST().lost[how]++; MT.passPend = null; } MT.shotPend = null; }
+// личная статистика (лучший игрок матча): голы, передачи на гол, отборы, сейвы, точные пасы
+const pst = (pl) => { const M = MT.pst || (MT.pst = new Map()); if (!M.has(pl)) M.set(pl, { g: 0, a: 0, t: 0, s: 0, p: 0 }); return M.get(pl); };
+function statPass(team, who) { MST().passes[team]++; const a = who && actorOf(who); MT.passPend = { team, pl: a ? a.pl : null }; MT.shotPend = null; }
+function statGot(team, how = 'int') { if (MT.passPend) { if (MT.passPend.team === team) { MST().passOk[team]++; if (MT.passPend.pl) { pst(MT.passPend.pl).p++; MT.asst = MT.passPend; } } else { MST().lost[how]++; MT.asst = null; } MT.passPend = null; } MT.shotPend = null; }
 function statShot(team, how = 'нога') { MST().shots[team]++; MT.shotPend = { team }; MT.passPend = null; MT.shotHow = how; MT.shotFrom = Math.round(Math.hypot(B.p.x, B.p.z - attackZ(team))); }
 // ---- правила: время, аут, угловой, от ворот, гол, начало с центра ----
 function matchRules(h) {
@@ -3843,6 +3887,7 @@ function matchRules(h) {
     if (owning() && B.owner === R0.taker && d > 4) MT.restart = null; }
   if (MT.restart) { MT.restart.t += h; if (MT.restart.kind === 'kickoff' && (MT.restart.t > 2.5 || Math.hypot(B.p.x, B.p.z - MATCH.L / 2) > 1.2)) MT.restart = null; } // мяч сдвинули — розыгрыш начат
   MT.stT += h;
+  if (MT.st === 'goal' && MT.stT > 3.5 && MT.stT < 8 && replayStart()) return;
   if (MT.st === 'goal' && MT.stT > 4.6) return kickoff(MT.kickTeam);
   if (MT.st === 'dead' && MT.stT > 0.8) { // перед розыгрышем — короткое затемнение, все встают по местам (layRestart)
     const N = MT.next, fade = $('#fade');
@@ -3932,16 +3977,109 @@ function matchGoal(end) {
   const A = actors(), mine = A.filter((a) => a.team === team);
   let hero = mine.find((a) => a.pl === MT.kicker) || mine.reduce((x, y) => (Math.hypot(y.P.p.x - B.p.x, y.P.p.z - B.p.z) < Math.hypot(x.P.p.x - B.p.x, x.P.p.z - B.p.z) ? y : x));
   const gz = attackZ(team), sx = TV_CAMS[camKey()].yaw < 60 ? 1 : Math.sign(hero.P.p.x) || 1; // к угловому флажку со стороны камеры
-  MST().goals.push({ team, how: MT.shotHow, from: MT.shotFrom, min: matchMin(), name: (team === 0 ? hero.pl.nick : null) || (team === 0 ? 'Игрок клуба' : 'Соперник') });
-  MT.cele = { team, hero: hero.pl, t: 0, jumped: false, spot: { x: sx * (MATCH.HW - 4), z: gz + (team === 0 ? 7 : -7) } };
+  MST().goals.push({ team, how: MT.shotHow, from: MT.shotFrom, min: matchMin(), name: hero.pl.nick || (team === 0 ? 'Игрок клуба' : 'Гость') });
+  const own = MT.kicker && !mine.some((a) => a.pl === MT.kicker); if (!own) pst(hero.pl).g++;
+  if (MT.asst && MT.asst.team === team && MT.asst.pl !== hero.pl) { pst(MT.asst.pl).a++; MST().goals[MST().goals.length - 1].as = MT.asst.pl.nick; } MT.asst = null;
+  Object.assign(MST().goals[MST().goals.length - 1], { ix: hero.pl.ix, pl: hero.pl }); MT.kicker = null;
+  const nh = [...String(hero.pl.nick || '')].reduce((x, c) => x + c.charCodeAt(0), 0), style = CELE_K[(nh + pst(hero.pl).g) % CELE_K.length]; // у каждого свой праздник, следующий гол — другой
+  MT.cele = { team, hero: hero.pl, t: 0, jumped: false, style, spot: smallMatch() && team === 0 ? { x: sx * (MATCH.HW - 3), z: Math.min(MATCH.L * 0.6, hero.P.p.z + 6) } : { x: sx * (MATCH.HW - 4), z: gz + (team === 0 ? 7 : -7) } };
   sfx.roar(); sfx.buzz('heavy'); shake = 0.12; slow = 0.3; slowT = 0.9; // мяч в сетке — в замедлении
   if (STADIUM && STADIUM.U) STADIUM.U.uJump.value = team === 0 ? 1 : 0.35;
-  const g = MST().goals[MST().goals.length - 1]; matchBanner('ГОЛ!', true, team === 0 ? (g.name === 'Игрок клуба' ? '' : g.name) : 'Гости'); matchHud(true);
+  const g = MST().goals[MST().goals.length - 1]; matchBanner('ГОЛ!', true, team === 0 ? (g.name === 'Игрок клуба' ? '' : g.name) : (ONAME || 'Гости')); matchHud(true);
+}
+// ---- повтор гола (матч 3 на 3, только наши голы) ----
+// Последние секунды игры пишутся в кольцо: повороты костей всех игроков и мяч, 30 раз в секунду. После праздника они
+// проигрываются замедленно с низкой камеры за мячом. Физика в это время стоит, касание экрана пропускает повтор.
+const RP = { buf: [], on: false, t: 0, last: -9, back: 2.4, tail: 0.75 }, RPV = new THREE.Vector3(), RPL = new THREE.Vector3(), RPQ = new THREE.Quaternion();
+const rpPls = () => { const A = run ? [...run._act.map((a) => a.pl), GK[0].pl, GK[1].pl] : []; return A; };
+const rpBones = (pl) => pl.rpB || (pl.rpB = (() => { const b = []; pl.model.traverse((o) => { if (o.isBone && !/Hand(Thumb|Index|Middle|Ring|Pinky)|_End/.test(o.name)) b.push(o); }); return b; })());
+function rpShot(old) { // снимок поз; old — отработавший кадр, его память берётся снова
+  const F = old && old.p.length === rpPls().length ? old : { p: [] }; F.t = clock; F.b = [ball.position.x, ball.position.y, ball.position.z]; F.q = ball.quaternion.toArray(); F.hit = 0;
+  rpPls().forEach((pl, i) => { const B2 = rpBones(pl), P = F.p[i] && F.p[i].pl === pl && F.p[i].a.length === 10 + B2.length * 4 ? F.p[i] : (F.p[i] = { pl, a: new Float32Array(10 + B2.length * 4) }), a = P.a;
+    pl.holder.position.toArray(a, 0); pl.holder.quaternion.toArray(a, 3); pl.hips.position.toArray(a, 7); for (let k = 0; k < B2.length; k++) B2[k].quaternion.toArray(a, 10 + k * 4); });
+  return F;
+}
+function rpApply(F, G, u) { // поза между кадрами F и G
+  for (let i = 0; i < F.p.length; i++) { const a = F.p[i].a, b = G.p[i] && G.p[i].pl === F.p[i].pl ? G.p[i].a : a, pl = F.p[i].pl, B2 = rpBones(pl);
+    pl.holder.position.fromArray(a, 0).lerp(RPV.fromArray(b, 0), u); pl.holder.quaternion.fromArray(a, 3).slerp(RPQ.fromArray(b, 3), u); pl.hips.position.fromArray(a, 7).lerp(RPV.fromArray(b, 7), u);
+    for (let k = 0; k < B2.length; k++) B2[k].quaternion.fromArray(a, 10 + k * 4).slerp(RPQ.fromArray(b, 10 + k * 4), u);
+    pl.holder.updateMatrixWorld(true); }
+  ball.position.fromArray(F.b).lerp(RPV.fromArray(G.b), u); ball.quaternion.fromArray(F.q).slerp(RPQ.fromArray(G.q), u);
+}
+function replayRec() {
+  if (NO_RENDER || MOM || !smallMatch() || !run || !run._act || run.offN) return;
+  if (state === 'goal') { if (!MT.cele || MT.cele.team !== 0) return; if (RP.goalT === undefined) { RP.goalT = clock; } if (clock - RP.goalT > RP.tail) return; }
+  else { RP.goalT = undefined; if (state !== 'play' || MT.st !== 'play') { RP.buf.length = 0; return; } }
+  if (clock - RP.last < 1 / 31 && clock >= RP.last) return; RP.last = clock;
+  RP.buf.push(rpShot(RP.buf.length && clock - RP.buf[0].t > RP.back + RP.tail ? RP.buf.shift() : null));
+}
+function replayStart() {
+  const b = RP.buf; if (RP.on || RP.goalT === undefined || b.length < 20 || b[b.length - 1].t - b[0].t < 1) return false;
+  RP.on = true; RP.t = 0; RP.i = 0; RP.pos = Math.max(b[0].t, RP.goalT - RP.back); RP.live = rpShot(null); RP.hit = false; RP.cam = false; RP.sd = 0; net.hits.length = 0;
+  const e = b[b.length - 1].b; RP.sd = -(Math.sign(b[0].b[0] - e[0]) || 1);
+  conf.visible = false;  document.body.classList.add('replay'); $('#msg').className = 'msg'; if (marker) marker.visible = marker.userData.tri.visible = marker.userData.arrow.visible = false; return true;
+}
+function replayEnd() {
+  if (!RP.on) return; RP.on = false; rpApply(RP.live, RP.live, 0); RP.buf.length = 0; RP.goalT = undefined; net.hits.length = 0; document.body.classList.remove('replay');
+  cam.fov = fov(); cam.updateProjectionMatrix(); if (MT.st === 'goal') kickoff(MT.kickTeam);
+}
+function replayFrame(raw) {
+  const b = RP.buf; RP.t += raw; const left = RP.goalT - RP.pos, sp = left > 1.3 ? 0.95 : left > -0.1 ? 0.5 : 0.35; RP.pos += raw * sp; // к удару — медленнее, в сетке — ещё
+  if (RP.pos >= b[b.length - 1].t) return replayEnd();
+  while (RP.i < b.length - 2 && b[RP.i + 1].t <= RP.pos) RP.i++;
+  const F = b[RP.i], G = b[RP.i + 1]; rpApply(F, G, THREE.MathUtils.clamp((RP.pos - F.t) / Math.max(1e-4, G.t - F.t), 0, 1));
+  if (!RP.hit && left <= 0) { RP.hit = true; net.hits.push({ x: net.far ? -ball.position.x : ball.position.x, y: ball.position.y, t: 0, a: 0.4 }); sfx.net(14); }
+  netTick(raw * sp); blobTick();
+  const gz = attackZ(0), dir = Math.sign(MATCH.L / 2 - gz) || 1, bz = Math.max(2.5, (ball.position.z - gz) * dir); // ворота гостей; камера — со стороны поля
+  tmpA.set(ball.position.x * 0.92 + RP.sd * 2.1, 1.75, gz + dir * (bz + 5.2)); tmpA.x = THREE.MathUtils.clamp(tmpA.x, -MATCH.HW, MATCH.HW); for (const P of b[RP.i].p) { const h = P.pl.holder.position, dx = tmpA.x - h.x, dz = tmpA.z - h.z, d = Math.hypot(dx, dz); if (d < 2.6) { const k = (2.6 - d) / (d || 1); tmpA.x += dx * k; tmpA.z += dz * k; } } // никто не закрывает камеру
+  tmpB.set(ball.position.x * 0.92, 0.95 + ball.position.y * 0.25, gz + dir * Math.max(0, bz - 4));
+  if (!RP.cam) { RP.cam = true; camNow.p.copy(tmpA); camNow.l.copy(tmpB); } else { camNow.p.lerp(tmpA, 1 - Math.exp(-raw * 2.6)); camNow.l.lerp(tmpB, 1 - Math.exp(-raw * 5)); }
+  cam.position.copy(camNow.p); cam.lookAt(camNow.l); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); }
+  fitShadow(ball.position.x * 0.6, gz + dir * bz * 0.6, 11); JG.sync(); faceSync(); ren.render(scene, cam);
 }
 // праздник можно пропустить нажатием
-addEventListener('pointerdown', () => { if (MT.st === 'goal' && MT.stT > 1.2 && !MOM) MT.stT = 9; });
+addEventListener('pointerdown', () => { if (RP.on) { if (RP.t > 0.3) replayEnd(); return; } if (MT.st === 'goal' && MT.stT > 1.2 && !MOM) MT.stT = 9; });
 // празднование гола: автор бежит к угловому флажку и подпрыгивает (запись «удар головой» — прыжок), партнёр бежит к нему,
 // пропустившие медленно идут на свою половину. Всё — обычным бегом (playerStep), без телепортов.
+// позы праздника: руки ставятся в точки относительно плеч (вправо, вверх, вперёд — в метрах), поверх бега или стойки
+const CELE = {
+  plane: { run: [0.62, 0.02, 0.02], end: [0.62, 0.16, 0.05] },                     // «самолёт»
+  fist: { run: [0.24, 0.5, 0.18, 'R'], end: [0.16, 0.6, 0.1, 'R'], jump: true },   // кулак вверх и прыжок
+  sky: { run: [0.42, 0.42, 0.14], end: [0.2, 0.62, 0.1] },                         // обе руки к небу
+  slide: { run: [0.5, 0.12, 0.1], end: [0.52, 0.34, 0.06], slide: true },          // на коленях по газону
+  cross: { run: [0.5, 0.22, 0.12], end: [-0.12, -0.16, 0.3] },                     // руки на груди
+};
+const CELE_K = Object.keys(CELE), clA = new THREE.Vector3(), clB = new THREE.Vector3(), clQ = new THREE.Quaternion();
+function armsTo(pl, yaw, x, y, z, w, only = '') {
+  for (const [L, sd] of [['Right', 1], ['Left', -1]]) {
+    if (only && only !== L[0]) continue; const b = armBones(pl, L); if (b.some((q) => !q)) return;
+    b[0].getWorldPosition(clA); b[2].getWorldPosition(clB); const X = x * sd, rx = -Math.cos(yaw), rz = Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
+    clA.x += rx * X + fx * z; clA.y += y; clA.z += rz * X + fz * z; clB.lerp(clA, w); clQ.copy(b[2].quaternion); legIK(pl, L, clB, b[2].getWorldQuaternion(new THREE.Quaternion()), { yaw }, b); b[2].quaternion.copy(clQ); b[2].updateMatrixWorld(true);
+  }
+}
+function celeLayer(a, dt) {
+  const C = MT.cele, pl = a.pl; if (!C || !smallMatch() || MOM || state !== 'goal') { pl.celeW = 0; return; }
+  const yaw = pl.vyaw ?? a.P.yaw, hero = pl === C.hero, T = CELE[C.style], up = Math.min(1, (pl.celeW = Math.min(1, (pl.celeW || 0) + dt * 3.2))), e = THREE.MathUtils.smoothstep(up, 0, 1);
+  pl.model.updateMatrixWorld(true);
+  if (hero) {
+    C.ew = Math.min(1, (C.ew || 0) + (C.jumped ? dt * 4 : 0)); const u = THREE.MathUtils.smoothstep(C.ew, 0, 1), A = T.run, Z = T.end;
+    if (T.slide && u > 0) { // таз вниз, голени по газону позади, корпус чуть назад
+      const hips = pl.hips, fx = Math.sin(yaw), fz = Math.cos(yaw), hp = hips.getWorldPosition(clA).clone(); hp.y += (0.5 - hp.y) * u; hips.position.copy(hips.parent.worldToLocal(hp.clone())); hips.updateMatrixWorld(true);
+      const sp = pl.model.getObjectByName('Spine'); if (sp) { ikV.set(fz, 0, -fx); rotW(sp, ikV, -0.22 * u); sp.updateMatrixWorld(true); }
+      for (const [L, sd] of [['Right', 1], ['Left', -1]]) { const b = legBones(pl, L); if (b.some((q) => !q)) continue; b[2].getWorldPosition(clB); b[0].getWorldPosition(clA); const l1 = b[0].getWorldPosition(ikD).distanceTo(b[1].getWorldPosition(ikT));
+        const kx = clA.x + fx * Math.sqrt(Math.max(0, l1 * l1 - 0.16)) - fz * 0.07 * sd, kz = clA.z + fz * Math.sqrt(Math.max(0, l1 * l1 - 0.16)) + fx * 0.07 * sd; // колено на траве впереди таза
+        setBoneDir(b[0], b[1], clA.set(kx, 0.09, kz), u); setBoneDir(b[1], b[2], clA.set(kx - fx * 0.44, 0.1, kz - fz * 0.44), u); }
+    }
+    const m = (i) => A[i] + (Z[i] - A[i]) * u; armsTo(pl, yaw, m(0), m(1), m(2), e, A[3] || '');
+  } else if (a.team === C.team) armsTo(pl, yaw, 0.36, 0.44 + Math.sin(clock * 9 + pl.ix) * 0.07, 0.14, e * 0.9);
+  else { // пропустили: голова вниз, один хватается за голову
+    const nk = pl.model.getObjectByName('Neck') || pl.model.getObjectByName('Head'), sp = pl.model.getObjectByName('Spine1'); ikV.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    if (pl.ix === 0) armsTo(pl, yaw, -0.06, 0.3, 0.1, e); else { if (sp) { rotW(sp, ikV, 0.16 * e); sp.updateMatrixWorld(true); } if (nk) rotW(nk, ikV, 0.4 * e); }
+  }
+  pl.holder.updateMatrixWorld(true);
+}
+// повернуть кость так, чтобы следующий сустав смотрел в точку to (мир), с весом w
+function setBoneDir(b, next, to, w) { b.getWorldPosition(ikA); next.getWorldPosition(ikB); b.getWorldQuaternion(ikQ3); ikQ.setFromUnitVectors(ikV.subVectors(ikB, ikA).normalize(), ikD.subVectors(to, ikA).normalize()).multiply(ikQ3); setWorldQ(b, ikQ3.slerp(ikQ, w)); }
 function celebrateStep(h) {
   const C = MT.cele; if (!C) return; C.t += h;
   const A = actors(), hero = A.find((a) => a.pl === C.hero);
@@ -3949,10 +4087,11 @@ function celebrateStep(h) {
     const P = a.P; let tx = P.p.x, tz = P.p.z, pace = 0.5;
     if (a === hero) {
       tx = C.spot.x; tz = C.spot.z; pace = 1; const d = Math.hypot(tx - P.p.x, tz - P.p.z);
-      if (!C.jumped && (d < 1.5 || C.t > 2.6)) { C.jumped = true; if (C.team === 0) confetti(P.p); const cl = clipOf('header_soccerball'); play(a.pl, 'header_soccerball', { t: 0.15, fade: 0.15, speed: 1.05, follow: true }); a.pl.cele = cl ? cl.duration - 0.1 : 1.5; }
-      if (C.jumped) pace = 0;
+      if (!C.jumped && (d < 1.5 || C.t > (smallMatch() ? 1.7 : 2.6))) { C.jumped = true; C.v = Math.hypot(P.v.x, P.v.z); if (C.team === 0) confetti(P.p); if (!smallMatch() || CELE[C.style].jump) { const cl = clipOf('header_soccerball'); play(a.pl, 'header_soccerball', { t: 0.15, fade: 0.15, speed: 1.05, follow: true }); a.pl.cele = cl ? cl.duration - 0.1 : 1.5; } }
+      if (C.jumped) { pace = 0; if (smallMatch() && C.team === 0 && !CELE[C.style].slide) { const dy = Math.atan2(Math.sin(-P.yaw), Math.cos(-P.yaw)); P.yaw += dy * (1 - Math.exp(-h * 6)); } } // лицом к камере
     } else if (a.team === C.team && hero && A.filter((b) => b.team === C.team && b !== hero && Math.hypot(b.P.p.x - hero.P.p.x, b.P.p.z - hero.P.p.z) < Math.hypot(P.p.x - hero.P.p.x, P.p.z - hero.P.p.z)).length < 2) { tx = hero.P.p.x - Math.sign(hero.P.p.x || 1) * 1.6; tz = hero.P.p.z + (C.team === 0 ? 1.2 : -1.2); pace = 1; }
     else { tx = P.p.x * 0.7; tz = MATCH.L / 2 + (a.team === 0 ? 8 : -8); }
+    if (a === hero && C.jumped && smallMatch() && CELE[C.style].slide) { C.st = (C.st || 0) + h; const v = Math.min(6, C.v) * Math.exp(-2.4 * C.st); P.v.x = Math.sin(P.yaw) * v; P.v.z = Math.cos(P.yaw) * v; P.p.x = THREE.MathUtils.clamp(P.p.x + P.v.x * h, -MATCH.HW, MATCH.HW); P.p.z += P.v.z * h; continue; } // едет на коленях по газону
     const dx = tx - P.p.x, dz = tz - P.p.z, d = Math.hypot(dx, dz), k = d < 0.4 ? 0 : Math.min(pace, d / 1.5);
     P.sprint = pace === 1 && d > 3; P.charging = false;
     BP.playerStep(P, k > 0 ? { x: (dx / d) * k, y: (-dz / d) * k } : { x: 0, y: 0 }, h, false);
@@ -3978,33 +4117,49 @@ function kickoff(team, first = false) {
     for (let j = 0; j < 2; j++) { gkCtx(j, () => { keeperReset(); kick = null; play(keeper, 'gk_idle', { loop: true, fade: 0.2, follow: true }); }); GK[j].pl.smother = false; resetSpheres(GK[j].pl); }
     MT.gkHold = null;
     const taker = us ? A[0] : actorOf('o1'); placeBall(BP.controlPoint(taker.P, null)); BP.capture(B, taker.P, taker.id); B.trapDur = 0; BP.clearGoalFlags(B); B.lockOwner = null;
-    MT.restart = { kind: 'kickoff', team, taker: taker.id, t: 0 }; MT.last = team; MT.cele = null; MT.kicker = null; MT.st = 'play'; MT.stT = 0; state = 'play';
+    MT.restart = { kind: 'kickoff', team, taker: taker.id, t: 0 }; MT.last = team; MT.cele = null; MT.celeCam = false; MT.kicker = null; MT.st = 'play'; MT.stT = 0; state = 'play';
     tvCam(camAim, true); camNow.p.copy(camAim.p); camNow.l.copy(camAim.l);
     setTimeout(() => { if (fade) fade.classList.remove('on'); if (!first) sfx.whistle(); }, 60);
   }, first ? 0 : 260);
 }
 function matchOver() {
-  state = 'over'; MT.st = 'over'; cancelCharge(); btn.press = false; sfx.whistle(); setTimeout(sfx.whistle, 450);
-  const [a, b] = MT.score;
-  $('#endT').textContent = a > b ? 'Победа!' : a < b ? 'Поражение' : 'Ничья';
-  $('#endP').textContent = `${UNAME} ${a} : ${b} ${ONAME || 'Гости'}`;
-  $('#again').textContent = 'Реванш'; $('#end').classList.add('on'); matchHud(true);
-  matchSummary();
-  if (EMBED) { try { parent.postMessage({ jg: 'football-result', mode: 'match', score: MT.score.slice() }, location.origin); } catch (e) { /* без хаба */ } }
+  state = 'over'; MT.st = 'over'; cancelCharge(); btn.press = false; sfx.whistle(); setTimeout(sfx.whistle, 450); matchHud(true); matchSummary();
+  const G = MST().goals.filter((g) => g.team === 0).map((g) => (g.ix === undefined ? 0 : g.ix));
+  if (EMBED) { try { parent.postMessage({ jg: 'football-result', mode: 'match', score: MT.score.slice(), who: G }, location.origin); } catch (e) { /* без хаба */ } }
 }
 const escH = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); // имена приходят из адреса
-// итоги: голы с минутами, владение, удары, в створ, точность передач, отборы, угловые, офсайды
+// лучший игрок матча: голы, передачи, отборы, сейвы; при равенстве — из победившей команды
+const mark = (pl, team) => { const p = pst(pl), [a, b] = MT.score, w = team === 0 ? a - b : b - a, gk = pl === GK[0].pl || pl === GK[1].pl, miss = team === 0 ? b : a;
+  return Math.max(4, Math.min(10, 6.2 + p.g * 1.1 + p.a * 0.7 + p.t * 0.2 + p.p * 0.05 + p.s * 0.45 - (gk ? miss * 0.35 : 0) + (w > 0 ? 0.4 : w < 0 ? -0.3 : 0))); };
+function mvpOf() { const L = [...run._act.map((a) => ({ pl: a.pl, team: a.team })), { pl: GK[1].pl, team: 0 }, { pl: GK[0].pl, team: 1 }]; L.forEach((x) => (x.m = mark(x.pl, x.team))); return L.sort((x, y) => y.m - x.m || x.team - y.team)[0]; }
+// итоги матча (24.12): счёт, кто забил, лучший игрок, награда от хаба, короткая статистика. Кнопки всегда на виду.
+const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? b : c);
 function matchSummary() {
-  $('#endG').classList.remove('cols');
-  const S = MST(), card = $('#endCard'), box = $('#endS'), gl = $('#endG'); if (!card || !box) return;
-  card.classList.add('wide'); box.hidden = false;
-  gl.innerHTML = S.goals.map((g) => `<div class="${g.team === 0 ? '' : 'them'}"><b>${g.min}'</b>${escH(g.name)}${g.team === 0 ? '' : ' · гости'}</div>`).join('');
-  const pt = S.poss[0] + S.poss[1] || 1, p0 = Math.round((S.poss[0] / pt) * 100), acc = (t) => (S.passes[t] ? Math.round((S.passOk[t] / S.passes[t]) * 100) + '%' : '—');
-  const rows = [['Владение', p0 + '%', 100 - p0 + '%', p0, 100 - p0], ['Удары', S.shots[0], S.shots[1]], ['В створ', S.on[0], S.on[1]], ['Передачи', S.passes[0], S.passes[1]],
-    ['Точность передач', acc(0), acc(1), S.passes[0] ? (S.passOk[0] / S.passes[0]) * 100 : 0, S.passes[1] ? (S.passOk[1] / S.passes[1]) * 100 : 0], ['Отборы', S.tackles[0], S.tackles[1]], ['Угловые', S.corners[0], S.corners[1]], ['Фолы', S.fouls[0], S.fouls[1]], ['Жёлтые карточки', S.yellow[0], S.yellow[1]], ['Красные карточки', S.red[0], S.red[1]]];
-  if (NSIDE > 3) rows.push(['Офсайды', S.off[0], S.off[1]]);
-  box.innerHTML = `<h3><span>${UNAME.replace(/[<>&]/g, '')}</span><span>${(ONAME || 'Гости').replace(/[<>&]/g, '')}</span></h3>` + rows.map(([n, a, b, wa, wb]) => { const x = wa ?? +a, y = wb ?? +b, w = x + y > 0 ? (x / (x + y)) * 100 : 0;
-    return `<div class="row"><span>${a}</span><i style="--w:${w.toFixed(0)}%"><em>${n}</em></i><span>${b}</span></div>`; }).join('');
+  const S = MST(), el = $('#mend'), [a, b] = MT.score, M = mvpOf(), p = pst(M.pl), pt = S.poss[0] + S.poss[1] || 1, p0 = Math.round((S.poss[0] / pt) * 100);
+  const by = (t) => { const m = new Map(); S.goals.filter((g) => g.team === t).forEach((g) => { const k = g.pl || g.name; if (!m.has(k)) m.set(k, { n: g.name, ix: g.ix, t: [] }); m.get(k).t.push(g.min + "'"); }); return [...m.values()].map((x) => `<li>${t === 0 ? `<i class="mf" data-ix="${x.ix}"></i>` : ''}<span><b>${escH(x.n)}</b><small>${x.t.join(', ')}</small></span></li>`).join(''); };
+  const did = [p.g && `${p.g} ${plural(p.g, 'гол', 'гола', 'голов')}`, p.a && `${p.a} ${plural(p.a, 'передача', 'передачи', 'передач')} на гол`, p.s && `${p.s} ${plural(p.s, 'сейв', 'сейва', 'сейвов')}`, p.t && `${p.t} ${plural(p.t, 'отбор', 'отбора', 'отборов')}`].filter(Boolean).slice(0, 3).join(' · ');
+  const rows = [['Владение', p0, 100 - p0, '%'], ['Удары', S.shots[0], S.shots[1], ''], ['В створ', S.on[0], S.on[1], ''], ['Отборы', S.tackles[0], S.tackles[1], '']];
+  const g0 = by(0), g1 = by(1);
+  el.className = 'mend ' + (a > b ? 'win' : a < b ? 'loss' : 'draw');
+  el.innerHTML = `<div class="me-b"><h2>${a > b ? 'Победа!' : a < b ? 'Поражение' : 'Ничья'}</h2>
+    <div class="me-s"><span><i class="me-c" data-c="0"></i>${escH(UNAME)}</span><b>${a}<i>:</i>${b}</b><span><i class="me-c" data-c="1"></i>${escH(ONAME || 'Гости')}</span></div>
+    ${g0 || g1 ? `<div class="me-g"><ul>${g0}</ul><ul>${g1}</ul></div>` : ''}
+    <div class="me-m ${M.team ? 'them' : ''}"><i class="mf"${M.team ? '' : ` data-ix="${M.pl.ix}"`}></i><span><small>Лучший игрок матча</small><b>${escH(M.pl.nick || 'Игрок клуба')}</b><small>${did || (M.team ? escH(ONAME || 'Гости') : escH(UNAME))}</small></span><em>${M.m.toFixed(1)}</em></div>
+    <div class="me-r" id="meR" hidden></div>
+    <div class="me-t">${rows.map(([n, x, y, u]) => `<div><b>${x}${u}</b><span>${n}<i style="--w:${x + y ? Math.round((x / (x + y)) * 100) : 50}%"></i></span><b>${y}${u}</b></div>`).join('')}</div></div>
+    <div class="me-f"><button class="btn" id="meAgain">Ещё раз</button><button class="btn sec" id="meOut">Выйти</button></div>`;
+  $('#meAgain').addEventListener('click', () => { if (MEND.exit) return exitToMenu(); if (MEND.next) return parent.postMessage({ jg: 'football-next' }, location.origin); el.className = 'mend'; $('#again').click(); });
+  $('#meOut').addEventListener('click', exitToMenu);
+  MEND.next = MEND.exit = false; requestAnimationFrame(() => el.classList.add('on'));
+}
+// хаб отвечает на результат: лица своих игроков, эмблемы, что начислено (сама игра ничего не начисляет)
+const MEND = { next: false, exit: false };
+function matchInfo(d) {
+  const el = $('#mend'); if (!el || state !== 'over') return; const ok = (u) => typeof u === 'string' && u && !/^\s*javascript:/i.test(u);
+  const pic = (box, u, fix) => { if (!ok(u)) return; const im = new Image(); im.alt = ''; im.onload = () => { if (im.naturalWidth > 2) { box.replaceChildren(im); box.classList.add('has'); } }; im.src = new URL(u, parent.location.href).href; };
+  el.querySelectorAll('.mf[data-ix]').forEach((x) => pic(x, (d.faces || [])[+x.dataset.ix])); el.querySelectorAll('.me-c').forEach((x) => pic(x, (d.crests || [])[+x.dataset.c]));
+  const R = $('#meR'), L = (d.rows || []).slice(0, 4); if (L.length) { R.hidden = false; R.innerHTML = L.map((t) => `<span>${escH(t)}</span>`).join(''); }
+  MEND.exit = !!d.exit; if (d.main) $('#meAgain').textContent = String(d.main).slice(0, 24); MEND.next = !!d.next; if (d.one) $('#meOut').hidden = true;
 }
 let bannerT = 0;
 function matchBanner(text, big = false, sub = '') { const m = $('#msg'); if (!m) return; m.textContent = text; if (sub) { const e = document.createElement('small'); e.textContent = sub; m.appendChild(e); } m.className = 'msg on ' + (big ? 'goal' : 'miss'); clearTimeout(bannerT); bannerT = setTimeout(() => (m.className = 'msg'), big ? 2200 : 1100); }
@@ -4040,7 +4195,7 @@ function matchButtons() {
   $('#pad').classList.toggle('def', def); $('#pad').classList.toggle('gkm', gm);
 }
 function resetMatch() {
-  MT.score = Q.get('sc') ? [SC0[0] || 0, SC0[1] || 0] : [0, 0]; MT.clock = MATCH.time; MT.st = 'play'; MT.restart = null; MT.gkHold = null; MT.next = null; MT.shown = ''; MT.stats = null; MT.off = null; MT.back = null; MT.passPend = null; MT.shotPend = null;
+  MT.score = Q.get('sc') ? [SC0[0] || 0, SC0[1] || 0] : [0, 0]; MT.clock = MATCH.time; MT.st = 'play'; MT.restart = null; MT.gkHold = null; MT.next = null; MT.shown = ''; MT.stats = null; MT.pst = null; MT.asst = null; MT.kicker = null; RP.on = false; RP.buf.length = 0; RP.goalT = undefined; document.body.classList.remove('replay'); $('#mend').className = 'mend'; MT.off = null; MT.back = null; MT.passPend = null; MT.shotPend = null;
   const L = MATCH.L; GK[0].kc = Object.assign({}, DIFF.gk); const mk = (pl, kit, id) => { recolor(pl, kit); pl.holder.visible = true; pl.off = false; pl.yc = 0; if (pl.sph) pl.sph.forEach((q) => (q.who = id)); play(pl, 'idle', { loop: true, fade: 0.2, follow: true }); resetSpheres(pl); };
   if (shooter0 && shooter !== shooter0) shooter = shooter0;
   // места: наши — me (shooter), mate (wall[0]), t2… (wall[1…N−3]); соперники o1… (дальше); наш вратарь — последняя модель
@@ -4054,6 +4209,7 @@ function resetMatch() {
   const ours = ourW.map((pl, i) => { const id = i === 0 ? 'mate' : 't' + (i + 1); mk(pl, myKit || KIT_US, id); card(pl, LINEUP[i + 1], 1, '', myKit || KIT_US, numFor(LINEUP[i + 1], [7, 11, 8, 6, 10, 3, 2, 4, 5][i % 9])); const b = bot(pl, id, i); b.hxy = hxyOf(LINEUP[i + 1]); return b; });
   ourW.forEach((pl, i) => skinTone(pl, i + 1)); // (меня — исходный тон)
   const opp = oppW.map((pl, i) => { const id = 'o' + (i + 1); mk(pl, KIT_THEM, id); skinTone(pl, i + 3); card(pl, OPP[i] ? { ...OPP[i], h: GUEST_H[i % GUEST_H.length] } : { name: 'Гость', st: [76, 74, 73, 73, 70, 72], h: GUEST_H[i % GUEST_H.length] }, DIFF.spd, '', KIT_THEM, [9, 7, 11, 8, 6, 10, 3, 2, 4, 5][i % 10]); return bot(pl, id, i); });
+  shooter.ix = 0; ourW.forEach((pl, i) => (pl.ix = i + 1)); oppW.forEach((pl, i) => (pl.ix = i)); gk2.ix = GK[0].pl.ix = N - 1;
   recolor(gk2, KIT_GK2); gk2.holder.visible = true; gk2.nick = LINEUP[N - 1] ? LINEUP[N - 1].name : 'Игрок клуба';
   setHeight(gk2, heightOf(LINEUP[N - 1], 'GK')); setHeight(GK[0].pl, 191);
   backPrint(gk2, LINEUP[N - 1] ? LINEUP[N - 1].name : '', (LINEUP[N - 1] && LINEUP[N - 1].num) || 1, KIT_GK2); backPrint(GK[0].pl, OPP[N - 1] ? OPP[N - 1].name : '', 1, GK[0].pl.kit || { shirt: '#e8d33a' }); if (OPP[N - 1]) { GK[0].pl.nick = OPP[N - 1].name; GK[0].kc = Object.assign({}, DIFF.gk, gkFromCard(OPP[N - 1])); } // вратари: свой — по карточке, у гостей — 191 см
@@ -4190,7 +4346,8 @@ function matchAnim(dt) {
     if (a.id !== 'mate') lazySpheres(a.pl, a.P, dt);
   }
   if (run.meAI.strike && shooter.name === 'strike') { const c = strikeContact(shooter, run.meAI.strike.S || STRIKE, run.meAI.strike); if (c === 'fire' || c === 'late') run.meAI.sfire = true; }
-  tickPlayer(GK[1].pl, dt); updSpheres(GK[1].pl, dt);
+  if (state === 'goal') for (const x of actors()) celeLayer(x, dt);
+  tickPlayer(GK[1].pl, dt); keeperReach(1, dt); updSpheres(GK[1].pl, dt);
   withGK(1, () => { if (kick && !kick.dived && kick.t >= kick.react) keeperDive(); });
   matchHud(false); matchButtons(); minimap();
   if (NSIDE > 3 && (mm.n % 30) === 0) for (const a of actors()) { const near = Math.hypot(a.P.p.x - B.p.x, a.P.p.z - B.p.z) < 28; if (a.pl.shadowNear !== near) { a.pl.shadowNear = near; a.pl.model.traverse((o) => { if (o.isMesh) o.castShadow = near; }); } }
@@ -4376,6 +4533,7 @@ if (EMBED) {
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data) return;
     if (e.data.jg === 'back') onBack();
+    else if (e.data.jg === 'result-info') matchInfo(e.data);
     else if (e.data.jg === 'safe') { // хаб во весь экран Telegram: табло и кнопки не прячутся под кнопками Telegram и вырезом
       const r = document.documentElement.style, px = (v) => Math.max(0, Math.min(200, +v || 0));
       [['--st', 'top'], ['--sl', 'left'], ['--sr', 'right'], ['--sb', 'bottom']].forEach(([k, n]) => r.setProperty(k, `max(env(safe-area-inset-${n}, 0px), ${px(e.data[n])}px)`));
@@ -4520,6 +4678,7 @@ function frame() {
   if (STADIUM) STADIUM.tick(now, raw);
   drawSwipe(raw);
   if (state === 'load') return;
+  if (RP.on) return replayFrame(raw);
 
   // физика — фиксированными шагами (не зависит от частоты кадров; при просадке время не копится больше maxFrame)
   const pT0 = PROF ? performance.now() : 0;
@@ -4532,7 +4691,7 @@ function frame() {
   else if (state === 'aim') tickPlayer(shooter, dt);
   else if (state === 'runup') { tickPlayer(shooter, dt); keeperRead(dt); if (shooter.t >= KICK.tc) launch(); }
   else afterKick(dt);
-  tickPlayer(keeper, dt); updSpheres(keeper, dt); if (FREE()) updSpheres(shooter, dt); if (run && run.mate) updSpheres(run.mate.pl, dt);
+  tickPlayer(keeper, dt); if (MATCH_ON) keeperReach(0, dt); updSpheres(keeper, dt); if (FREE()) updSpheres(shooter, dt); if (run && run.mate) updSpheres(run.mate.pl, dt);
   if (kick && !kick.dived && kick.t >= kick.react) keeperDive();
   if (MODE === 'fk') wall.forEach((w, i) => w.holder.visible && wallTick(w, i, dt)); // в «2 на 1» первый из стенки — партнёр
   // мяч на экране — между двумя последними шагами физики (плавно при любой частоте кадров)
@@ -4545,6 +4704,8 @@ function frame() {
   lastRaw = raw; markerTick();
   const spOn = MATCH_ON && spCam(tmpA, tmpB);
   if (spOn) { const k = 1 - Math.exp(-raw * 4); camNow.p.lerp(tmpA, k); camNow.l.lerp(tmpB, k); camAim.p.copy(camNow.p); camAim.l.copy(camNow.l); } // стандарт — своя камера
+  else if (state === 'goal' && smallMatch() && !MOM && MT.cele && MT.cele.team === 0 && MT.stT > 0.32) { // праздник: камера подлетает к автору гола
+    const h = MT.cele.hero.holder.position, k = 1 - Math.exp(-raw * 4.5); tmpA.set(h.x * 0.95, 2.3, h.z + 6.6); tmpB.set(h.x, 1.15, h.z); camNow.p.lerp(tmpA, k); camNow.l.lerp(tmpB, 1 - Math.exp(-raw * 10)); MT.celeCam = true; }
   else if (TV()) { tvCam(camAim, false); camNow.p.copy(camAim.p); camNow.l.copy(camAim.l); } // сглаживание — внутри tvCam (одно на позицию и взгляд)
   else if (FREE()) {
     runCam(camAim);
@@ -4562,7 +4723,8 @@ function frame() {
   cam.position.copy(camNow.p);
   if (shake > 0) { shake = Math.max(0, shake - raw); cam.position.x += Math.sin(clock * 47) * shake * 0.2; cam.position.y += Math.sin(clock * 61 + 1) * shake * 0.2; } // плавная дрожь, без случайных скачков каждый кадр
   cam.lookAt(camNow.l);
-  if (camPunch > 0 || cam.fov !== fov()) { camPunch = Math.max(0, camPunch - raw * 2.5); cam.fov = fov() - 4 * camPunch * camPunch; cam.updateProjectionMatrix(); } // камера чуть вздрагивает от удара
+  if (state === 'goal' && MT.celeCam && !RP.on) { cam.fov += (42 - cam.fov) * (1 - Math.exp(-raw * 4)); cam.updateProjectionMatrix(); }
+  else if (camPunch > 0 || cam.fov !== fov()) { camPunch = Math.max(0, camPunch - raw * 2.5); cam.fov = fov() - 4 * camPunch * camPunch; cam.updateProjectionMatrix(); } // камера чуть вздрагивает от удара
   // тень солнца — на активную зону: в «1 на 1» от игрока к воротам, в штрафном и пенальти — от мяча до ворот
   if (TV() && run) { const a = run.P.p, b = run.mate ? run.mate.P.p : a, x0 = Math.min(a.x, b.x, ball.position.x, 0), x1 = Math.max(a.x, b.x, ball.position.x, 0), z0 = Math.min(a.z, b.z, ball.position.z, 0), z1 = Math.max(a.z, b.z, ball.position.z, 0);
     fitShadow((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 4); }
@@ -4572,7 +4734,7 @@ function frame() {
   if (window.__cam) { cam.position.fromArray(window.__cam.p); cam.lookAt(tmpA.fromArray(window.__cam.l)); if (window.__cam.fov) { cam.fov = window.__cam.fov; cam.updateProjectionMatrix(); } }
   const pT1 = PROF ? performance.now() : 0;
   offMarker();
-  JG.sync(); faceSync(); if (!NO_RENDER) ren.render(scene, cam);
+  replayRec(); JG.sync(); faceSync(); if (!NO_RENDER) ren.render(scene, cam);
   if (PROF) { PROF.logic += pT1 - pT0; PROF.render += performance.now() - pT1; PROF.n++; }
   // ?trace=1 — покадровая запись для проверки движения (мяч на экране и в физике, игрок, камера, поза); в обычной игре выключено
   if (TRACE && run) {
@@ -4701,6 +4863,7 @@ if (TRACE) window.__mid = () => actors().filter((q) => q.team === 0 && q.ai && q
 if (TRACE) window.__giveTo = (id, x, z, fx = 0, fz = -1) => { const q = actorOf(id); if (!q) return; MT.restart = null; MT.gkHold = null; state = 'play'; MT.st = 'play'; const P = q.P; P.p.x = x; P.p.z = z; P.yaw = Math.atan2(fx, fz); P.v.x = fx * 3; P.v.z = fz * 3; placeBall(BP.controlPoint(P, null)); BP.capture(B, P, id); B.trapDur = 0; ballPrev.copy(B.p); }; // для проверки отбора: мяч сопернику
 if (TRACE) window.__kick = () => gkCtx(0, () => ({ lt: +lastGkTouch.toFixed(2), sim: +simT.toFixed(2), k: kick && { t: +kick.t.toFixed(2), T: +kick.T.toFixed(2), react: +kick.react.toFixed(2), wait: !!kick.wait, dived: !!kick.dived, ex: +(kick.ex || 0).toFixed(2), lx: +kick.lx.toFixed(2) }, name: keeper.name, kt: +(keeper.t || 0).toFixed(2), x: +keeper.holder.position.x.toFixed(2), st: GKS.st, hands: keeper.sph.filter((q) => q.name.endsWith('Hand')).map((q) => [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2)]) }));
 // для проверки ударов: я с мячом в (x, z) лицом к воротам соперника, остальные далеко; удар силой pw в сторону (ax, ay) джойстика
+if (TRACE) window.__gkdbg = () => gkCtx(0, () => { const h = keeper.sph.filter((q) => q.name.endsWith('Hand')); return [keeper.name, GKS.st, +keeper.t.toFixed(2), 'k' + keeper.holder.position.x.toFixed(2) + '/' + keeper.holder.position.z.toFixed(2), ...h.map((q) => [q.x, q.y, q.z].map((v) => v.toFixed(2)).join('/'))]; });
 if (TRACE) window.__shoot = (x, z, ax, ay, pw, kind = 'drive') => { const A = actors(); MT.restart = null; MT.gkHold = null; state = 'play'; MT.st = 'play';
   A.forEach((q, i) => { if (q.id !== 'me') { q.P.p.x = -30 + (i % 10) * 6; q.P.p.z = 60 + (i % 3) * 5; q.P.v.x = q.P.v.z = 0; if (q.ai) { q.ai.thinkT = 9; q.ai.tx = q.P.p.x; q.ai.tz = q.P.p.z; } } });
   const me = A[0].P; me.p.x = x; me.p.z = z; me.v.x = me.v.z = 0; me.yaw = Math.atan2(-x, -z); run.meAI.tk = null;
@@ -4712,6 +4875,10 @@ if (TRACE) window.__gkClip = (nm) => gkCtx(0, () => { const h = keeper.holder, k
   const loc = (n) => h.worldToLocal(keeper.model.getObjectByName(n).getWorldPosition(new THREE.Vector3()));
   for (let t = 0; t <= clip.duration; t += 0.1) { keeper.mixer.setTime(t); keeper.model.updateMatrixWorld(true); const l = loc('LeftHand'), r = loc('RightHand'), hp = loc('Hips'); out.push([+t.toFixed(1), +((l.x + r.x) / 2).toFixed(2), +((l.y + r.y) / 2).toFixed(2), +((l.z + r.z) / 2).toFixed(2), +hp.y.toFixed(2), +hp.x.toFixed(2)]); }
   a.stop(); h.position.copy(keep[0]); h.rotation.copy(keep[1]); return out; });
+if (TRACE) window.__actor = (id) => { const a = actorOf(id); return a && [a.P.p.x, a.P.p.z, a.pl.name, +a.pl.t.toFixed(2), +Math.hypot(a.P.v.x, a.P.v.z).toFixed(1)]; };
+if (TRACE) window.__cele = (k) => { if (MT.cele) MT.cele.style = k; };
+if (TRACE) window.__goalNow = () => matchGoal(0);
+if (TRACE) window.__over = () => matchOver(); // проверка экрана итогов
 if (TRACE) window.__corner = (team = 0, sd = 1) => { MT.next = { kind: 'corner', team, x: sd * (MATCH.HW - 0.45), z: team === 0 ? 0.45 : MATCH.L - 0.45 }; MT.st = 'dead'; MT.stT = 0; }; // проверка камеры углового
 if (TRACE) window.__dbg = () => ({ st: MT.st, R: MT.restart && { k: MT.restart.kind, lay: MT.restart.lay, tk: MT.restart.taker, x: MT.restart.x, z: MT.restart.z }, B: [B.state, B.owner, +B.p.x.toFixed(1), +B.p.z.toFixed(1)], cam: cam.position.toArray().map((v) => +v.toFixed(1)), tv: TV(), free: FREE() });
 if (TRACE) window.__forceRestart = (N) => { MT.next = N; MT.st = 'dead'; MT.stT = 0.75; if (owning()) { cancelOwnerAction(B.owner); BP.release(B, B.owner, simT, 0.3, false); } }; // проверка расстановки стандартов

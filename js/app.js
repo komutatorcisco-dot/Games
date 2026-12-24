@@ -412,17 +412,26 @@ const App = (() => {
     const k = (n) => (+s[n] || 0) + (+c[n] || 0);
     w.postMessage({ jg: 'safe', top: k('top'), left: k('left'), right: k('right'), bottom: k('bottom') }, location.origin);
   }
+  // экрану итогов матча: лица своих игроков и то, что уже начислено (сам экран ничего не начисляет)
+  function matchInfo(dv, note) {
+    const faces = (Football.keys() || []).map((k) => { const c = k && Cards.get(k); return c ? c.faceUrl || (c.face ? faceSrc(c.face) : '') : ''; });
+    if (!dv) { const t = document.createElement('div'); t.innerHTML = note || ''; return { faces, rows: [...t.querySelectorAll('.rw-earn > span')].map((x) => x.textContent.trim()).filter(Boolean) }; }
+    const l = Division.S().last, rows = [`${l.dp > 0 ? '+' : l.dp < 0 ? '−' : ''}${Math.abs(l.dp)} очков дивизиона`]; if (l.tro > 0) rows.push(`+${l.tro} трофеев`); if (l.up) rows.unshift(`Новый дивизион: ${Division.name(l.i)}`);
+    return { faces, rows, main: 'Следующий матч', next: true };
+  }
   // «Назад» Telegram в футболе: игра сама закрывает свои окна, из идущего матча спрашивает подтверждение, потом просит выйти
   function footballBack() { const w = $('#football-frame').contentWindow; if (w) w.postMessage({ jg: 'back' }, location.origin); else home(); }
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
-    if (e.data.jg === 'football-result' && e.data.mode === 'match' && Array.isArray(e.data.score) && typeof CMode !== 'undefined' && CMode.footballResult(e.data.score)) return; // матч карьеры тренера: свой счёт, без трофеев и монет
+    const tell = (d) => { const w = $('#football-frame').contentWindow; if (w) w.postMessage(Object.assign({ jg: 'result-info' }, d), location.origin); };
+    if (e.data.jg === 'football-next') { home(); if (typeof Division !== 'undefined') Division.play(); return; }
+    const cm = e.data.jg === 'football-result' && e.data.mode === 'match' && Array.isArray(e.data.score) && typeof CMode !== 'undefined' && CMode.footballResult(e.data.score, e.data.who); if (cm) return tell(cm); // матч карьеры тренера: свой счёт, без трофеев и монет
     if (e.data.jg === 'football-exit' && typeof CMode !== 'undefined') CMode.footballExit();
     if (e.data.jg === 'football-result' && typeof Onboard !== 'undefined') Onboard.result(e.data); // результат урока, «Моментов», матча — шагу обучения
     // футбол засчитывается как остальные игры: трофеи, пропуск, задания и карьера (раньше матч и «Моменты» не считались)
     if (e.data.jg === 'football-result' && typeof Rewards !== 'undefined' && !(typeof Onboard !== 'undefined' && Onboard.active)) safe('football result', () => {
       const d = e.data;
-      if (d.mode === 'match' && Array.isArray(d.score)) { if (!(typeof Division !== 'undefined' && Division.result(d.score))) Rewards.onEnd(d.score[0] > d.score[1], 'football:match'); } // матч дивизиона — трофеи и очки дивизиона
+      if (d.mode === 'match' && Array.isArray(d.score)) { const dv = typeof Division !== 'undefined' && Division.result(d.score), note = dv ? '' : Rewards.onEnd(d.score[0] > d.score[1], 'football:match'); tell(matchInfo(dv, note)); } // матч дивизиона — трофеи и очки дивизиона
       else if (d.mode === 'moments') Rewards.onEnd((d.goals || 0) >= (d.need || 1), 'football:moments');
     });
     if (e.data.jg === 'football-exit' && Screens.current === 'football') { home(); if (typeof Onboard !== 'undefined') Onboard.back(); }
