@@ -53,7 +53,7 @@ const CareerMoments = ((E) => {
   // ---------- что вышло ----------
   function act(s, L, o, n, aim = 1, r = R) {
     const q = L.now; if (!q) return null; const c = q.o[n], p = c && c.i ? E.by(s, c.i) : null, e = { min: L.min, side: 0, mt: q.t, m: c ? c.m : 'opn', by: c ? c.i : q.gk }; L.now = null; let ok = false; const hit = () => (r() < 0.6 ? 'save' : 'miss');
-    const ours = (who, as) => { e.k = 'goal'; e.who = who; if (as && as !== who) e.as = as; L.sc[0]++; ok = true; }, their = () => { e.k = 'goal'; e.side = 1; e.who = null; L.sc[1]++; };
+    const ours = (who, as) => { e.k = 'goal'; e.who = who; if (as && as !== who) e.as = as; L.sc[0]++; ok = true; }, their = () => { e.k = 'goal'; e.side = 1; e.who = null; const x9 = q.t === 'opn' && E.star(s, o); e.f = x9 ? x9.i : E.foeGoal(s, o, r); L.sc[1]++; };
     if (q.t === 'pen') { e.st = 2; e.aim = aim; e.kp = side3(q.hb, r); const b = c.g - 0.74, k = e.kp === aim ? (aim === 1 ? 0.15 : 0.38) + b : 0.94 + b * 0.5; if (r() < k) ours(p.i); else { e.k = e.kp === aim ? 'save' : 'miss'; e.who = p.i; } }
     else if (q.t === 'opn') { e.st = 2; e.side = 1; e.who = null; e.kp = aim; e.aim = side3(q.hb, r); const k = e.kp === e.aim ? (aim === 1 ? 0.75 : 0.58) + q.dg : 0.07; if (r() < k) { e.k = e.kp === e.aim ? 'save' : 'miss'; ok = true; } else their(); }
     else if (q.t === 'def') {

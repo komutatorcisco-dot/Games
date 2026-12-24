@@ -89,3 +89,9 @@ console.log('career: тренировка ok');
     assert.ok(N.T.over && N.T.champ); assert.strictEqual(JSON.stringify(s.sq), club, 'клуб не тронут'); assert.ok(JSON.stringify(s).length < 40000); E.natEnd(s); assert.ok(!s.nt); assert.strictEqual(s.nth[0][0], s.season); assert.ok(Math.abs(s.rep - rep) < 15); assert.strictEqual(E.natOffers(s).length, 0, 'один турнир за лето'); }
     E.nextSeason(s); assert.ok(!s.nt && E.next(s)); } assert.ok(n >= 2, 'зовут'); }
 console.log('career: сборные ok');
+
+// опасный игрок и авторы голов соперника: голы в ленте, итоге и оценках сходятся, опека режет удары звезды и снимается после матча
+{ let a = 0, b = 0; for (let n = 0; n < 240; n++) { const s = E.create('Черноморец'), m = E.next(s), o = E.opp(s, m), x = E.star(s, o); assert.ok(x && x.k && E.foeXI(s, o.id, o.r)[x.i][0] === x.k); s.mkr = n % 2; const L = E.live(s, m); while (L.min < 90) E.tick(s, L, o); const G = L.ev.filter((e) => e.side && e.k === 'goal'); assert.ok(G.every((e) => e.f > 0 && e.f < 11)); const h = G.filter((e) => e.f === x.i).length; if (n % 2) b += h; else a += h;
+    E.finish(s, m, o, L.sc, L.ev.filter((e) => e.k === 'goal' && !e.side).map((e) => e.who), 'live', Math.random, L); assert.strictEqual(s.mkr, 0); assert.strictEqual(s.last.op.reduce((q, y) => q + y[4], 0), L.sc[1]); G.forEach((e) => assert.ok(s.last.op[e.f][4] > 0)); s.last.mins.filter((y) => y[1]).forEach((y) => assert.ok(y[2] === 0 || s.last.op.some((q) => q[1] === y[2] && q[4]))); }
+  assert.ok(b < a, 'опека режет голы звезды: ' + a + ' и ' + b); }
+console.log('career: опасный игрок ok');
