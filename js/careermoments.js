@@ -7,7 +7,7 @@ const CareerMoments = ((E) => {
   const SH = { GK: [2, 0, 2, 2, -2, 3], DF: [0, -18, -6, -8, 4, 6], MF: [0, -4, 4, 3, -3, 0], FW: [6, 4, -5, 3, -28, 1] };
   const base = (p) => SH[p.p].map((d, i) => cl(p.r + d + (E.hash(`${p.k || p.t || p.i}|${i}`) % 11) - 5, 30, 95)), st = (p) => (real ? real(p) : base(p));
   const K = { run: ['Рывок', (a) => a[0] * 0.7 + a[1] * 0.3], drib: ['Обводка', (a) => a[3] * 0.7 + a[0] * 0.3], far: ['Дальний удар', (a) => a[1]], head: ['Игра головой', (a, p) => a[5] * 0.55 + p.r * 0.45 + (p.p === 'DF' ? 2 : p.p === 'FW' ? 1 : -3)], pass: ['Передача', (a) => a[2]], tack: ['Отбор', (a) => a[4] * 0.75 + a[0] * 0.25], pen: ['Пенальти', (a, p) => a[1] * 0.6 + p.r * 0.4 + (E.hash(String(p.k || p.t)) % 7) - 2], fk: ['Штрафные', (a, p) => a[1] * 0.35 + a[2] * 0.4 + p.r * 0.25 + (E.hash(String(p.k || p.t)) % 9) - 3], gk: ['Отбивает пенальти', (a) => a[0] * 0.5 + a[3] * 0.5] };
-  const val = (p, k) => Math.round(cl(K[k][1](st(p), p), 20, 99));
+  const val = (p, k) => Math.round(cl(K[k][1](st(p), p) + ((p.sk || {})[k] || 0), 20, 99));
   // роль: чем игрок выделяется среди своей позиции
   const ROLE = { GK: ['Прыгучий вратарь', 'Надёжные руки', 'Играющий вратарь', 'Мастер реакции', 'Вратарь-чистильщик', 'Хозяин штрафной'], DF: ['Быстрый защитник', 'Защитник с ударом', 'Начинает атаки', 'Фланговый защитник', 'Мастер отбора', 'Силовой защитник'], MF: ['Скоростной полузащитник', 'Бьёт издали', 'Плеймейкер', 'Дриблёр', 'Разрушитель', 'Боец'], FW: ['Скоростной форвард', 'Бомбардир', 'Нападающий-созидатель', 'Дриблёр', 'Прессингующий форвард', 'Силовой форвард'] };
   const role = (p) => { const a = st(p), m = SH[p.p]; let b = 0; a.forEach((v, i) => { if (v - m[i] > a[b] - m[b]) b = i; }); return ROLE[p.p][b]; };
@@ -37,7 +37,7 @@ const CareerMoments = ((E) => {
       const c = top('pass'), a = top('head', [c.i]), b = top('head', [c.i, a.i]), e = top('far', [c.i, a.i, b.i]); q.from = c.i; const w = r() < 0.5 ? 0.03 : -0.02;
       q.o = [op('near', a, 'На ближнюю', 'head', 0.16 + w + d(a, 'head'), 0.03), op('deep', b, 'На дальнюю', 'head', 0.17 - w + d(b, 'head'), 0.02), op('edge', e, 'Под удар', 'far', 0.14 + d(e, 'far'), 0.05)];
     } else if (t === 'fk' || t === 'pen') {
-      const T = E.takers(s, { pen: t === 'pen' }, o).filter((p) => F.includes(p)), kk = (p) => E.pieceK({ pen: t === 'pen' }, o, p);
+      const T = E.takers(s, { pen: t === 'pen', bn: L.bn }, o).filter((p) => F.includes(p)), kk = (p) => E.pieceK({ pen: t === 'pen' }, o, p);
       if (t === 'pen') { q.o = T.map((p) => op('pen', p, p.h < 50 ? 'Нужен гол' : 'Бьёт', 'pen', kk(p), 0)); hab(q, s, r); } else { const h = top('head', T.slice(0, 2).map((p) => p.i)); q.from = T[0].i; q.o = [op('fk', T[0], 'Прямой удар', 'fk', kk(T[0]), 0), op('fk', T[1], 'Закрутить', 'fk', kk(T[1]), 0), op('head', h, 'Навес', 'head', 0.2 + d(h, 'head') + d(T[0], 'pass') * 0.3, 0.03)]; }
     } else if (t === 'def') {
       const a = top('tack', [], 'DF'), b = top('tack', [a.i], 'MFDF'), win = cl(0.62 + d(a, 'tack') * 1.3, 0.35, 0.85); q.win = win;

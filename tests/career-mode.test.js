@@ -78,3 +78,8 @@ assert.ok(big < 40000, 'сохранение ' + big); if (process.env.V) consol
 { const s = E.create('Телстар'); s.nf = 1; while (E.next(s)) { const m = E.next(s); if (E.betOpen(s, m)) assert.ok(E.bet(s, 'win')); assert.ok(E.fast(s)); s.ev = null; s.pv = null; } const m = E.summary(s); assert.ok(!m.down && !m.up); const g = E.gala(s); assert.strictEqual(g.xi.flat().length, 11); assert.strictEqual(JSON.stringify(g), JSON.stringify(E.gala(s))); E.nextSeason(s); assert.strictEqual(E.dv(s), 1); assert.strictEqual(E.clubs(s).length, 18); assert.ok(s.rec.big || s.rec.bad); assert.ok(JSON.stringify(s).length < 40000); }
 D.DERBY.forEach(([a, b]) => { assert.ok(E.derby(a, b) && E.derby(b, a)); [a, b].forEach((c) => assert.ok(W.C.has(c), 'дерби: нет клуба ' + c)); }); assert.ok(!E.derby('Черноморец', 'Аякс'));
 console.log('career: лиги и дерби ok');
+// личный тренер: три места, навык растёт до +8 и поднимает шанс в моментах, занятый до предела сам освобождает место
+{ const M = require('../js/careermoments.js'), s = E.create('Черноморец'), p = E.by(s, s.xi[10]), v0 = M.val(p, 'pen'); assert.ok(E.drill(s, p.i, 'pen')); assert.ok(!E.drill(s, p.i, 'gk')); s.sq.filter((q) => q !== p && q.r < q.pt).slice(0, 2).forEach((q) => assert.ok(E.drill(s, q.i, 'r')));
+  assert.strictEqual(s.foc.length, 3); assert.ok(!E.drill(s, s.sq.find((q) => !s.foc.includes(q.i) && q.p !== 'GK').i, 'run')); for (let n = 0; n < 17 && s.foc.includes(p.i); n++) { E.fast(s); s.ev = null; s.pv = null; if (!E.by(s, p.i)) break; }
+  const q = E.by(s, p.i); if (q && !s.foc.includes(p.i)) { assert.strictEqual(q.sk.pen, E.DMAX); assert.ok(M.val(q, 'pen') >= v0 + 6); assert.ok(!E.drill(s, q.i, 'pen')); } s.foc = []; assert.ok(E.drillAuto(s) === 3); }
+console.log('career: тренировка ok');
