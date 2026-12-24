@@ -83,7 +83,9 @@ const CareerEng = ((D) => {
   function auto(s) { const used = new Set(); s.xi = slots(s).map((l) => { const p = s.sq.filter((q) => fits(q, l) && !used.has(q.i) && !out(q)).sort((a, b) => eff(b) - eff(a))[0] || s.sq.filter((q) => !used.has(q.i) && q.p !== 'GK' && !out(q)).sort((a, b) => eff(b) - eff(a))[0] || s.sq.find((q) => !used.has(q.i) && !out(q)) || s.sq.find((q) => !used.has(q.i)); if (p) used.add(p.i); return p ? p.i : 0; }); return s.xi; }
   // продали, травма, удаление: меняем только выбывших, остальную расстановку тренера не трогаем
   // восстановление: сколько сил вернётся за матч без игры, когда игрок снова свежий и кто его подменит
-  const back1 = (s) => 19 + bLv(s, 'ba') * 1.6 + sk(s, 'fi') * 1.5 + (s.tr === 'fit' ? 6 : 0), FRESH = 85, TIRED = 72, restIn = (s, p) => (p.f >= FRESH ? 0 : Math.ceil((FRESH - p.f) / back1(s)));
+  // чем сильнее устал, тем быстрее возвращаются силы: основа держится около 75–80% и без замен, база и физрук поднимают до 85–90
+  const heal1 = (s) => 0.44 + bLv(s, 'ba') * 0.03 + sk(s, 'fi') * 0.03 + (s.tr === 'fit' ? 0.14 : 0), tire = (s, f, age, u) => f - 8.5 - u * 3 - (age > 31 ? 2 : 0) + (100 - f) * Math.min(0.85, heal1(s)), relax = (s, f) => 14 + (100 - f) * Math.min(0.85, heal1(s));
+  const FRESH = 85, TIRED = 68, restIn = (s, p) => { let f = p.f, n = 0; while (f < FRESH && n < 9) { f += relax(s, f); n++; } return n; };
   function sub1(s, p, no = []) { const l = slots(s)[s.xi.indexOf(p.i)]; if (!l) return null; const L = s.sq.filter((q) => !s.xi.includes(q.i) && !no.includes(q.i) && !out(q) && !q.lo && fits(q, l) && q.f > p.f + 8).sort((a, b) => eff(b) - eff(a)); return L[0] || null; }
   const tired = (s) => s.xi.map((i) => by(s, i)).filter((p) => p && p.f < TIRED).sort((a, b) => a.f - b.f);
   function rest(s, id, to = 0) { const p = by(s, id), q = p && ((to && !s.xi.includes(to) && by(s, to)) || sub1(s, p)); if (!q) return null; s.xi[s.xi.indexOf(id)] = q.i; s.au = 0; return q; }
@@ -267,9 +269,9 @@ const CareerEng = ((D) => {
   // неделя после матча: свежесть, рост, прорыв, вторая позиция. pc — чтобы сезон из двух кругов растил не вдвое быстрее
   const BRK = (p) => 40 + (p.bk || 0) * 20 + Math.max(0, p.pt - 84) * 14; // сколько хороших матчей копить до прорыва выше потенциала
   function week(s, r, xi = new Set(s.xi)) {
-    const foc = new Set(s.foc || []), rest = 13 + bLv(s, 'ba') * 1.6 + sk(s, 'fi') * 1.5 + (s.tr === 'fit' ? 6 : 0), out_ = [], pc = Math.min(1, 14 / tours(s)), te = 1 + sk(s, 'te') * 0.12;
+    const foc = new Set(s.foc || []), out_ = [], pc = Math.min(1, 14 / tours(s)), te = 1 + sk(s, 'te') * 0.12;
     s.sq.forEach((p) => {
-      p.f = p.lo ? 100 : cl(Math.round(p.f + (xi.has(p.i) ? rest - 21 - r() * 4 : rest + 6)), 35, 100); const age = ageOf(s, p);
+      const age = ageOf(s, p); p.f = p.lo ? 100 : cl(Math.round(xi.has(p.i) ? tire(s, p.f, age, r()) : p.f + relax(s, p.f)), 35, 100);
       if (p.lt && !p.lo) { p.lt[1]++; if (p.lt[1] >= 12) { p.p2 = p.lt[0]; p.lt = null; say(s, 'fit', `${sn(p.t)} освоил новую позицию: ${LINE[p.p2]}.`, p.i); } }
       if (xi.has(p.i) && age <= 31 && p.r >= p.pt - 1 && p.lr >= 6.5) { p.br = (p.br || 0) + (1 + (p.lr >= 7.3 ? 0.7 : 0) + (p.lr >= 8.2 ? 1 : 0)) * te * (age < 24 ? 1.3 : 1); if (p.br >= BRK(p) && p.pt < 97) { p.br = 0; p.bk = (p.bk || 0) + 1; s.cnt.br = (s.cnt.br || 0) + 1; p.pt = Math.max(p.pt, p.r) + 1; p.x += 4; say(s, 'kid', `${sn(p.t)} играет так много и хорошо, что пробил свой потолок. Теперь может вырасти до ${p.pt}!`, p.i); } }
       if (p.r < p.pt) { p.x += ((foc.has(p.i) ? 1.2 : 0) + (p.lo ? 2.1 : xi.has(p.i) ? 1.6 : 0.5) * (s.tr === 'grow' ? 1.45 : 1) * (1 + bLv(s, 'ba') * 0.12)) * pc * te; grow(p, out_); }
