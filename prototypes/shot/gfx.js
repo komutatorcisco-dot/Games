@@ -76,7 +76,7 @@ export function autoStart() {
   return cores <= 2 || mem <= 2 ? 'low' : 'medium';
 }
 
-// Автонастройка по замеру: окна по 3 с. Если два окна подряд средний кадр > 26 мс (< ~38 к/с) — ступень ниже.
+// Автонастройка по замеру: окна по 3 с. Если два окна подряд средний кадр > 37 мс (< 27 к/с) — ступень ниже.
 // Если три окна подряд < 11 мс (> ~90 к/с), один раз пробуем ступень выше; не удержалась — больше не поднимаемся.
 // После любого переключения 6 с не меряем (шейдеры пересобираются, первые кадры долгие).
 export class AutoQuality {
@@ -89,7 +89,8 @@ export class AutoQuality {
     if (this.t < 3) return;
     const avg = this.sum / this.n; this.reset(0);
     this.last = avg;
-    if (avg > 0.026) { this.slow++; this.fast = 0; } else if (avg < 0.011) { this.fast++; this.slow = 0; } else { this.slow = 0; this.fast = 0; }
+    if (avg > 0.037) { // ровные 30 к/с — это экономия заряда на телефоне, а не слабость
+      this.slow++; this.fast = 0; } else if (avg < 0.011) { this.fast++; this.slow = 0; } else { this.slow = 0; this.fast = 0; }
     if (this.slow >= 2 && this.level > 0) { if (this.triedUp) this.failedUp = true; this.set(this.level - 1); }
     else if (this.fast >= 3 && this.level < ORDER.length - 1 && !this.failedUp && !this.triedUp) { this.triedUp = true; this.set(this.level + 1); }
   }

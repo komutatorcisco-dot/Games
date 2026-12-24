@@ -16,7 +16,7 @@ import { BASELINE } from './cfg-baseline.js';
 if (new URLSearchParams(location.search).get('cfg') === 'baseline') for (const k of Object.keys(BASELINE)) {
   if (k === 'keeper') Object.assign(BP.CFG.keeper, BASELINE.keeper); else BP.CFG[k] = JSON.parse(JSON.stringify(BASELINE[k]));
 }
-import * as GFX from './gfx.js';
+import * as GFX from './gfx.js?v=20261224-q1';
 import { buildStadium } from './stadium-lite.js?v=m2';
 import { buildTraining } from './training.js'; // окружение тренировочной базы для вида «2 на 1» // лёгкий стадион: чаша с текстурой болельщиков (прежний stadium.js не загружается)
 import * as JG from './jgskin.js?v=20261030-j3'; // наш 3D-игрок поверх скелета Mixamo (?jg=0 — старое тело)
@@ -476,9 +476,13 @@ function mobileStep(w,dt) {
   if(w.scaled && w.fast>=5){ w.scaled=false;w.fast=w.slow=0;return 1; }
   return 0;
 }
-function applyQuality(name) {
+// «Авто» по ходу игры меняет только чёткость, трибуны и мелочи: тени и «ворс» остаются как были, иначе телефон
+// пересобирает все материалы и картинка замирает
+function softQuality(name) { applyQuality(name, true); }
+function applyQuality(name, soft) {
   Object.assign(mobileBudget,{elapsed:0,count:0,slow:0,fast:0,scaled:false});
-  QL = name; PQ = GFX.PROFILES[name];
+  const was = PQ; QL = name; PQ = GFX.PROFILES[name];
+  if (soft === true && was) PQ = { ...PQ, shadows: was.shadows, shadowMap: was.shadowMap, blobs: was.blobs, sheen: was.sheen, netShadow: was.netShadow };
   ren.setPixelRatio(Math.min(PQ.pixelRatio, devicePixelRatio)); ren.setSize(innerWidth, innerHeight);
   const recompile = ren.shadowMap.enabled !== PQ.shadows;
   ren.shadowMap.enabled = PQ.shadows; key.castShadow = PQ.shadows;
@@ -499,7 +503,7 @@ function gfxLabel() { if (!gfxBtn) return; const t = 'Графика: ' + (QCHOI
 // кнопка: авто → низкая → средняя → высокая → авто; выбор запоминается
 if (gfxBtn) gfxBtn.addEventListener('click', () => {
   const list = ['auto', ...GFX.ORDER]; QCHOICE = list[(list.indexOf(QCHOICE) + 1) % list.length]; GFX.saveChoice(QCHOICE);
-  autoQ = QCHOICE === 'auto' ? new GFX.AutoQuality(QL, applyQuality) : null;
+  autoQ = QCHOICE === 'auto' ? new GFX.AutoQuality(QL, softQuality) : null;
   gfxShow = performance.now() + 1600; setTimeout(gfxLabel, 1700);
   applyQuality(QCHOICE === 'auto' ? QL : QCHOICE); gfxBtn.blur();
 });
@@ -4551,7 +4555,7 @@ function setsFill() {
 $('#sSound').addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); setsFill(); });
 $('#sVibro').addEventListener('click', () => { sfx.setVibro(!sfx.vibroOn()); setsFill(); if (sfx.vibroOn()) sfx.buzz('light'); });
 $('#sGfx').addEventListener('click', () => { const list = ['auto', ...GFX.ORDER]; QCHOICE = list[(list.indexOf(QCHOICE) + 1) % list.length]; GFX.saveChoice(QCHOICE);
-  autoQ = QCHOICE === 'auto' ? new GFX.AutoQuality(QL, applyQuality) : null; applyQuality(QCHOICE === 'auto' ? QL : QCHOICE); setsFill(); });
+  autoQ = QCHOICE === 'auto' ? new GFX.AutoQuality(QL, softQuality) : null; applyQuality(QCHOICE === 'auto' ? QL : QCHOICE); setsFill(); });
 $('#sCam').addEventListener('click', () => { setTvCam(TV_CAM_ORDER[(TV_CAM_ORDER.indexOf(tvCamSel) + 1) % TV_CAM_ORDER.length]); setsFill(); });
 $('#sBack').addEventListener('click', setsClose);
 $('#pauseBtn').addEventListener('click', () => { setPause(true); $('#pauseBtn').blur(); });
@@ -4934,7 +4938,7 @@ if (TRACE) window.__ball = (x, z, vx = 0, vz = 0) => { if (B.state === 'owned' |
   ren.compile(scene, cam); ren.render(scene, cam); hidden.forEach((o) => (o.visible = false)); // один кадр под заставкой загрузки: драйвер доделывает шейдеры при первой отрисовке
   $('#load').remove();
   if (LESSON) lessonStart();
-  if (QCHOICE === 'auto') autoQ = new GFX.AutoQuality(QL, applyQuality);
+  if (QCHOICE === 'auto') autoQ = new GFX.AutoQuality(QL, softQuality);
   gfxLabel();
   // разбор записей движений (только для проверки): куда смещается таз, где и когда руки/носки. Вызов: __audit(['goalkeeper_catch'], 'keeper')
   window.__audit = (names, who = 'keeper') => {

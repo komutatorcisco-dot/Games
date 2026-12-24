@@ -24,7 +24,8 @@
   // ---------- сцена: вечерний матч под прожекторами ----------
   const gl = $('#gl'), ink = $('#ink'), ix = ink.getContext('2d');
   const ren = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' });
-  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.outputEncoding = THREE.sRGBEncoding; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.08;
+  const TOUCH = matchMedia('(pointer: coarse)').matches, DPRS = TOUCH ? [1.1, 1.4, 1.75] : [1, 1.5, 2], inkK = () => Math.min(2, devicePixelRatio || 1);
+  ren.setPixelRatio(Math.min(DPRS[2], devicePixelRatio || 1)); ren.outputEncoding = THREE.sRGBEncoding; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.08;
   ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.physicallyCorrectLights = false;
   const scene = new THREE.Scene(); const SKY = 0x0d1b3a; scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 80, 200);
   const cam = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
@@ -40,7 +41,7 @@
   // свет: мягкое небо, тёплый «ключ» прожектора с тенью, холодный контровой со стороны ворот
   const hemi = new THREE.HemisphereLight(0xb8ccff, 0x1a3418, 0.42); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe9c8, 1.9); sun.position.set(-40, 75, 85); sun.target.position.set(0, 0, 26); scene.add(sun.target); sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 280 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun);
+  Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 280 }); sun.shadow.mapSize.set(TOUCH ? 1024 : 2048, TOUCH ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun);
   const rim = new THREE.DirectionalLight(0x8fb8ff, 0.8); rim.position.set(30, 40, -40); scene.add(rim);
 
   // газон: текстура травы (ambientCG Grass003 из матча) + полосы стрижки + разметка, всё в одной канве
@@ -181,7 +182,7 @@
   // мяч
   const ball = (window.Arena3D && Arena3D.ball) ? Arena3D.ball('classic', R) : new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
   ball.castShadow = true; scene.add(ball);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 40), new THREE.MeshBasicMaterial({ color: 0xc6ff3d, transparent: true, opacity: 0.85, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.76, 0.87, 48), new THREE.MeshBasicMaterial({ color: 0xc6ff3d, transparent: true, opacity: 0.8, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring);
 
   // ---------- игроки: модель матча 3 на 3 (Mixamo Ch38, ../shot/assets/player.glb) с записанными движениями ----------
@@ -219,7 +220,7 @@
     const p = new THREE.Group();
     if (C) {
       const m = THREE.SkeletonUtils.clone(C.scene), kit = KIT[team];
-      m.traverse((o) => { if (!o.isMesh) return; o.material = o.material.clone(); if (team === 'us' && i === 0 && o.name === 'Ch38_Body') o.material.color.set(0x5c4034).convertSRGBToLinear().multiplyScalar(1.5); const part = PART[o.name]; if (part) o.material.color.set(kit[part]).convertSRGBToLinear(); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; });
+      m.traverse((o) => { if (!o.isMesh) return; o.material = o.material.clone(); if (team === 'us' && i === 0 && o.name === 'Ch38_Body') o.material.color.set(0x5c4034).convertSRGBToLinear().multiplyScalar(1.5); const part = PART[o.name]; if (part) o.material.color.set(kit[part]).convertSRGBToLinear(); o.castShadow = !/Eye|Hair_|Lash|Brow/i.test(o.name); o.receiveShadow = true; o.frustumCulled = false; });
       p.add(m); p.userData.hands = []; m.traverse((o) => { if (o.isBone && /(Left|Right)Hand$/.test(o.name)) p.userData.hands.push(o); }); p.userData.model = m; p.userData.mixer = new THREE.AnimationMixer(m); p.userData.act = {};
       anim(p, team === 'gk' ? 'gk_idle' : 'idle', { loop: true, fade: 0, at: (i * 1.7) % 5 });
     } else { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 10), new THREE.MeshStandardMaterial({ color: KIT[team].shirt })); b.position.y = 0.9; b.castShadow = true; p.add(b); }
@@ -263,25 +264,46 @@
   })();
   addEventListener('pointerdown', () => SFX.unlock(), { once: true });
 
-  // ---------- празднование гола: автор бежит к угловому флажку и скользит на коленях, партнёры бегут к нему, конфетти ----------
-  let cele = null;
+  // ---------- празднование гола: автор бежит к камере, партнёры к нему; каждый раз другой праздник, конфетти ----------
+  // Руки и колени ставятся поверх бега или стойки поворотами костей (раньше «скольжением» была запись подката: лежал на спине).
+  let cele = null, celeN = Math.floor(Math.random() * 4);
+  const CELES = ['knees', 'plane', 'sky', 'fist'];
   function celebrate() {
-    const p = us[holder], side = ball.position.x >= 0 ? 1 : -1, spot = new THREE.Vector3(side * 18, 0, 9);
-    cele = { t: 0, p, spot, slid: false, from: p.position.clone() };
-    p.lookAt(spot.x, 0, spot.z); play(p, 'jog', { loop: true, fade: 0.2, speed: 1.35 });
-    us.forEach((m) => { if (m === p) return; m.userData.celeFrom = m.position.clone(); m.lookAt(spot.x, 0, spot.z); play(m, 'jog', { loop: true, fade: 0.25, speed: 1.2 }); });
+    const p = us[holder], f = p.position.clone(), side = f.x > 5 ? -1 : f.x < -5 ? 1 : ball.position.x >= 0 ? 1 : -1, spot = new THREE.Vector3(clamp(f.x + side * 4.5, -HW + 4, HW - 4), 0, f.z + 5);
+    cele = { t: 0, p, spot, k: 0, run: Math.max(0.9, flat(f, spot) / 5.4), slid: false, from: f, kind: CELES[celeN++ % 4] };
+    p.lookAt(spot.x, 0, spot.z); play(p, 'jog', { loop: true, fade: 0.2, speed: 1.5 });
+    us.forEach((m) => { if (m === p) return; m.userData.celeFrom = m.position.clone(); m.userData.celeStop = false; m.lookAt(spot.x, 0, spot.z); play(m, 'jog', { loop: true, fade: 0.25, speed: 1.4 }); });
     them.forEach((o) => { if (o.userData.model) play(o, 'idle', { loop: true, fade: 0.3, speed: 0.6 }); });
     confetti();
   }
   function celeTick(dt) {
-    if (!cele) return; const c = cele; c.t += dt;
-    const runT = 1.6, k = Math.min(1, c.t / runT), to = c.spot.clone().addScaledVector(c.spot.clone().sub(c.from).normalize(), -1.8);
-    if (!c.slid) { c.p.position.lerpVectors(c.from, to, k); if (k >= 1) { c.slid = true; play(c.p, 'slide', { fade: 0.1 }); c.slideFrom = c.p.position.clone(); } }
-    else { const s = Math.min(1, (c.t - runT) / 0.7); c.p.position.lerpVectors(c.slideFrom, c.spot, 1 - Math.pow(1 - s, 2)); }
-    us.forEach((m) => { if (m === c.p || !m.userData.celeFrom) return; const d = m.userData.celeFrom.distanceTo(c.spot), w = Math.min(1, c.t * 6.5 / Math.max(1, d - 2.2)); m.position.lerpVectors(m.userData.celeFrom, c.spot.clone().add(new THREE.Vector3((m.userData.celeFrom.x > c.spot.x ? 1 : -1) * 1.4, 0, 1.2)), w); if (w >= 1 && !m.userData.celeStop) { m.userData.celeStop = true; m.lookAt(c.spot.x, 0, c.spot.z); play(m, 'idle', { loop: true, fade: 0.3, speed: 1.6 }); } });
+    if (!cele) return; const c = cele; c.t += dt; const dir = c.spot.clone().sub(c.from).normalize();
+    if (!c.slid) { c.p.position.lerpVectors(c.from, c.spot, Math.min(1, c.t / c.run)); if (c.t >= c.run) { c.slid = true; play(c.p, 'idle', { loop: true, fade: 0.2 }); } }
+    else { const s = Math.min(1, (c.t - c.run) / 0.9), e = 1 - Math.pow(1 - s, 3), d = c.kind === 'knees' ? 1.9 : 0.5; c.p.position.copy(c.spot).addScaledVector(dir, d * e); // на коленях проезжает, иначе — пара шагов
+      if (c.kind !== 'knees') { cq2.setFromAxisAngle(ca.set(0, 1, 0), Math.atan2(cam.position.x - c.p.position.x, cam.position.z - c.p.position.z)); c.p.quaternion.slerp(cq2, 1 - Math.exp(-dt * 6)); } } // лицом к камере
+    const far = c.spot.clone().addScaledVector(dir, c.kind === 'knees' ? 1.9 : 0.5);
+    us.forEach((m, i) => { const f = m.userData.celeFrom; if (m === c.p || !f) return; const at = far.clone().add(new THREE.Vector3((f.x > far.x ? 1 : -1) * 1.5, 0, -0.9 - (i % 2) * 0.5)), w = Math.min(1, c.t * 6 / Math.max(1, flat(f, at))); m.position.lerpVectors(f, at, w); if (w >= 1 && !m.userData.celeStop) { m.userData.celeStop = true; m.lookAt(far.x, 0, far.z); play(m, 'idle', { loop: true, fade: 0.3, speed: 1.4 }); } });
+  }
+  const cq = new THREE.Quaternion(), cq2 = new THREE.Quaternion(), cq3 = new THREE.Quaternion(), ca = new THREE.Vector3(), cb = new THREE.Vector3(), cd1 = new THREE.Vector3();
+  const boneOf = (p, n) => { const B = p.userData.bones || (p.userData.bones = {}); if (!(n in B)) { B[n] = null; const re = new RegExp(n + '$'); p.userData.model.traverse((o) => { if (!B[n] && o.isBone && re.test(o.name)) B[n] = o; }); } return B[n]; };
+  // повернуть кость так, чтобы следующий сустав смотрел в сторону (вправо, вверх, вперёд) относительно игрока
+  function aimBone(p, n, next, dx, dy, dz, w) {
+    const b = boneOf(p, n), e = boneOf(p, next); if (!b || !e || w <= 0) return; const s = Math.sin(p.userData.fy), c = Math.cos(p.userData.fy);
+    b.getWorldPosition(ca); e.getWorldPosition(cb).sub(ca).normalize(); cd1.set(-c * dx + s * dz, dy, s * dx + c * dz).normalize();
+    b.getWorldQuaternion(cq); cq2.setFromUnitVectors(cb, cd1).multiply(cq); cq.slerp(cq2, w); b.parent.getWorldQuaternion(cq3).invert(); b.quaternion.copy(cq3.multiply(cq)); b.updateMatrixWorld(true);
+  }
+  function arms(p, w, x, y, z, fx, fy, fz, only) { for (const [L_, s] of [['Right', 1], ['Left', -1]]) { if (only && only !== L_) continue; aimBone(p, L_ + 'Arm', L_ + 'ForeArm', x * s, y, z, w); aimBone(p, L_ + 'ForeArm', L_ + 'Hand', fx * s, fy, fz, w); } }
+  function celePose(dt) {
+    const c = cele, w = clamp(c.t / 0.35, 0, 1), sm = (u) => u * u * (3 - 2 * u); if (!c.p.userData.model) return; c.k = Math.min(1, c.k + (c.slid ? dt * 4 : 0)); const u = sm(c.k);
+    us.forEach((m) => { m.userData.fy = Math.atan2(2 * (m.quaternion.w * m.quaternion.y), 1 - 2 * m.quaternion.y * m.quaternion.y); m.updateMatrixWorld(true); });
+    const p = c.p;
+    if (c.kind === 'knees' && u > 0) { const h = boneOf(p, 'Hips'); if (h) { h.getWorldPosition(ca); ca.y += (0.52 - ca.y) * u; h.position.copy(h.parent.worldToLocal(ca)); h.updateMatrixWorld(true); } aimBone(p, 'Spine', 'Spine1', 0, 1, -0.22, u);
+      for (const [L_, s] of [['Right', 1], ['Left', -1]]) { aimBone(p, L_ + 'UpLeg', L_ + 'Leg', 0.22 * s, -1, 0.34, u); aimBone(p, L_ + 'Leg', L_ + 'Foot', 0.05 * s, 0.02, -1, u); aimBone(p, L_ + 'Foot', L_ + 'ToeBase', 0, -0.12, -1, u); } }
+    if (c.kind === 'sky') arms(p, sm(w), 0.35, 1, 0.12, 0.16, 1, 0.05); else if (c.kind === 'fist') arms(p, sm(w), 0.3, 0.9, 0.3, 0.02, 1, 0.1, 'Right'); else arms(p, sm(w), 1, 0.1 + 0.35 * u, 0.05, 1, 0.12 + 0.5 * u, 0.12);
+    us.forEach((m, i) => { if (m !== p && m.userData.model) arms(m, sm(w), 0.45, 0.8, 0.2, 0.15, 1, 0.1 + Math.sin(c.t * 9 + i) * 0.2); });
   }
   function confetti() {
-    const cv = $('#conf'), x = cv.getContext('2d'), W = cv.width = innerWidth * devicePixelRatio, H = cv.height = innerHeight * devicePixelRatio, C2 = ['#c6ff3d', '#ffd23c', '#ffffff', '#2f5bd8', '#d8263c'];
+    const cv = $('#conf'), x = cv.getContext('2d'), cd = Math.min(1.5, devicePixelRatio || 1), W = cv.width = innerWidth * cd, H = cv.height = innerHeight * cd, C2 = ['#c6ff3d', '#ffd23c', '#ffffff', '#2f5bd8', '#d8263c'];
     const ps = Array.from({ length: 160 }, () => ({ x: W * (0.2 + Math.random() * 0.6), y: H * 0.42, vx: (Math.random() - 0.5) * 18, vy: -8 - Math.random() * 16, r: 4 + Math.random() * 6, c: C2[(Math.random() * C2.length) | 0], a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4 }));
     let t0 = performance.now();
     const step = (now) => { const t = (now - t0) / 1000; x.clearRect(0, 0, W, H); ps.forEach((p) => { p.vy += 0.55; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.r, -p.r * 0.4, p.r * 2, p.r * 0.8); x.restore(); }); if (t < 2.6) requestAnimationFrame(step); else x.clearRect(0, 0, W, H); };
@@ -295,7 +317,7 @@
   // метку на линии: показанное и случившееся совпадают. Камеру крутит палец по пустому месту, два пальца — ближе и дальше.
   let L = null, us = [], them = [], gk = null, holder = 0, passes = 0, phase = 'aim', flight = null, gkPlan = null, lvI = 0, flags = {}, lastEnd = '', snaps = [], rewound = false, drawn = false;
   const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), DOWN = 9.8;
-  function clearLevel() { [...us, ...them, gk].forEach((p) => { if (p) { scene.remove(p); if (p.userData.mixer) p.userData.mixer.stopAllAction(); } }); us = []; them = []; gk = null; }
+  function clearLevel() { [...us, ...them, gk].forEach((p) => { if (p) { scene.remove(p); if (p.userData.mixer) { p.userData.mixer.stopAllAction(); p.userData.mixer.uncacheRoot(p.userData.model); } p.traverse((o) => { if (!o.isMesh) return; if (o.skeleton) o.skeleton.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); }); } }); us = []; them = []; gk = null; }
   // широкие и длинные расстановки собираем к центру: на вертикальном экране партнёры остаются в кадре крупными
   function shape(lv) { const all = [...lv.a, ...lv.o].filter(([x]) => Math.abs(x) < 30), wide = all.some(([x, z]) => Math.abs(x) > 13 || z > 29); return ([x, z]) => (wide && Math.abs(x) < 30 ? [x * 0.62, z > 20 ? 20 + (z - 20) * 0.66 : z] : [x, z]); }
   function start(i) {
@@ -357,7 +379,7 @@
     if (mode === 'jog' && u.cur) u.cur.timeScale = clamp(s / 3, 0.7, 2.2);
   }
   function moveTick(dt) {
-    const kicker = phase === 'kick' && kickS ? kickS.p : null, all = [...us, ...them]; all.forEach((p) => { if (p !== kicker) moveOne(p, dt); });
+    const kicker = phase === 'kick' && kickS ? kickS.p : null, all = [...us, ...them]; all.forEach((p) => { if (p !== kicker && !(cele && p.userData.team === 'us')) moveOne(p, dt); }); // празднующих ведёт celeTick
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j], dx = b.position.x - a.position.x, dz = b.position.z - a.position.z, d = Math.hypot(dx, dz); if (d < 0.75 && d > 0.001 && a !== kicker && b !== kicker) { const q = (0.75 - d) / d / 2; a.position.x -= dx * q; a.position.z -= dz * q; b.position.x += dx * q; b.position.z += dz * q; } }
     // вратарь переступает за мячом
     if (!gkPlan && phase !== 'over') { const u = gk.userData, x = gkX(phase === 'fly' ? ball.position : us[holder].position), dx = x - gk.position.x, s = clamp(dx * 4, -2.6, 2.6); gk.position.x += s * dt; if (SIM) return; turn(gk, Math.atan2(ball.position.x - gk.position.x, ball.position.z - gk.position.z), 1 - Math.exp(-dt * 6));
@@ -396,7 +418,7 @@
     const k = now ? 1 : 1 - Math.exp(-dt * (cele ? 5 : rot ? 22 : shot ? 5.5 : phase === 'fly' ? 8 : 4.6)); camP.lerp(T.P, k); camL.lerp(T.L, k); cam.position.copy(camP); cam.lookAt(camL);
     const d = camP.distanceTo(camL); scene.fog.near = 60 + d; scene.fog.far = 190 + d;
   }
-  function size() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 60 : 40; cam.updateProjectionMatrix(); ink.width = w * devicePixelRatio; ink.height = h * devicePixelRatio; if (L && us.length && phase === 'aim') aimCam(us[holder].position); }
+  function size() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 60 : 40; cam.updateProjectionMatrix(); ink.width = w * inkK(); ink.height = h * inkK(); if (L && us.length && phase === 'aim') aimCam(us[holder].position); }
   addEventListener('resize', size); size();
 
   // ---------- палец: от мяча — линия, по пустому месту — поворот камеры, два пальца — ближе и дальше, нажатие на партнёра — пас ----------
@@ -409,7 +431,12 @@
   $('#cam0').addEventListener('click', () => { yawOff = pitOff = 0; zoom = 1; touched = false; $('#cam0').classList.remove('on'); });
   // где партнёр на экране; за краем — стрелка у края
   function mateMark(i) { const p = us[i].position, [x, y, ok] = toScreen(V(p.x, 1, p.z)); const out = !ok || x < 14 || x > innerWidth - 14 || y < 96 || y > innerHeight - 40; if (!out) return { x, y, out }; let dx = x - innerWidth / 2, dy = y - innerHeight / 2; if (!ok) { dx = -dx; dy = -dy; } const k = Math.min((innerWidth / 2 - 30) / Math.max(1, Math.abs(dx)), (innerHeight / 2 - 130) / Math.max(1, Math.abs(dy))); const r = { x: innerWidth / 2 + dx * k, y: innerHeight / 2 + dy * k, out, a: Math.atan2(dy, dx) }; for (let j = 0; j < i; j++) { if (j === holder) continue; const m = mateMark(j); if (m.out && Math.hypot(m.x - r.x, m.y - r.y) < 52) r.y = m.y + 52; } return r; } // две стрелки у одного края не слипаются
+  // телефон может «потерять» поднятый палец (жест системы, звонок, сворачивание): новый первый палец начинает всё с чистого листа
+  const dropAll = () => { fingers.clear(); path = plan = rot = null; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) dropAll(); }); addEventListener('blur', dropAll);
+  gl.addEventListener('lostpointercapture', (e) => { fingers.delete(e.pointerId); if (path && path.id === e.pointerId) path = plan = null; if (rot && (rot.pinch ? !fingers.size : rot.id === e.pointerId)) rot = null; });
   gl.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary) dropAll();
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { gl.setPointerCapture(e.pointerId); } catch (err) { /* палец уже поднят */ }
     if (fingers.size === 2) { path = plan = null; const [a, b] = [...fingers.values()]; rot = { pinch: Math.hypot(a.x - b.x, a.y - b.y), z: zoom }; return; }
     if (phase !== 'aim' && phase !== 'fly' && phase !== 'kick') return;
@@ -421,18 +448,20 @@
     const f = fingers.get(e.pointerId); if (!f) return; f.x = e.clientX; f.y = e.clientY;
     if (rot && rot.pinch) { const [a, b] = [...fingers.values()]; if (b) { zoom = clamp(rot.z * rot.pinch / Math.max(40, Math.hypot(a.x - b.x, a.y - b.y)), 0.6, 1.9); mark(); } return; }
     if (rot && e.pointerId === rot.id) { const dx = e.clientX - rot.x, dy = e.clientY - rot.y; rot.far = Math.max(rot.far, Math.hypot(e.clientX - rot.sx, e.clientY - rot.sy)); rot.x = e.clientX; rot.y = e.clientY; if (rot.far > 8) { yawOff -= dx * 0.0062; pitOff = clamp(pitOff + dy * 0.004, -0.4, 0.75); mark(); } return; }
-    if (path && e.pointerId === path.id) { path.x = e.clientX; path.y = e.clientY; trace(); }
+    if (path && e.pointerId === path.id) { path.x = e.clientX; path.y = e.clientY; path.dirty = true; if (path.n === frameN) return; path.n = frameN; trace(); }
   });
   const mark = () => { if (!touched) { touched = true; $('#cam0').classList.add('on'); } };
   const up = (e) => {
     fingers.delete(e.pointerId); if (rot && rot.pinch) { if (!fingers.size) rot = null; return; }
     if (rot && e.pointerId === rot.id) { const r = rot; rot = null; if (e.type === 'pointerup' && r.far <= 10 && performance.now() - r.t0 < 350 && phase === 'aim') { let b = -1, bd = 46; us.forEach((p, i) => { if (i === holder) return; const m = mateMark(i), d = Math.hypot(m.x - r.x, m.y - r.y); if (d < bd) { bd = d; b = i; } }); if (b >= 0) { const F = autoPass(b); if (F.cut) { tip('Этот партнёр закрыт. Нарисуй линию в обход или отдай другому'); buzz('error'); } else go2(F); } } return; }
-    if (!path || e.pointerId !== path.id) return; const P = path, pl = plan; path = plan = null; if (e.type !== 'pointerup' || phase !== 'aim' || Math.hypot(P.x - P.sx, P.y - P.sy) < 26) return;
+    if (!path || e.pointerId !== path.id) return; if (e.type === 'pointerup' && path.dirty) trace(); const P = path, pl = plan; path = plan = null; if (e.type !== 'pointerup' || phase !== 'aim' || Math.hypot(P.x - P.sx, P.y - P.sy) < 26) return;
     if (!pl) { tip('Доведи линию до партнёра, до свободного места или до ворот'); return; } go2(pl);
   };
   gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up);
   // точка прицела чуть выше пальца, чтобы палец её не закрывал
+  let frameN = 0; // линия считается не чаще раза за кадр (палец шлёт до 120 событий в секунду)
   function trace() {
+    path.dirty = false;
     const pull = Math.hypot(path.x - path.sx, path.y - path.sy), ax = path.x, ay = path.y - Math.min(34, pull * 0.12), G = cast(ax, ay, goalP), inGoal = G && Math.abs(G.x) < GW + 1.4 && G.y > -0.2 && G.y < GH + 1.1, w = cast(ax, ay, ground);
     path.goal = inGoal ? { x: G.x, y: Math.max(0.12, G.y) } : null; path.end = w; path.ax = ax; path.ay = ay;
     if (!inGoal && w && w.z > 0.4 && w.z < HL + 6) { const q = path.pts[path.pts.length - 1]; if (flat(w, q) > 0.5) path.pts.push(V(w.x, 0, w.z)); }
@@ -638,8 +667,9 @@
 
   // ---------- цикл ----------
   // ---------- слой линий: прицел, метки партнёров, след мяча, подсказка-палец ----------
+  let inkClean = false;
   function paint(now) {
-    const k = devicePixelRatio; ix.setTransform(k, 0, 0, k, 0, 0); ix.clearRect(0, 0, innerWidth, innerHeight); ix.lineCap = ix.lineJoin = 'round';
+    const k = inkK(), quiet = phase !== 'aim' && phase !== 'fly' && !trail.length; if (quiet && inkClean) return; inkClean = quiet; ix.setTransform(k, 0, 0, k, 0, 0); ix.clearRect(0, 0, innerWidth, innerHeight); ix.lineCap = ix.lineJoin = 'round';
     const live = phase === 'fly' && flight && (flight.how.kind === 'shot' || flight.how.lob);
     if (live) { trail.push(ball.position.clone()); if (trail.length > 18) trail.shift(); } else if (trail.length) trail.shift();
     for (let i = 1; i < trail.length; i++) { const [a, b] = toScreen(trail[i - 1]), [c, d] = toScreen(trail[i]), q = i / trail.length; ix.strokeStyle = `rgba(230,255,150,${(q * 0.55).toFixed(2)})`; ix.lineWidth = 1 + q * 7; ix.beginPath(); ix.moveTo(a, b); ix.lineTo(c, d); ix.stroke(); }
@@ -649,19 +679,30 @@
       if (m.out) { ix.save(); ix.translate(m.x, m.y); ix.beginPath(); ix.arc(0, 0, 20, 0, 7); ix.fillStyle = 'rgba(4,10,24,.75)'; ix.fill(); ix.rotate(m.a); ix.fillStyle = '#c6ff3d'; ix.beginPath(); ix.moveTo(12, 0); ix.lineTo(-6, -9); ix.lineTo(-6, 9); ix.closePath(); ix.fill(); ix.restore(); return; }
       const [x, y] = toScreen(V(p.position.x, 2.15, p.position.z)), b = Math.sin(now / 260 + i) * 2; ix.beginPath(); ix.moveTo(x - 9, y - 11 + b); ix.lineTo(x + 9, y - 11 + b); ix.lineTo(x, y + b); ix.closePath(); ix.stroke(); ix.fill();
       if (on && !plan.how.through) oval(p.position, '#c6ff3d', 0.95); });
-    if (path && plan) line(plan); else if (path && path.end) { const [a, b] = toScreen(path.pts[0]); ix.strokeStyle = 'rgba(255,255,255,.6)'; ix.lineWidth = 6; ix.setLineDash([2, 13]); ix.beginPath(); ix.moveTo(a, b); path.pts.forEach((v) => { const [x, y] = toScreen(v); ix.lineTo(x, y); }); ix.lineTo(path.ax, path.ay); ix.stroke(); ix.setLineDash([]); }
+    if (!(path && plan)) disp = null; if (path && plan) line(plan, now); else if (path && path.end) { const [a, b] = toScreen(path.pts[0]); ix.strokeStyle = 'rgba(255,255,255,.75)'; ix.lineWidth = 5; ix.setLineDash([0.1, 13]); ix.beginPath(); ix.moveTo(a, b); path.pts.forEach((v) => { const [x, y] = toScreen(v); ix.lineTo(x, y); }); ix.lineTo(path.ax, path.ay); ix.stroke(); ix.setLineDash([]); }
     else if (!drawn && !path && !rot && lvI < 6) ghost(now);
   }
   function oval(v, c, r) { ix.strokeStyle = c; ix.lineWidth = 4; ix.beginPath(); for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, [x, y] = toScreen(tv2.set(v.x + Math.cos(a) * r, 0.03, v.z + Math.sin(a) * r)); i ? ix.lineTo(x, y) : ix.moveTo(x, y); } ix.stroke(); }
   const tv2 = new THREE.Vector3(), tq = new THREE.Vector3();
-  function line(F) {
-    const shot = F.how.kind === 'shot', col = shot ? '#ffd23c' : '#c6ff3d', S2 = [], n = 34; for (let i = 0; i <= n; i++) { const t = F.T * i / n; posAt(F, t, tq); S2.push([...toScreen(tq), t]); }
-    const draw = (a, st, w) => { if (a.length < 2) return; ix.strokeStyle = st; ix.lineWidth = w; ix.beginPath(); a.forEach(([x, y], i) => (i ? ix.lineTo(x, y) : ix.moveTo(x, y))); ix.stroke(); };
-    if (F.how.lob || shot) { ix.setLineDash([]); draw(F.P.map((v) => toScreen(v)), 'rgba(0,0,0,.28)', 5); } // тень дуги на газоне
-    const ct = F.cut ? F.cut.t : 1e9, ok = S2.filter((p) => p[3] <= ct), bad = S2.filter((p) => p[3] >= ct - F.T / n); draw(S2, 'rgba(0,0,0,.4)', 11); draw(ok, col, 6); if (F.cut) draw(bad, 'rgba(255,79,94,.55)', 5);
-    if (F.cut) { const [x, y] = toScreen(tq.set(F.cut.x, F.cut.y, F.cut.z)); ix.strokeStyle = '#ff4f5e'; ix.lineWidth = 6; ix.beginPath(); ix.moveTo(x - 10, y - 10); ix.lineTo(x + 10, y + 10); ix.moveTo(x + 10, y - 10); ix.lineTo(x - 10, y + 10); ix.stroke(); oval(F.cut.o.position, '#ff4f5e', 0.9); }
-    if (F.how.through) { oval(F.end, '#c6ff3d', 1.1); const r = us[F.how.to].position, [a, b] = toScreen(tq.set(r.x, 0.05, r.z)), [c, d] = toScreen(F.end); ix.strokeStyle = 'rgba(198,255,61,.6)'; ix.lineWidth = 3; ix.setLineDash([4, 8]); ix.beginPath(); ix.moveTo(a, b); ix.lineTo(c, d); ix.stroke(); ix.setLineDash([]); }
-    if (shot) { const [x, y] = toScreen(tq.set(F.end.x, F.how.gy, 0)), out = Math.abs(F.end.x) > GW - 0.05 || F.how.gy > GH - 0.05; ix.strokeStyle = 'rgba(4,10,24,.6)'; ix.lineWidth = 8; ix.beginPath(); ix.arc(x, y, 15, 0, 7); ix.stroke(); ix.strokeStyle = out ? '#ff4f5e' : '#ffd23c'; ix.lineWidth = 4; ix.stroke(); ix.fillStyle = ix.strokeStyle; ix.beginPath(); ix.arc(x, y, 4, 0, 7); ix.fill(); }
+  // линия — светящаяся лента по траектории мяча: у ног шире, вдали тоньше, по ней бегут огоньки в сторону удара
+  let disp = null;
+  const rgba = (c, a) => `rgba(${c},${a})`;
+  function ribbon(S, k, fill) { const n = S.length; if (n < 2) return; const A = [], B = []; for (let i = 0; i < n; i++) { const a = S[Math.max(0, i - 1)], b = S[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = S[i][2] * k / 2, nx = -(b[1] - a[1]) / l * w, ny = (b[0] - a[0]) / l * w; A.push([S[i][0] + nx, S[i][1] + ny]); B.push([S[i][0] - nx, S[i][1] - ny]); }
+    ix.fillStyle = fill; ix.beginPath(); A.forEach(([x, y], i) => (i ? ix.lineTo(x, y) : ix.moveTo(x, y))); const e = S[n - 1]; ix.arc(e[0], e[1], e[2] * k / 2, 0, 7); B.reverse().forEach(([x, y]) => ix.lineTo(x, y)); ix.closePath(); ix.fill(); }
+  function line(F, now) {
+    const shot = F.how.kind === 'shot', out = shot && (Math.abs(F.end.x) > GW - 0.05 || F.how.gy > GH - 0.05), col = out ? '255,92,104' : shot ? '255,214,74' : '198,255,61', n = 44, f = innerHeight / (2 * Math.tan(cam.fov * Math.PI / 360)), t0 = Math.min(F.T * 0.3, 0.85 / F.v0), S = [];
+    for (let i = 0; i <= n; i++) { const t = t0 + (F.T - t0) * i / n; posAt(F, t, tq); const d = cam.position.distanceTo(tq), [x, y] = toScreen(tq); S.push([x, y, clamp(f / d * 0.2, 4, 12), t]); }
+    if (disp && disp.length === S.length) S.forEach((p, i) => { p[0] = disp[i][0] + (p[0] - disp[i][0]) * 0.55; p[1] = disp[i][1] + (p[1] - disp[i][1]) * 0.55; }); disp = S; // без дрожи от пальца
+    const ct = F.cut ? F.cut.t : 1e9, ok = S.filter((p) => p[3] <= ct), a = S[0], e = S[n], gr = (c, m) => { const g = ix.createLinearGradient(a[0], a[1], e[0], e[1]); g.addColorStop(0, rgba(c, 0)); g.addColorStop(0.16, rgba(c, 0.75 * m)); g.addColorStop(1, rgba(c, m)); return g; };
+    if (Math.hypot(a[0] - e[0], a[1] - e[1]) < 2) return;
+    ribbon(S, 1.7, gr('6,14,26', 0.22)); ribbon(ok, 2.6, gr(col, 0.2)); ribbon(ok, 1, gr(col, 1)); ribbon(ok, 0.32, gr('255,255,255', 0.9));
+    if (F.cut) { const bad = S.filter((p) => p[3] >= ct - F.T / n); ribbon(bad, 0.6, 'rgba(255,92,104,.6)'); }
+    for (let i = 1; i < ok.length; i++) { const u = (i / n * 3 - now / 650) % 1, q = u < 0 ? u + 1 : u; if (q > 0.16 || i < 5) continue; ix.fillStyle = rgba('255,255,255', (1 - q / 0.16) * 0.9); ix.beginPath(); ix.arc(ok[i][0], ok[i][1], ok[i][2] * 0.55, 0, 7); ix.fill(); }
+    if (F.cut) { const [x, y] = toScreen(tq.set(F.cut.x, F.cut.y, F.cut.z)); ix.strokeStyle = '#ff5c68'; ix.lineWidth = 5; ix.beginPath(); ix.moveTo(x - 8, y - 8); ix.lineTo(x + 8, y + 8); ix.moveTo(x + 8, y - 8); ix.lineTo(x - 8, y + 8); ix.stroke(); oval(F.cut.o.position, '#ff5c68', 0.9); }
+    if (F.how.through) { oval(F.end, '#c6ff3d', 1.1); const r = us[F.how.to].position, [a1, b] = toScreen(tq.set(r.x, 0.05, r.z)), [c, d] = toScreen(F.end); ix.strokeStyle = 'rgba(198,255,61,.6)'; ix.lineWidth = 3; ix.setLineDash([4, 8]); ix.beginPath(); ix.moveTo(a1, b); ix.lineTo(c, d); ix.stroke(); ix.setLineDash([]); }
+    if (shot) { // прицел: четыре дуги и точка; мимо ворот — красный и словами почему
+      const [x, y] = [e[0], e[1]], r = 14 + Math.sin(now / 160) * 1.2, c = rgba(col, 1); ix.lineWidth = 3.5; ix.strokeStyle = c; for (let i = 0; i < 4; i++) { const g = i * Math.PI / 2 + Math.PI / 4 + now / 1400; ix.beginPath(); ix.arc(x, y, r, g - 0.5, g + 0.5); ix.stroke(); } ix.fillStyle = '#fff'; ix.beginPath(); ix.arc(x, y, 3.5, 0, 7); ix.fill();
+      if (out) { const t = F.how.gy > GH - 0.05 ? 'Выше ворот' : 'Мимо ворот'; ix.font = '800 14px "Inter Tight", sans-serif'; ix.textAlign = 'center'; ix.textBaseline = 'middle'; const w = ix.measureText(t).width + 20, tx = clamp(x, w / 2 + 8, innerWidth - w / 2 - 8), ty = y - 36; ix.fillStyle = 'rgba(150,20,34,.92)'; ix.beginPath(); ix.moveTo(tx - w / 2 + 12, ty - 13); ix.arcTo(tx + w / 2, ty - 13, tx + w / 2, ty + 13, 12); ix.arcTo(tx + w / 2, ty + 13, tx - w / 2, ty + 13, 12); ix.arcTo(tx - w / 2, ty + 13, tx - w / 2, ty - 13, 12); ix.arcTo(tx - w / 2, ty - 13, tx + w / 2, ty - 13, 12); ix.closePath(); ix.fill(); ix.fillStyle = '#fff'; ix.fillText(t, tx, ty + 1); } }
   }
   // первые уровни: призрачный палец показывает, что делать
   function ghost(now) {
@@ -669,14 +710,21 @@
     const ex = e.x, ey = shot ? 1.1 : 0, ez = e.z, thr = L.bonus === 'through' ? 5 : 0; for (let i = 0; i <= n; i++) { const t = i / n; if (t > u) break; const p = toScreen(tv2.set(a.x + (ex - a.x) * t + Math.sin(Math.PI * t) * bx, ey * t, a.z + (ez - thr - a.z) * t)); if (last) { ix.strokeStyle = `rgba(255,255,255,${0.15 + 0.55 * t})`; ix.beginPath(); ix.moveTo(last[0], last[1]); ix.lineTo(p[0], p[1]); ix.stroke(); } last = p; }
     if (last) { ix.fillStyle = 'rgba(255,255,255,.35)'; ix.beginPath(); ix.arc(last[0], last[1], 20, 0, 7); ix.fill(); ix.fillStyle = '#fff'; ix.beginPath(); ix.arc(last[0], last[1], 9, 0, 7); ix.fill(); }
   }
-  let last = performance.now(), slowN = 0, fastN = 0, qual = 2;
-  // слабый телефон: сначала чуть ниже чёткость, потом без теней — темп игры не меняется никогда
-  function perf(ms) { if (ms > 26) slowN++; else slowN = Math.max(0, slowN - 0.5); if (slowN > 45 && qual > 0) { slowN = 0; qual--; ren.setPixelRatio(Math.min(qual === 1 ? 1.5 : 1, devicePixelRatio || 1)); size(); if (!qual) { ren.shadowMap.enabled = false; scene.traverse((o) => { if (o.material && o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); }); } } }
+  let last = performance.now(), qual = 2, pw = { n: 0, ms: 0, bad: 0 }, was = 0, capped = false;
+  // слабый телефон: чуть ниже чёткость и тени через кадр. Тени на ходу не отключаются: из-за этого пересобирались все
+  // материалы, и игра замирала. Ровные 30 кадров (экономия заряда) — не слабость: одна проба, не помогло — вернули как было.
+  function setQual(q) { qual = q; ren.setPixelRatio(Math.min(DPRS[q], devicePixelRatio || 1)); ren.shadowMap.autoUpdate = q === 2; ren.shadowMap.needsUpdate = true; }
+  function perf(ms) {
+    if (document.hidden || path || phase !== 'aim') return; pw.n++; pw.ms += ms; if (ms > 45) pw.bad++; if (pw.n < 70) return;
+    const avg = pw.ms / pw.n, bad = pw.bad / pw.n; pw = { n: 0, ms: 0, bad: 0 };
+    if (was) { if (avg > was * 0.85 && was < 37) { capped = true; setQual(qual + 1); } was = 0; return; }
+    if (qual > 0 && (avg > 37 || bad > 0.2 || (avg > 24 && !capped))) { was = avg; setQual(qual - 1); }
+  }
   function loop(now) {
-    requestAnimationFrame(loop); const raw = now - last; last = now; const dt = Math.min(0.12, raw / 1000); if (raw < 400 && L) perf(raw);
+    requestAnimationFrame(loop); frameN++; const raw = now - last; last = now; const dt = Math.min(0.12, raw / 1000); if (raw < 400 && L) perf(raw);
     if (L && phase !== 'poster') {
       // палец у края экрана во время рисования — камера сама поворачивается туда
-      if (path) { const e = path.x < 44 ? -1 : path.x > innerWidth - 44 ? 1 : 0; if (e) { yawOff += e * dt * 0.8; mark(); } if (path.pts.length > 1 || path.goal) trace(); }
+      if (path) { const e = path.x < 44 ? -1 : path.x > innerWidth - 44 ? 1 : 0; if (e) { yawOff += e * dt * 0.8; mark(); } if (path.dirty || (path.pts.length > 1 || path.goal) && path.n !== frameN - 1) trace(); }
       for (let r = dt; r > 1e-5; r -= 1 / 60) { const h = Math.min(r, 1 / 60); tick(h); looseTick(h); celeTick(h); }
     }
     if (netT > 0) { netT = Math.max(0, netT - dt * 2.2); goalG.scale.z = 1 + Math.sin(netT * 14) * 0.09 * netT; }
@@ -685,6 +733,8 @@
     $('#lob').hidden = us.length < 2 || phase !== 'aim';
     ring.scale.setScalar(1 + Math.sin(now / 250) * 0.08); if (ARENA.visible) ARENA.userData.flash.geometry.setDrawRange(((now / 130) | 0) * 7 % 80, 5);
     if (L && phase !== 'poster') { frameCam(dt, false); cam.updateMatrixWorld(); paint(now); }
+    if (cele) celePose(dt);
+    if (qual < 2) ren.shadowMap.needsUpdate = !(frameN & 1); // слабый телефон: тени через кадр
     if (!window.__norender) ren.render(scene, cam); // __norender — быстрые проверки
   }
   // ---------- постеры режимов (tools: ?poster): сцена по описанию, движения на паузе в нужной позе ----------
@@ -705,7 +755,10 @@
     sim: (lv, plays) => { SIM = true; start(lv); const rest = () => { for (let k = 0; k < 240 && !settled(); k++) tick(1 / 60); holdBall(1); }; let k0 = 0;
       for (const pl of plays) { if (phase !== 'aim') break; const b = ball.position, pts = [V(b.x, 0, b.z), ...pl.pts.map(([x, z]) => V(x, 0, z))]; let F; if (pl.shot) F = build([...pts, V(pl.shot[0], 0, 0)], { kind: 'shot', gy: pl.shot[1] }); else { const e = pts.pop(); F = aimAt(pts, e, pl.m === undefined ? -1 : pl.m, !!pl.lob); } if (!F) { lastEnd = 'none'; break; } if (pl.peek) { SIM = false; return { cut: F.cut && F.cut.t, T: F.T }; } go2(F); for (let k = 0; k < 900 && (phase === 'kick' || phase === 'fly'); k++) tick(1 / 60); if (phase === 'aim') rest(); }
       SIM = false; return { end: phase === 'aim' && lastEnd !== 'none' ? 'aim' : lastEnd, passes, holder, ball: [ball.position.x, ball.position.z], us: us.map((p) => [p.position.x, p.position.z]), them: them.map((p) => [p.position.x, p.position.z]), gk: gkPlan && { n: gkPlan.name, saved: gkPlan.saved, hold: gkPlan.hold }, bonus: !!flags[L.bonus], par: passes <= L.par }; },
-    flags: () => flags, poster, dbg: () => [...us, ...them].map((p) => { const v = new THREE.Vector3(); let n = 0, vis = 0, bb = new THREE.Box3(); p.traverse((o) => { if (o.isMesh) { n++; if (o.visible) vis++; } }); p.getWorldPosition(v); const hips = p.getObjectByName('Hips'); const h = new THREE.Vector3(); if (hips) hips.getWorldPosition(h); return [p.userData.team, v.toArray().map((x) => +x.toFixed(1)), h.toArray().map((x) => +x.toFixed(1)), n, vis]; }), start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), rewind, autoPass, cam: () => ({ yawOff, pitOff, zoom, base }), settled, plan: () => plan && { kind: plan.how.kind, to: plan.how.to, gy: plan.how.gy, x: plan.end.x, cut: !!plan.cut, thr: !!plan.how.through }, gk: () => gkPlan && { n: gkPlan.name, saved: gkPlan.saved, hold: gkPlan.hold, tc: gkPlan.tc }, hands: () => { const h = gk.userData.hands; return h.map((o) => o.getWorldPosition(new THREE.Vector3()).toArray()); }, hit: () => C.hit };
+    flags: () => flags, poster, cele: (k) => { celeN = k; celebrate(); }, qual: (q) => (q === undefined ? qual : setQual(q)), touch: () => ({ path: !!path, plan: !!plan, rot: !!rot, fingers: fingers.size }), dbg: () => [...us, ...them].map((p) => { const v = new THREE.Vector3(); let n = 0, vis = 0, bb = new THREE.Box3(); p.traverse((o) => { if (o.isMesh) { n++; if (o.visible) vis++; } }); p.getWorldPosition(v); const hips = p.getObjectByName('Hips'); const h = new THREE.Vector3(); if (hips) hips.getWorldPosition(h); return [p.userData.team, v.toArray().map((x) => +x.toFixed(1)), h.toArray().map((x) => +x.toFixed(1)), n, vis]; }), start, LEVELS, state: () => ({ phase, holder, passes, ball: ball.position.toArray().map((v) => +v.toFixed(2)) }), rewind, autoPass, cam: () => ({ yawOff, pitOff, zoom, base }), settled, plan: () => plan && { kind: plan.how.kind, to: plan.how.to, gy: plan.how.gy, x: plan.end.x, cut: !!plan.cut, thr: !!plan.how.through }, gk: () => gkPlan && { n: gkPlan.name, saved: gkPlan.saved, hold: gkPlan.hold, tc: gkPlan.tc }, hands: () => { const h = gk.userData.hands; return h.map((o) => o.getWorldPosition(new THREE.Vector3()).toArray()); }, hit: () => C.hit };
   // модель игроков грузится — пока карта уровней
-  loadCh38().catch((e) => { console.warn('player.glb', e); C = null; }).then(() => { $('#boot').classList.add('off'); if (EMBED || Q.has('lv')) start(Math.max(0, Math.min(LEVELS.length - 1, +Q.get('lv') || 0))); else showMap(); requestAnimationFrame(loop); });
+  // всё, что видеокарте нужно собрать, собирается под заставкой: первый поворот камеры и первый удар не дёргаются
+  const warm = () => { const off = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; off.push(o); } }); try { ren.compile(scene, cam); ren.render(scene, cam); } catch (e) { /* соберётся по ходу */ } off.forEach((o) => { o.frustumCulled = true; }); last = performance.now(); };
+  gl.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setTimeout(() => location.reload(), 300); }); // телефон отобрал видеопамять — уровень откроется заново, а не застынет
+  loadCh38().catch((e) => { console.warn('player.glb', e); C = null; }).then(() => { const done = () => { warm(); $('#boot').classList.add('off'); }; if (EMBED || Q.has('lv')) start(Math.max(0, Math.min(LEVELS.length - 1, +Q.get('lv') || 0))); else showMap(); done(); requestAnimationFrame(loop); });
 })();

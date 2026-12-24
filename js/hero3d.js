@@ -79,7 +79,7 @@ const Hero3D = (() => {
     const frame = (now) => {
       cur.raf = requestAnimationFrame(frame);
       const h = cur.host;
-      if (!h.isConnected || document.hidden || now - last < 32) return;
+      if (!h.isConnected || document.hidden || now - last < 32 || !h.getClientRects().length || (document.body.dataset.scr && document.body.dataset.scr !== 'hub')) return; // главная закрыта другим экраном — не рисуем
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (seg) { // какой клип сейчас (с наплывом 0,18 с от прошлого) и где мяч
         T += dt; const inI = I && T < I.dur, S = inI ? I : Lp, tt = inI ? T : (T - (I ? I.dur : 0)) % Lp.dur;
