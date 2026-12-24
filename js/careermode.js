@@ -46,7 +46,7 @@ const CMode = (() => {
   document.addEventListener('load', (e) => { const t = e.target; if (t.tagName === 'IMG' && t.parentNode && t.parentNode.classList.contains('cm-fc')) t.parentNode.classList.toggle('on', t.naturalWidth > 2); }, true);
   const lum = (h) => { const n = parseInt(h.slice(1, 7), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
   const bar = (v, a = 60, b = 78) => `<i class="ck-bar ${v < a ? 'bad' : v < b ? 'mid' : ''}"><u style="width:${cl(v, 0, 100)}%"></u></i>`;
-  const rb = (v) => `<em class="rb ${String(v).includes('–') ? 'q' : v >= 85 ? 'a' : v >= 77 ? 'b' : v >= 68 ? 'c' : 'd'}">${v}</em>`, cups = { cu: { ukr: 'Кубок Украины', epl: 'Кубок Англии', lal: 'Кубок Испании', ser: 'Кубок Италии', bun: 'Кубок Германии', li1: 'Кубок Франции', por: 'Кубок Португалии', ned: 'Кубок Нидерландов', bel: 'Кубок Бельгии' } }, cupName = (club) => cups.cu[(E.W.C.get(club) || {}).lg || 'ukr'];
+  const tier = (v) => (String(v).includes('–') ? 'q' : v >= 85 ? 'a' : v >= 77 ? 'b' : v >= 68 ? 'c' : v >= 60 ? 'd' : 'e'), rb = (v) => `<em class="rb ${tier(v)}">${v}</em>`, cups = { cu: { ukr: 'Кубок Украины', epl: 'Кубок Англии', lal: 'Кубок Испании', ser: 'Кубок Италии', bun: 'Кубок Германии', li1: 'Кубок Франции', por: 'Кубок Португалии', ned: 'Кубок Нидерландов', bel: 'Кубок Бельгии' } }, cupName = (club) => cups.cu[(E.W.C.get(club) || {}).lg || 'ukr'];
   const cupT = ([k, n, c]) => [k === 'c2' ? D.LEAGUES[(E.W.C.get(c) || {}).lg || 'ukr'].full2 : k === 'ch' ? D.LEAGUES[(E.W.C.get(c) || {}).lg || 'ukr'].full : k === 'cu' ? cupName(c) : k === 'lc' ? 'Кубок лиги' : E.EURO[k].t, n, c];
   const whatM = (s, m) => (m.k === 'lc' ? `Кубок лиги · ${m.gr === undefined ? E.LCST[m.e] : `группа, матч ${m.gr + 1}`}` : m.k === 'eu' ? `${E.EURO[m.c || (s.euro && s.euro.cup) || 'lk'].t} · ${m.gr === undefined ? E.STAGES[m.e] : `группа, матч ${m.gr + 1}`}` : m.k === 'cu' ? `${cupName(s.club)} · ${E.CUPST[m.e]}` : `${lgN(s.club)} · тур ${m.r + 1}`);
   const bad = (p) => (p.inj > 0 ? `травма, ${p.inj} ${pl(p.inj, 'матч', 'матча', 'матчей')}` : p.ban > 0 ? 'удалён, 1 матч' : p.lo ? `играет в аренде: ${esc(p.lo)}` : '');
@@ -96,11 +96,6 @@ const CMode = (() => {
   // ---------- офис ----------
   const MN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'], MN0 = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'], WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'], dt = (t, y) => { const d = new Date(t); return `${d.getUTCDate()} ${MN[d.getUTCMonth()]}${y ? ' ' + d.getUTCFullYear() : ''}`; }, mon3 = (t) => MN[new Date(t).getUTCMonth()].slice(0, 3);
   const compS = (s, m) => (m.k === 'lg' ? `Тур ${m.r + 1}` : m.k === 'eu' ? E.EURO[(s.euro && s.euro.cup) || 'lk'].s : m.k === 'lc' ? 'Кубок лиги' : 'Кубок');
-  // лента ближайших дней: матчи и окно переходов
-  function daysV(s) {
-    const n0 = E.now(s), A = E.agenda(s).filter((m) => !m.done && m.id).slice(0, 7).map((m) => [m.t, m]), w = E.windows(s).flat().map((t, i) => [t, i % 2]).find(([t]) => t > n0); if (w && A.length && w[0] < A[A.length - 1][0]) A.push([w[0], w[1] ? 'end' : 'beg']); A.sort((a, b) => a[0] - b[0]);
-    return `<section class="ck-days">${A.map(([t, m], i) => `<button data-a="cald:${t}" class="${i ? '' : 'on'} ${typeof m === 'string' ? 'win' : ''}"><small>${WD[new Date(t).getUTCDay()]}</small><b>${new Date(t).getUTCDate()}</b><small>${mon3(t)}</small>${typeof m === 'string' ? `${I('market')}<em>${m === 'end' ? 'Окно закроют' : 'Окно откроют'}</em>` : `${crest(m.id, 34)}<em>${m.k === 'lg' ? (m.home ? 'Дома' : 'В гостях') : compS(s, m)}</em>`}</button>`).join('')}</section>`;
-  }
   // новость: лицо или эмблема крупно, переход — картинкой, а не предложением
   const NT = { board: 'Правление', cup: 'Кубок', inj: 'Травма', ban: 'Карточка', fit: 'Лазарет', mood: 'Раздевалка', contract: 'Контракты', market: 'Рынок', scout: 'Скауты', news: 'Чемпионат', team: 'Команда', kid: 'Академия' };
   const clubIn = (x) => { let b = ''; E.W.C.forEach((_, c) => { if (c.length > b.length && x.includes(c)) b = c; }); return b; };
@@ -123,16 +118,14 @@ const CMode = (() => {
   function vsCard(s, m, act) { const o = E.opp(s, m), T = E.table(s), pos = m.k === 'lg' && s.step ? T.findIndex(([id]) => id === o.id) + 1 : 0, A = [s.club, E.power(s).all, m.k === 'lg' && s.step ? E.place(s) : 0], B = [o.t, o.r, pos], [L, R] = m.home || m.final ? [A, B] : [B, A], sd = ([c, r, p]) => `<button ${c === s.club ? 'disabled' : `data-a="sheet:club:${esc(c)}"`}>${crest(c, 64)}<b>${esc(c)}</b><em>${r}${p ? `<small>${p}-е место</small>` : ''}</em></button>`;
     return `<section class="ck-next ${m.k} ${o.db ? 'dby' : ''}">${stadium(m.home || m.final ? s.club : o.id, m.home ? s.up.st : Math.max(1, Math.min(10, Math.round((o.r - 57) / 3))))}<small>${o.db ? `<b>${E.derby(s.club, m.id)}</b> · ` : ''}${whatM(s, m)}</small><div class="ckvs">${sd(L)}<i>${m.final ? 'Нейтральное поле' : m.home ? 'Дома' : 'В гостях'}</i>${sd(R)}</div>${act}</section>`; }
   function home() {
-    const s = S(), m = E.next(s); if (!m) return ending(); const P = E.power(s), pc = E.place(s), n = E.clubs(s).length, lv = s.lv, hurt = s.sq.filter((p) => p.inj > 0 || p.ban > 0).length, co = s.co;
+    const s = S(), m = E.next(s); if (!m) return ending(); const pc = E.place(s), lv = s.lv, co = s.co;
     if (page === 'news') { let d = ''; return `<h2 class="ck-h2">Новости</h2><div class="ck-nws all">${(s.msg || []).slice(0, 24).map((x) => newsV(s, x)).join('') || '<p class="ck-em">Пока тихо</p>'}</div>`; }
-    const G = [[!s.step ? 0 : pc <= s.goal ? 100 : s.goal / pc * 100, s.step ? pc : '–', `Цель: ${s.goal}-е`, !s.step || pc <= s.goal ? '#c6ff3d' : '#ffb14a'], ...(s.obj || []).map((o) => [o.n / o.of * 100, o.ok ? '✓' : `${o.n}/${o.of}`, E.AIMSH[o.k], o.ok ? '#c6ff3d' : '#8fb8ff']), [s.tru, Math.round(s.tru), 'Доверие', hue(s.tru, 25, 50)]];
+    const N = s.msg || [], fr = N.filter((x) => x.u), N0 = N.length ? { x: fr.find((x) => x.t !== 'news') || fr[0] || N[0], n: fr.length } : null; // одна строка: сначала то, что про нас
     const dotOn = { up: Object.keys(E.UP).some((k) => canUp(s, k)), kid: (s.yt || []).length > 0 || (E.canTry(s) && s.bud > E.tryCost(s, 0) * 3), co: !!co.p, cup: false };
     return `${ask(s)}${vsCard(s, m, lv ? btn('resume', `Доиграть матч: ${lv.L.min}′, ${lv.L.sc.join(':')}`, 'go') : btn('tab:match', 'К матчу', 'go'))}
-      ${daysV(s)}
-      ${(s.msg || []).length ? `${h3('Новости', '<button data-a="page:news">Все</button>')}<div class="ck-nws">${s.msg.slice(0, 6).map((x) => newsV(s, x)).join('')}</div>` : ''}
-      <section class="ck-sb"><button data-a="tab:league"><b>${s.step ? pc : '–'}</b><small>место</small></button><button data-a="tab:team"><b>${P.all}</b><small>сила</small></button>${hurt ? `<button data-a="go:team:pl"><b class="r">${hurt}</b><small>${pl(hurt, 'выбыл', 'выбыли', 'выбыло')}</small></button>` : ''}${s.form.length ? `<button data-a="go:league:cal"><span class="fr">${s.form.map(chip).join('')}</span><small>форма</small></button>` : ''}</section>
+      <section class="ck-hm9"><button data-a="tab:league"><b>${s.step ? `${pc}-е` : '–'}</b><small>цель ${s.goal}-е</small></button><button data-a="go:league:cal">${s.form.length ? `<span>${s.form.map(chip).join('')}</span>` : '<b>–</b>'}<small>форма</small></button><button data-a="sheet:aims"><b style="color:${hue(s.tru, 25, 50)}">${Math.round(s.tru)}%</b><small>доверие</small></button></section>
       <div class="ck-tl4">${[['up', 'st', 'Прокачка'], ['kid', 'ac', 'Академия'], ['co', 'cap', 'Тренер'], ['cup', 'league', 'Трофеи']].map(([k, ic, t]) => `<button data-a="hub:${k}">${dotOn[k] ? '<u></u>' : ''}${I(ic)}<b>${t}</b></button>`).join('')}</div>
-      <button class="ck-aims" data-a="sheet:aims">${G.map(([v, x, t, c]) => `<span><i style="--v:${cl(v, 0, 100)};--rc:${c}"><em>${x}</em></i><b>${t}</b></span>`).join('')}</button>`;
+      ${N0 ? `<button class="ck-n19" data-a="page:news"><i style="--c:${(MI[N0.x.t] || MI.news)[1]}">${I((MI[N0.x.t] || MI.news)[0])}</i><b>${esc(N0.x.x)}</b><u class="${N0.n ? 'on' : ''}"></u></button>` : ''}`;
   }
   // клуб: сверху живой 3D-городок (нажал здание — видно, что даст улучшение), ниже разделы
   let bsel = 'st', TW = null;
@@ -176,7 +169,7 @@ const CMode = (() => {
 
   // ---------- команда ----------
   function tags(s, p) { const t = []; if (E.out(p)) t.push(`<i class="r">${bad(p)}</i>`); if (s.cap === p.i) t.push('<i class="y">капитан</i>'); if (p.ln) t.push('<i>аренда</i>'); else if (p.lt) t.push(`<i>учится: ${E.LINE[p.lt[0]]}</i>`); if (!p.ln && p.c <= s.season && s.step >= E.mid(s)) t.push('<i class="o">контракт до лета</i>'); if (p.h < 35) t.push('<i class="o">недоволен</i>'); if (p.tl) t.push('<i>на продаже</i>'); if ((s.foc || []).includes(p.i)) t.push('<i class="g">растёт</i>'); return t.slice(0, 2).join(''); }
-  function prow(p, act, note) { const s = S(), a = E.ageOf(s, p), t = tags(s, p); return `<button class="ck-r ${E.out(p) ? 'out' : ''}" data-a="${act || `sheet:pl:${p.i}`}">${face(p, 44, shirt(p, 40))}<span><b>${esc(p.t)}</b><small>${pos(p)}${note || `<s>${a} ${yrs(a)}</s>${up(p.r, p.pt)}`}${t}</small></span>${bar(p.f)}${rb(p.r)}</button>`; }
+  function prow(p, act, note) { const s = S(), a = E.ageOf(s, p), t = tags(s, p); return `<button class="ck-r ${E.out(p) ? 'out' : ''}" data-a="${act || `sheet:pl:${p.i}`}">${face(p, 44, shirt(p, 40))}<span><b>${esc(p.t)}</b><small>${pos(p)}${note || `<s>${a} ${yrs(a)}</s>`}${t}</small></span>${bar(p.f)}<span class="rv">${rb(p.r)}${p.pt > p.r + 2 ? `<i>${p.pt}</i>` : ''}</span></button>`; }
   function team() {
     const s = S(), nPl = s.sq.filter((p) => E.out(p) || p.h < 35).length;
     return seg('team', [['xi', 'Состав'], ['pl', 'Игроки', nPl || ''], ['tr', 'Тренировка']]) + { xi: lineup, pl: people, tr: training }[sub.team](s);
@@ -257,7 +250,7 @@ const CMode = (() => {
   // ---------- рынок ----------
   const bestAt = (s, l) => { const a = s.sq.filter((p) => p.p === l && !p.lo).map((p) => p.r).sort((x, y) => y - x), n = l === 'GK' ? 1 : E.FORMS[s.fm][['DF', 'MF', 'FW'].indexOf(l)]; return a[Math.min(n, a.length) - 1] || 45; }; // слабейший из основы на этой линии
   // плитка игрока на рынке: лицо, рейтинг, цена; слов минимум
-  function tp(p, act, price, o = {}) { const v = o.v, d = o.d || 0; return `<button class="ck-tp ${o.cls || ''}" data-a="${act}" style="${tcol(o.club)}"><span class="hd">${rb(v)}${o.cr ? crest(o.cr, 24) : ''}</span>${face(p, 66, shirt(p, 62, o.club))}<b>${esc(sur(p.t))}</b><small>${pos(p)}<s>${o.a}</s>${up(v, o.pt)}</small><strong class="${o.no ? 'no' : ''}">${price}</strong>${d > 0 ? `<em>+${d}</em>` : ''}</button>`; }
+  function tp(p, act, price, o = {}) { const v = String(o.v), d = o.d || 0; return `<button class="ck-pc ${o.cls || ''}" data-a="${act}" style="${tcol(o.club)}"><span class="sc"><b class="${tier(o.v)} ${v.length > 3 ? 'q' : ''}">${v}</b>${o.pt > o.v ? `<i>${o.pt}</i>` : ''}${d > 0 ? `<em>+${d}</em>` : ''}</span>${o.cr ? crest(o.cr, 26) : ''}<span class="ph">${face(p, 84, shirt(p, 66, o.club))}</span><span class="nm"><b>${esc(sur(p.t))}</b><small>${pos(p)}${o.a} ${yrs(o.a)}</small></span><strong class="${o.no ? 'no' : ''}">${price}</strong></button>`; }
 const span = (s, k, v, x) => { const [a, b] = E.fork(s, k, v, x); return `${a}–${b}`; };
   function deal({ p, $ }) { const s = S(), c = E.clubOf(s, p.k), v = E.nowR(s, p), kn = E.known(s, p.k); return tp(p, `sheet:mk:${esc(p.k)}`, money($), { v: kn ? v : span(s, p.k, v), a: E.ageOf(s, p), pt: kn ? E.potW(p) : 0, d: kn ? v - bestAt(s, p.p) : 0, cr: c, club: c || s.club, no: $ > s.bud, cls: c ? '' : 'fa' }); }
   // рынок: выбрал линию — получил пятерых, у каждого своя роль
