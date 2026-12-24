@@ -170,3 +170,9 @@
 .ck-cmd { min-height: 216px; align-content: end; } .ck-pitch { contain: strict; } .ck-lv { grid-template-rows: auto minmax(190px, 1fr) auto auto; }
 @media (max-height: 700px) { .ck-cmd { min-height: 216px; } }
 .ck-pitch h2 { inset: 0 !important; place-content: center; } .ck-lv.fl-bad .gl { top: 10px; bottom: auto; }
+/* шкала матча */
+.ck-tl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; height: 44px; margin-bottom: 4px; } .ck-tl .n { display: grid; justify-items: center; font-size: 13px; line-height: 1.1; color: var(--dim); } .ck-tl .n b { color: #fff; font-size: 14px; font-weight: 800; }
+.ck-tl .t { position: relative; height: 40px; border-radius: 10px; background: rgba(255,255,255,.07); } .ck-tl u { position: absolute; inset: 0 auto 0 0; border-radius: 10px; background: rgba(255,255,255,.09); } .ck-tl s { position: absolute; left: 50%; top: 4px; bottom: 4px; width: 1px; background: rgba(255,255,255,.3); } .ck-tl .t::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(255,255,255,.35); }
+.ck-tl i { position: absolute; bottom: 50%; width: 5px; height: 10px; margin-left: -2px; border-radius: 3px 3px 0 0; background: var(--c); box-shadow: 0 0 0 1px rgba(255,255,255,.55); } .ck-tl i.dn { bottom: auto; top: 50%; border-radius: 0 0 3px 3px; } .ck-tl i.save { height: 15px; } .ck-tl i.goal { z-index: 1; width: 15px; height: 15px; margin: 0 0 2px -7px; border-radius: 50%; border: 3px solid var(--c); background: #fff; box-shadow: 0 0 0 1.5px #fff; } .ck-tl i.goal.dn { margin: 2px 0 0 -7px; }
+.ck-feed { height: 112px; } .ck-feed p:nth-child(n+4) { display: none; } @media (max-height: 700px) { .ck-feed { height: 74px; } .ck-feed p:nth-child(n+3) { display: none; } }
+.ck .ck-m { overflow-x: clip; }
