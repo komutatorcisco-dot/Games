@@ -482,7 +482,9 @@ const plSeg = (T, b = 'Дела') => `<div class="ck-seg"><button class="${T ? '
     const V = LV;
     if (V.pitch && !V.pitch.ready && (V.w = (V.w | 0) + 1) < 70) { V.t = setTimeout(loop, 100); return; } V.w = 0; // команды ещё возвращаются в центр
     if (M.due(V.L)) { V.q = M.make(V.s, V.L, V.o); V.pk = null; if (V.pitch) V.pitch.scene(V.q); Sound.play('whistle'); haptic('ok'); return drawLive(); }
-    const was = V.L.min, gap = Math.abs(V.shown[0] - V.shown[1]), ev = E.tick(V.s, V.L, V.o), D = ev.length && !ev.some((e) => e.k === 'goal') && gap > 2 && V.sp < 3 ? 2000 : 3000; /* исход ясен — моменты короче; концовка при равной игре — минуты дольше */ show1(ev, was, (ev.length ? D : was >= 80 && gap < 2 ? 480 : 300) / V.sp); if (V.pitch) V.pitch.play(ev, D / V.sp);
+    const was = V.L.min, gap = Math.abs(V.shown[0] - V.shown[1]), ev = E.tick(V.s, V.L, V.o), D = ev.length && !ev.some((e) => e.k === 'goal') && gap > 2 && V.sp < 3 ? 2600 : 3800; /* исход ясен — моменты короче; концовка при равной игре — минуты дольше */ show1(ev, was, (ev.length ? D : was >= 80 && gap < 2 ? 480 : 300) / V.sp); if (V.pitch) V.pitch.play(ev, D / V.sp);
+    // один-два раза за матч атака попадается в офсайд
+    if (!ev.length && V.pitch && V.sp < 4) { V.of = V.of || [12 + Math.floor(Math.random() * 26), 50 + Math.floor(Math.random() * 45)]; const n = V.of.findIndex((m) => was >= m && was < m + 8); if (n >= 0) { const sd = Math.random() < cl(0.5 + (E.power(V.s).all - V.o.r) * 0.02, 0.25, 0.75) ? 0 : 1; if (V.pitch.caught(sd, 2300 / V.sp, (k, i) => { if (LV !== V) return; const p = k ? rival(V.s, V.o.t)[i] : E.by(V.s, V.s.xi[i]); V.feed.unshift([V.L.min, `Офсайд${p ? `: ${sur(p.t)}` : ''}`, 'i']); Sound.play('whistle'); drawLive(); })) V.of[n] = 999; } }
   }
   // показать минуту: сначала розыгрыш на поле, потом меняются счёт и лента
   function show1(ev, was, D0) { const V = LV, on = V.L.left > 0; V.pend = { ev, was };
