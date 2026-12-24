@@ -178,17 +178,15 @@ const CMode = (() => {
     const s = S(), nPl = s.sq.filter((p) => E.out(p) || p.h < 35).length;
     return seg('team', [['xi', 'Состав'], ['pl', 'Игроки', nPl || ''], ['tr', 'Тренировка']]) + { xi: lineup, pl: people, tr: training }[sub.team](s);
   }
-  // карточка игрока: один цвет клуба, лицо чуть выше края, рейтинг и фамилия. Без рамок и бликов
+  // игрок — просто лицо на траве: без карточки и круга, шея закруглена, рейтинг сбоку от головы, фамилия под ней
   let nmCtx; const nmW = (t) => { try { nmCtx = nmCtx || document.createElement('canvas').getContext('2d'); nmCtx.font = '800 13px "Inter Tight", Inter, Arial, sans-serif'; return Math.ceil(nmCtx.measureText(t).width) || t.length * 8; } catch (e) { return t.length * 8; } };
-  const mix = (h, t, k) => { const c = (x, n) => (parseInt(x.slice(1, 7), 16) >> n) & 255; return `rgb(${[16, 8, 0].map((n) => Math.round(c(h, n) * (1 - k) + c(t, n) * k)).join(',')})`; };
   const fitN = (n) => { if (n.length < 12) return n; if (n.includes('-')) return n.slice(n.lastIndexOf('-') + 1); const w = n.split(' '); return w.length > 1 && w[0].length > 4 ? w[0] : n; };
-  function ptile(p, club, n, foot) {
-    const c = p.p === 'GK' ? '#1f9d5c' : hx(cols(club)[0]), L = lum(c), own = p.fc || fid(p), u = own || photo(p.k), t = fitN(n);
-    const a = L > 0.8 ? '#a9b5c6' : L < 0.2 ? mix(c, '#ffffff', 0.2) : mix(c, '#0a1526', 0.12), b = L > 0.8 ? '#26334a' : mix(c, '#060d18', 0.68);
-    return `<span class="t9 ${!u ? 'np' : own || !u.startsWith('img/career/') ? 'wide' : ''}" style="--a:${a};--b:${b};--n:${nmW(t)}">${face(p, 56, shirt(p, 50, club))}<b class="nm9"><span>${esc(t)}</span></b>${foot}</span>`;
+  function kit(p, club, n, num, foot = '', cls = '') {
+    const t = fitN(n), own = p.fc || fid(p), u = own || photo(p.k);
+    return `<span class="k9 ${!u ? 'np' : own || !u.startsWith('img/career/') ? 'wide' : ''} ${cls}" style="--n:${nmW(t)}">${face(p, 60, shirt(p, 52, club))}<em class="kn">${num}</em><b class="nm9"><span>${esc(t)}</span></b>${foot}</span>`;
   }
-  // игрок на поле или на скамейке: карточка с лицом и фамилией; у уставшего рейтинг оранжевый, фамилия целиком; уставшему подчёркиваем рейтинг
-  const chipP = (s, p, act, cls = '', f = p.f) => { return `<button data-a="${act}" class="pq ${cls} ${E.out(p) ? 'out' : ''}" style="${tcol(s.club)}">${ptile(p, s.club, nm(s, p), `<u class="r9 ${f < 72 ? 'low' : ''}">${p.r}</u>`)}${s.cap === p.i ? '<i>К</i>' : ''}</button>`; };
+  // игрок на поле или на скамейке: лицо, рейтинг и фамилия; у уставшего рейтинг оранжевый, фамилия целиком; уставшему подчёркиваем рейтинг
+  const chipP = (s, p, act, cls = '', f = p.f) => { return `<button data-a="${act}" class="pq ${cls} ${E.out(p) ? 'out' : ''}" style="${tcol(s.club)}">${kit(p, s.club, nm(s, p), p.r, '', f < 72 ? 'low' : '')}${s.cap === p.i ? '<i>К</i>' : ''}</button>`; };
   const rowsOf = (s) => { const F = E.FORMS[s.fm]; return [F[2], F[1], F[0], 1].map((n, k) => { const from = [1 + F[0] + F[1], 1 + F[0], 1, 0][k]; return Array.from({ length: n }, (_, i) => from + i); }); };
   const pitchV = (s, one) => `<section class="ck-field f${Math.max(...E.FORMS[s.fm])}">${rowsOf(s).map((r) => `<div>${r.map((i) => { const p = E.by(s, s.xi[i]); return p ? one(p, i) : ''; }).join('')}</div>`).join('')}</section>`;
   // скамейка: подходящие на выбранное место — первыми
@@ -347,7 +345,7 @@ const span = (s, k, v, x) => { const [a, b] = E.fork(s, k, v, x); return `${a}�
   // оценки прямо на поле: соперник сверху, мы снизу
   const mark = (v) => `<em class="${v >= 8 ? 'a' : v >= 7 ? 'b' : v >= 6 ? 'c' : 'd'}">${v.toFixed(1).replace('.', ',')}</em>`;
   function rateV(s, l, M) {
-    const F = E.FORMS[l.fx.f] || [4, 3, 3], R1 = Object.fromEntries((l.rt || []).map((x) => [x[0], x])), one = (p, v, g, a, act, club, n) => `<${act ? `button data-a="${act}"` : 'span'}>${ptile(p, club, n, v ? mark(v) : '<em>–</em>')}${g ? `<u>${g > 1 ? g : ''}${BALL}</u>` : ''}</${act ? 'button' : 'span'}>`;
+    const F = E.FORMS[l.fx.f] || [4, 3, 3], R1 = Object.fromEntries((l.rt || []).map((x) => [x[0], x])), one = (p, v, g, a, act, club, n) => `<${act ? `button data-a="${act}"` : 'span'}>${kit(p, club, n, '', v ? mark(v) : '<em>–</em>')}${g ? `<u>${g > 1 ? g : ''}${BALL}</u>` : ''}</${act ? 'button' : 'span'}>`;
     const foe = (A) => `<div>${A.map((x) => { const p = E.W.P.get(x[0]); return one(p || { p: x[2], n: 1, t: 'x' }, x[3], x[4], 0, p ? `sheet:mk:${esc(x[0])}` : '', l.id, x[1] || 'Игрок'); }).join('')}</div>`, our = (from, n) => `<div>${l.fx.x.slice(from, from + n).map((i) => { const p = E.by(s, i), x = R1[i]; return p ? one(p, x ? x[1] : 0, x ? x[2] : 0, 0, `sheet:pl:${i}`, s.club, nm(s, p)) : ''; }).join('')}</div>`, O = l.op, sub1 = M.filter(([p]) => !l.fx.x.includes(p.i)), avg = (A) => (A.length ? A.reduce((q, x) => q + x, 0) / A.length : 0);
     return `<section class="ck-rate"><header>${crest(l.id, 24)}<b>${esc(l.id)}</b>${mark(avg(O.map((x) => x[3])))}</header>${foe(O.slice(0, 1))}${foe(O.slice(1, 5))}${foe(O.slice(5, 8))}${foe(O.slice(8))}<hr>${our(1 + F[0] + F[1], F[2])}${our(1 + F[0], F[1])}${our(1, F[0])}${our(0, 1)}<header>${crest(s.club, 24)}<b>${esc(s.club)}</b>${mark(avg(M.filter(([p]) => l.fx.x.includes(p.i)).map((x) => x[1])))}</header></section>${sub1.length ? `<div class="ck-rsb"><small>Вышли на замену</small>${sub1.map(([p, v]) => `<button data-a="sheet:pl:${p.i}">${face(p, 34, shirt(p, 32))}<b>${esc(sur(p.t))}</b>${mark(v)}</button>`).join('')}</div>` : ''}`;
   }
@@ -373,7 +371,7 @@ const span = (s, k, v, x) => { const [a, b] = E.fork(s, k, v, x); return `${a}�
   function galaV(s) {
     const G = E.gala(s), who = (x) => (x[5] && E.by(s, x[5])) || E.W.P.get(x[4]) || { p: x[1], n: 1, t: x[3] }, act = (x) => (x[5] ? `sheet:pl:${x[5]}` : `sheet:mk:${esc(x[4])}`), v = (x) => Math.min(10, x[0]).toFixed(1).replace('.', ',');
     return `${h3('Игрок сезона')}<div class="ck-pod">${[1, 0, 2].map((n) => { const x = G.top[n]; return x ? `<button class="p${n + 1} ${x[5] ? 'me' : ''}" data-a="${act(x)}" style="${tcol(x[2])}"><u>${n + 1}</u>${face(who(x), n ? 66 : 82, shirt(who(x), n ? 62 : 76, x[2]))}<b>${esc(sur(x[3]))}</b>${crest(x[2], 24)}<strong>${v(x)}</strong></button>` : ''; }).join('')}</div>
-      ${h3(`Сборная сезона${G.mine ? `<small>наших: ${G.mine}</small>` : ''}`)}<section class="ck-rate gala">${G.xi.slice().reverse().map((A) => `<div>${A.map((x) => `<button class="${x[5] ? 'me' : ''}" data-a="${act(x)}">${ptile(who(x), x[2], sur(x[3]), `<em class="cl">${crest(x[2], 20)}</em>`)}</button>`).join('')}</div>`).join('')}</section>`;
+      ${h3(`Сборная сезона${G.mine ? `<small>наших: ${G.mine}</small>` : ''}`)}<section class="ck-rate gala">${G.xi.slice().reverse().map((A) => `<div>${A.map((x) => `<button class="${x[5] ? 'me' : ''}" data-a="${act(x)}">${kit(who(x), x[2], sur(x[3]), crest(x[2], 26))}</button>`).join('')}</div>`).join('')}</section>`;
   }
   function ending() {
     const s = S(), m = E.summary(s), J = E.offers(s), X = m.exp.sort((a, b) => b.r - a.r);
