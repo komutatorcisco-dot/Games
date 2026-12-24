@@ -1,17 +1,21 @@
-// Карьера тренера (24.12) — экраны: клуб, состав, таблица, рынок, развитие, матч с бровки, итоги. Правила — js/careereng.js.
-// Матч можно сыграть самому (3 на 3, prototypes/shot) или вести с бровки. Сохранение — Store.d.cc.
+// Карьера тренера (24.12, третья версия) — отдельный режим на весь экран: своя шапка, своё нижнее меню, выход только через меню «≡».
+// Вкладки: Офис, Команда, Матч, Лига, Рынок. Правила — js/careereng.js. Сохранения: Store.d.cc — текущая карьера, Store.d.ccs — остальные места.
 // Монеты и трофеи основной игры карьера НЕ даёт (решение пользователя 24.12): кубки, премии и достижения — внутри карьеры.
 'use strict';
 const CMode = (() => {
-  const E = CareerEng, D = CAREER, S = () => (Store.d.cc && Store.d.cc.v === 2 ? Store.d.cc : null), save = () => Store.save();
-  let view = 'hub', pick = -1, seg = 'scout', LV = null, ready = 0, lg = 'ukr', chosen = '', Q = { p: '', lg: '', t: '' }, open1 = '';
-  const LN = { GK: 'Вратари', DF: 'Защита', MF: 'Полузащита', FW: 'Атака' }, L1 = { GK: 'ВР', DF: 'ЗЩ', MF: 'ПЗ', FW: 'НП' };
+  const E = CareerEng, D = CAREER, S = () => { const s = Store.d.cc; return s && s.v === 2 ? (s.x === 3 || ready !== 2 ? s : E.fix(s)) : null; }, save = () => Store.save();
+  let root = null, isOpen = false, tab = 'home', page = '', sheet = null, ready = 0, lastKey = ''; const sub = { team: 'xi', league: 'tb', market: 'scout' }, scr = {};
+  let lg = 'ukr', chosen = '', slot = 0, LV = null, Q = { p: '', lg: '', t: '', a: '', s: '' };
+  const POS = { GK: 'Вратарь', DF: 'Защитник', MF: 'Полузащитник', FW: 'Нападающий' }, LN = { GK: 'Вратари', DF: 'Защита', MF: 'Полузащита', FW: 'Атака' }, L1 = { GK: 'ВР', DF: 'ЗЩ', MF: 'ПЗ', FW: 'НП' };
   const money = (k) => { const a = Math.abs(k), s = k < 0 ? '−' : ''; return a >= 1e6 ? `${s}${(a / 1e6).toFixed(2).replace('.', ',').replace(/,?0+$/, '')} млрд €` : a >= 1000 ? `${s}${(a / 1000).toFixed(a >= 20000 ? 0 : 1).replace('.', ',').replace(',0', '')} млн €` : `${s}${a} тыс. €`; };
-  const sur = (t) => { const a = String(t).split(' '); return a.length > 1 ? a.slice(1).join(' ') : a[0]; };
-  const plus = (n) => (n > 0 ? '+' + n : '' + n);
-  const I = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${p}"/></svg>`;
-  const IC = { squad: 'M8.2 3 3 6.1l2.1 5 2-1V21h9.8V10.1l2 1L21 6.1 15.8 3c-.6 1.6-2 2.6-3.8 2.6S8.800 4.600 8.200 3z', table: 'M3 13h5v8H3zm6.500-9h5v17h-5zM16 9h5v12h-5z', market: 'M7 4 2 9l5 5v-3.500h9v-3H7zm10 6v3.500H8v3h9V20l5-5z', up: 'M12 3 4 11h5v4h6v-4h5zM9 17h6v3H9z' };
-
+  const sur = E.sn, plus = (n) => (n > 0 ? '+' + n : '' + n), pl = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? b : c), yrs = (n) => pl(n, 'год', 'года', 'лет'), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  const IC = {
+    home: 'M12 3 2 12h3v8h5v-6h4v6h5v-8h3z', team: 'M16 3l6 3-2 6-3-1v10H7V11l-3 1-2-6 6-3c0 2 1.800 3 4 3s4-1 4-3z', league: 'M6 3h12v2h3v3c0 3-2 5-4.500 5.300A6 6 0 0 1 13 16v2h4v3H7v-3h4v-2a6 6 0 0 1-3.500-2.700C5 13 3 11 3 8V5h3zm0 4H5v1c0 1.500.6 2.500 1.500 3zm13 0h-1v4c.9-.5 1.500-1.500 1.500-3z', market: 'M7 4 2 9l5 5v-3h9V7H7zm10 6v3H8v4h9v3l5-5z',
+    squad: 'M8.2 3 3 6.1l2.1 5 2-1V21h9.8V10.1l2 1L21 6.1 15.8 3c-.6 1.6-2 2.6-3.8 2.6S8.8 4.6 8.2 3z', menu: 'M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z', x: 'M5 3 3 5l7 7-7 7 2 2 7-7 7 7 2-2-7-7 7-7-2-2-7 7z', ball: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5 4 3-1.500 4.700h-5L8 10z', star: 'M12 2l3 6.500 7 .8-5.200 4.800 1.500 7L12 17.500 5.700 21l1.500-7L2 9.300l7-.8z', back: 'M15 4 7 12l8 8 2-2-6-6 6-6z',
+    st: 'M2 9c0-3 4.500-5 10-5s10 2 10 5v7c0 3-4.500 5-10 5S2 19 2 16zm10-2.500C8 6.500 5 7.700 5 9s3 2.500 7 2.500S19 10.300 19 9s-3-2.500-7-2.500z', ba: 'M3 9h2V6h3v5h8V6h3v3h2v6h-2v3h-3v-5H8v5H5v-3H3z', ac: 'M12 3 1 9l11 6 9-5v6h2V9zM5 13.500V18c2 2 4.500 3 7 3s5-1 7-3v-4.500l-7 3.800z',
+    cross: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', card: 'M6 2h12v20H6z', doc: 'M5 2h10l5 5v15H5zm3 9v2h8v-2zm0 4v2h8v-2z', chat: 'M3 4h18v13H11l-5 4v-4H3z', news: 'M3 4h15v3h3v13H3zm3 4v4h5V8zm0 6v2h9v-2zm7-6v1.500h3V8z', flag: 'M5 2h2v2h12l-3 4 3 4H7v10H5z', pause: 'M6 4h4v16H6zm8 0h4v16h-4z', play: 'M6 3l14 9-14 9z', cap: 'M4 6h16v12H4zm8 2.500c-2.300 0-3.700 1.500-3.700 3.500s1.400 3.500 3.700 3.500c1.300 0 2.300-.5 3-1.300l-1.300-1.300c-.4.5-1 .7-1.600.7-1 0-1.800-.7-1.800-1.600s.8-1.600 1.800-1.600c.6 0 1.200.2 1.600.7L15 9.800c-.7-.8-1.700-1.300-3-1.300z',
+  };
+  const I = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${IC[k]}"/></svg>`;
   // эмблема клуба: из базы игры или своя (CAREER.INFO); нет картинки — щит в цветах
   let sid = 0;
   const cols = (t) => (D.INFO[t] && D.INFO[t].col) || D.KIT[t] || (typeof CLUB_COL !== 'undefined' && CLUB_COL[t]) || ['#3b4f8f', '#141a3a'];
@@ -29,162 +33,228 @@ const CMode = (() => {
   const face = (p, w, base) => { const u = photo(p.k); return `<span class="cm-fc" style="width:${w}px;height:${w}px">${base}${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : ''}</span>`; };
   document.addEventListener('load', (e) => { const t = e.target; if (t.tagName === 'IMG' && t.parentNode && t.parentNode.classList.contains('cm-fc')) t.parentNode.classList.toggle('on', t.naturalWidth > 2); }, true);
   const lum = (h) => { const n = parseInt(h.slice(1, 7), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
-  const fit = (f) => `<i class="cm-fit ${f < 60 ? 'bad' : f < 78 ? 'mid' : ''}"><u style="width:${f}%"></u></i>`;
+  const bar = (v, a = 60, b = 78) => `<i class="ck-bar ${v < a ? 'bad' : v < b ? 'mid' : ''}"><u style="width:${cl(v, 0, 100)}%"></u></i>`;
+  const cups = { cu: { ukr: 'Кубок Украины', epl: 'Кубок Англии', lal: 'Кубок Испании', ser: 'Кубок Италии', bun: 'Кубок Германии', li1: 'Кубок Франции' } }, cupName = (club) => cups.cu[(E.W.C.get(club) || {}).lg || 'ukr'];
+  const cupT = ([k, n, c]) => [k === 'ch' ? D.LEAGUES[(E.W.C.get(c) || {}).lg || 'ukr'].full : k === 'cu' ? cupName(c) : E.EURO[k].t, n, c];
+  const whatM = (s, m) => (m.k === 'eu' ? `${E.EURO[m.c || (s.euro && s.euro.cup) || 'lk'].t} · ${E.STAGES[m.e]}` : m.k === 'cu' ? `${cupName(s.club)} · ${E.CUPST[m.e]}` : `${LG().full} · тур ${m.r + 1}`);
+  const bad = (p) => (p.inj > 0 ? `травма, ${p.inj} ${pl(p.inj, 'матч', 'матча', 'матчей')}` : p.ban > 0 ? 'удалён, 1 матч' : '');
+  const moodT = (h) => (h >= 80 ? 'Счастлив' : h >= 60 ? 'Доволен' : h >= 40 ? 'Спокоен' : h >= 25 ? 'Недоволен' : 'Хочет уйти'), avgR = (p) => (p.gm && p.rs ? (p.rs / p.gm).toFixed(1).replace('.', ',') : '–');
+  const btn = (a, t, c = '', dis = '') => `<button class="ck-b ${c}" data-a="${a}" ${dis ? 'disabled' : ''}>${t}</button>`;
+  const seg = (k, L) => `<div class="ck-seg" role="tablist">${L.map(([v, t, n]) => `<button role="tab" aria-selected="${sub[k] === v}" class="${sub[k] === v ? 'on' : ''}" data-a="sub:${k}:${v}">${t}${n ? `<i>${n}</i>` : ''}</button>`).join('')}</div>`;
+  const h3 = (t, more = '') => `<h3>${t}${more}</h3>`;
 
   // база карьеры (цены, украинская лига) грузится один раз при входе, чтобы не тормозить запуск игры
   function boot() {
     if (ready === 2) return true; if (ready === 1) return false;
-    const go = () => { try { const cards = Cards.all().filter((c) => ['gold', 'silver', 'bronze'].includes(c.rar) && !c.sbcOnly); E.setWorld(...D.world(cards, CAREER_DB)); ready = 2; } catch (e) { ready = 3; console.error(e); } if (typeof FCM !== 'undefined' && FCM.tab === 'career') FCM.refresh(); };
-    if (typeof CAREER_DB !== 'undefined') { go(); return ready === 2; }
-    ready = 1; const n = document.createElement('script'); n.src = 'js/data/careerdb.js?v=20261224-d2'; n.onload = go; n.onerror = () => { ready = 3; n.remove(); FCM.refresh(); }; document.head.appendChild(n); return false;
+    const go = () => { try { const cards = Cards.all().filter((c) => ['gold', 'silver', 'bronze'].includes(c.rar) && !c.sbcOnly); E.setWorld(...D.world(cards, CAREER_DB)); ready = 2; } catch (e) { ready = 3; console.error(e); } paint(); };
+    if (typeof CAREER_DB !== 'undefined') { ready = 1; setTimeout(go, 30); return false; }
+    ready = 1; const n = document.createElement('script'); n.src = 'js/data/careerdb.js?v=20261224-d2'; n.onload = go; n.onerror = () => { ready = 3; n.remove(); paint(); }; document.head.appendChild(n); return false;
   }
 
-  // ---------- экраны ----------
-  const back = (t) => `<div class="cm-bk"><b>${t}</b><em>${money(S().bud)}</em></div>`;
-  const stars = (club) => { const r = E.rank(club), n = E.W.L[E.W.C.get(club).lg].length; return r <= 3 ? 'Борьба за титул' : r <= n * 0.4 ? 'Борьба за Европу' : r <= n * 0.75 ? 'Середина таблицы' : 'Борьба за выживание'; };
-  function start() {
-    const L = E.W.L[lg]; if (!chosen || !L.includes(chosen)) chosen = lg === 'ukr' ? 'Черноморец' : ''; const c = chosen && E.W.C.get(chosen);
-    return `<div class="cm cm-new"><h2>Выбери клуб</h2><div class="cm-lgs">${Object.entries(D.LEAGUES).map(([id, l]) => `<button class="${id === lg ? 'on' : ''}" data-cm="lg:${id}">${l.t}</button>`).join('')}</div>
-      <div class="cm-clubs">${L.map((t) => `<button class="${t === chosen ? 'on' : ''}" data-cm="club:${esc(t)}">${crest(t, 46)}<b class="${Math.max(...t.split(' ').map((x) => x.length)) > 9 ? 'sm' : ''}">${esc(t)}</b><em>${Math.round(E.W.C.get(t).s0)}</em></button>`).join('')}</div>
-      ${c ? `<section class="cm-pick">${crest(chosen, 58)}<div><b>${esc(chosen)}</b><small>${stars(chosen)} · цель: ${E.goalOf(chosen)}-е место<br>Бюджет ${money(E.startBud(chosen))}</small></div><button class="fm-btn gold cm-big" data-cm="new">Принять команду</button></section>` : ''}</div>`;
+  // ---------- вход: места для карьер, выбор клуба ----------
+  // три места: Store.d.ccn — какое сейчас открыто; остальные лежат в Store.d.ccs
+  const slots = () => { const d = Store.d; if (!Array.isArray(d.ccs)) d.ccs = [null, null, null]; d.ccn = d.ccn || 0; return [0, 1, 2].map((i) => (i === d.ccn ? d.cc : d.ccs[i])); };
+  function useSlot(i) { const d = Store.d; slots(); if (i !== d.ccn) { d.ccs[d.ccn] = d.cc || null; d.cc = d.ccs[i] || null; d.ccs[i] = null; d.ccn = i; } save(); }
+  function title() {
+    const L = slots();
+    return `<div class="ck-ttl"><div class="wall" aria-hidden="true">${['Динамо Киев', 'Арсенал', 'Черноморец', 'Барселона', 'Шахтёр', 'Ливерпуль', 'Реал Мадрид', 'Бавария', 'ПСЖ', 'Интер', 'Боруссия Д'].filter(crUrl).slice(0, 10).map((c) => crest(c, 62)).join('')}</div><div><h1>Карьера тренера</h1><p>Возьми клуб и проведи его через сезоны: состав, переходы, кубки и матчи.</p></div></div>
+      <div class="ck-ls">${L.map((s, i) => (s ? `<div class="ck-slot"><button data-a="slot:${i}">${crest(s.club, 52)}<span><b>${esc(s.club)}</b><small>Сезон ${s.season}${s.step ? `, сыграно туров: ${s.step}` : ''}${s.cups.length ? ` · кубков ${s.cups.length}` : ''}</small></span><em>Играть</em></button><button class="del" data-a="sheet:del:${i}" aria-label="Удалить карьеру">${I('x')}</button></div>` : `<button class="ck-slot new" data-a="slotnew:${i}"><i>+</i><b>Новая карьера</b></button>`)).join('')}</div>
+      ${btn('exit', 'В главное меню', 'ghost')}`;
   }
+  const hopes = (club) => { const r = E.rank(club), n = E.W.L[E.W.C.get(club).lg].length; return r <= 3 ? ['Борьба за титул', 'Легко'] : r <= n * 0.4 ? ['Борьба за Европу', 'Средне'] : r <= n * 0.75 ? ['Середина таблицы', 'Сложно'] : ['Борьба за выживание', 'Очень сложно']; };
+  function choose() {
+    const L = E.W.L[lg]; if (!chosen || !L.includes(chosen)) chosen = lg === 'ukr' ? 'Черноморец' : L[0]; const c = E.W.C.get(chosen), [h, d] = hopes(chosen), top = c.ks.map((k) => E.W.P.get(k)).sort((a, b) => b.r - a.r).slice(0, 3);
+    return `<h2 class="ck-h2">Выбери клуб</h2><div class="ck-chips">${Object.entries(D.LEAGUES).map(([id, l]) => `<button class="${id === lg ? 'on' : ''}" data-a="lg:${id}">${l.fl} ${l.t}</button>`).join('')}</div>
+      <div class="ck-clubs">${L.map((t) => `<button class="${t === chosen ? 'on' : ''}" data-a="club:${esc(t)}">${crest(t, 44)}<b class="${Math.max(...t.split(/[ -]/).map((x) => x.length)) > 9 ? 'sm' : ''}">${esc(t)}</b><em>${Math.round(E.W.C.get(t).s0)}</em></button>`).join('')}</div>
+      <section class="ck-pick">${crest(chosen, 56)}<div><b>${esc(chosen)}</b><small>${h} · ${d}<br>Бюджет ${money(E.startBud(chosen))}, цель: ${E.goalOf(chosen)}-е место</small></div><span>${top.map((p) => face(p, 40, `<span class="ck-pos">${L1[p.p]}</span>`)).join('')}</span>${btn('new', 'Принять команду', 'go')}</section>`;
+  }
+
+  // ---------- офис ----------
   const chip = (f) => ({ w: '<i class="w">В</i>', d: '<i class="d">Н</i>', l: '<i class="l">П</i>' }[f]);
-  function hub() {
-    const s = S(), c = me(), m = E.next(s); if (!m) return ending();
-    const o = E.opp(s, m), P = E.power(s), pl = E.place(s), op = E.open(s), T = E.tours(s), tpl = E.table(s).findIndex(([id]) => id === o.id) + 1, wait = E.mid(s) - s.step, up = Object.keys(E.UP).some((k) => E.upCost(s, k) && s.bud >= E.upCost(s, k));
-    const TR = [['fit', 'Отдых'], ['att', 'Атака'], ['def', 'Защита'], ['grow', 'Молодёжь']], what = m.k === 'eu' ? `${E.EURO[s.euro.cup].t} · ${E.STAGES[m.e]}` : `${LG().full} · тур ${m.r + 1} из ${T}`;
-    let ask = ''; const bp = s.bid && E.by(s, s.bid.i);
-    if (bp) ask = `<section class="cm-ev bid"><small>Предложение о переходе</small><div class="cm-bid">${crest(s.bid.c, 46)}<p>${esc(s.bid.c)} даёт ${money(s.bid.$)} за игрока ${esc(bp.t)} (${bp.r})</p></div><small>Цена по рынку: ${money(E.valM(s, bp))}</small><div><button data-cm="bid:1"><b>Продать</b></button><button data-cm="bid:0"><b>Отказать</b><span>настрой +2</span></button></div></section>`;
-    else if (s.ev !== null) { const ev = D.EVENTS[s.ev]; ask = `<section class="cm-ev"><small>Решай, тренер</small><p>${esc(ev[0])}</p><div>${[1, 2].map((i) => `<button data-cm="ev:${i - 1}"><b>${esc(ev[i][0])}</b><span>${fx(ev[i][1])}</span></button>`).join('')}</div></section>`; }
-    return `<div class="cm"><section class="cm-top">${crest(c, 50)}<div><b>${esc(c)}</b><small>Сезон ${s.season} · ${money(s.bud)}</small></div><span class="cm-pl"><b>${s.step ? pl : '–'}</b><small>место</small></span></section>
-      ${ask || `<section class="cm-next ${m.k}"><small>${what}</small><div class="cm-vs"><span>${crest(c, 62)}<b>${esc(c)}</b><em>${P.all}</em></span><i>${m.final ? 'финал' : m.home ? 'дома' : 'в гостях'}</i><span>${crest(o.t, 62)}<b>${esc(o.t)}</b><em>${o.r}${tpl && s.step ? ` · ${tpl}-е` : ''}</em></span></div><button class="fm-btn gold cm-big" data-cm="v:pre">К матчу</button></section>`}
-      <section class="cm-grid">${[['squad', 'Состав', P.fit < 72 ? 'Команда устала' : `Сила ${P.all}`, P.fit < 72], ['table', 'Таблица', `Цель: ${s.goal}-е место`, 0], ['market', 'Переходы', op ? 'Окно открыто' : wait > 0 ? `Через ${wait} ${tours(wait)}` : 'Летом', op], ['up', 'Клуб', up ? 'Можно улучшить' : 'Стадион и база', 0]].map(([v, t, d, h]) => `<button data-cm="v:${v}" class="${h ? 'hot' : ''}">${I(IC[v])}<b>${t}</b><small>${d}</small></button>`).join('')}</section>
-      <section class="cm-tr"><b>Тренировка недели</b><div>${TR.map(([k, t]) => `<button class="${s.tr === k ? 'on' : ''}" data-cm="tr:${k}">${t}</button>`).join('')}</div><small>${{ fit: 'Игроки быстрее восстанавливаются', att: 'В матче создаём больше моментов', def: 'В матче пропускаем реже', grow: 'Молодые растут быстрее' }[s.tr]}</small></section>
-      <section class="cm-st">${[['Настрой', s.mor, 40, 58], ['Свежесть', P.fit, 60, 78], ['Доверие', s.tru, 25, 50]].map(([t, v, a, b]) => `<div><b>${t}</b><i class="cm-fit ${v < a ? 'bad' : v < b ? 'mid' : ''}"><u style="width:${v}%"></u></i></div>`).join('')}<span class="cm-fm">${s.form.map(chip).join('')}</span></section>
-      <button class="cm-tro" data-cm="v:me"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 3h12v2h3v3c0 3-2 5-4.500 5.300A6 6 0 0 1 13 16v2h4v3H7v-3h4v-2a6 6 0 0 1-3.500-2.700C5 13 3 11 3 8V5h3zm0 4H5v1c0 1.500.6 2.500 1.500 3z"/></svg><span><b>Кубки и достижения</b><small>${s.cups.length ? `Кубков: ${s.cups.length} · ` : ''}достижений ${Object.keys(s.ach).length} из ${E.ACH.length}</small></span></button></div>`;
+  const fx = (x) => { const o = []; if (x.b) { const b = E.evMoney(S(), x.b); o.push(`${b > 0 ? '+' : ''}${money(b)}`); } if (x.m) o.push(`настрой ${plus(x.m)}`); if (x.f) o.push(`свежесть ${plus(x.f)}`); if (x.x) o.push('молодые растут'); return o.join(', ') || 'без последствий'; };
+  const MI = { board: ['flag', '#ffd23c'], cup: ['league', '#ffd23c'], inj: ['cross', '#ff6b76'], ban: ['card', '#ff6b76'], fit: ['cross', '#54d676'], mood: ['chat', '#ffb14a'], contract: ['doc', '#8fb8ff'], market: ['market', '#c6ff3d'], news: ['news', '#b9c4d6'], team: ['team', '#8fb8ff'], kid: ['ac', '#54d676'] };
+  function ask(s) {
+    const p = s.bid && E.by(s, s.bid.i);
+    if (p) return `<section class="ck-ask bid"><small>Предложение о переходе</small><div class="r">${face(p, 50, shirt(p, 46))}<p><b>${esc(s.bid.c)}</b> даёт <b>${money(s.bid.$)}</b> за игрока ${esc(p.t)} (${p.r}). По рынку он стоит ${money(E.valM(s, p))}.</p></div><div class="two">${btn('bid:1', 'Продать')}${btn('bid:0', 'Отказать', 'dim')}</div></section>`;
+    if (s.ev === null || s.ev === undefined || !D.EVENTS[s.ev]) return ''; const ev = D.EVENTS[s.ev];
+    return `<section class="ck-ask"><small>Решай, тренер</small><p>${esc(ev[0])}</p><div class="two">${[1, 2].map((i) => `<button class="opt" data-a="ev:${i - 1}"><b>${esc(ev[i][0])}</b><span>${fx(ev[i][1])}</span></button>`).join('')}</div></section>`;
   }
-  const tours = (n) => (n === 1 ? 'тур' : n < 5 ? 'тура' : 'туров');
-  const fx = (x) => { const o = []; if (x.b) { const b = E.evMoney(S(), x.b); o.push(`${b > 0 ? '+' : ''}${money(b)}`); }; if (x.m) o.push(`настрой ${plus(x.m)}`); if (x.f) o.push(`свежесть ${plus(x.f)}`); if (x.x) o.push('молодые растут'); return o.join(', ') || 'без последствий'; };
-
-  function squad() {
-    const s = S(), P = E.power(s), xi = new Set(s.xi);
-    const F = E.FORMS[s.fm], SL = E.slots(s), rows = [F[2], F[1], F[0], 1].map((n, k) => { const from = [1 + F[0] + F[1], 1 + F[0], 1, 0][k]; return Array.from({ length: n }, (_, i) => from + i); });
-    const pt = (i) => { const p = E.by(s, s.xi[i]); return `<button class="${pick === i ? 'on' : ''}" data-cm="pos:${i}">${face(p, 46, shirt(p, 44))}<em>${p.r}</em><b>${esc(sur(p.t))}</b>${fit(p.f)}</button>`; };
-    let low = '';
-    if (pick >= 0) { const l = SL[pick], cur = E.by(s, s.xi[pick]), L = s.sq.filter((p) => !xi.has(p.i) && (p.p === l || (l !== 'GK' && p.p !== 'GK'))).sort((a, b) => (a.p === l ? 0 : 1) - (b.p === l ? 0 : 1) || E.eff(b) - E.eff(a)).slice(0, 8);
-      low = `<h3>Кто вместо: ${esc(sur(cur.t))}</h3><div class="cm-ls">${L.map((p) => row(p, `put:${p.i}`, p.p === l ? '' : 'не своя позиция')).join('')}</div>`; }
-    else low = `<h3>Запасные</h3><div class="cm-ls">${s.sq.filter((p) => !xi.has(p.i)).sort((a, b) => 'GKDFMFFW'.indexOf(a.p) - 'GKDFMFFW'.indexOf(b.p) || b.r - a.r).map((p) => row(p)).join('')}</div>`;
-    return `<div class="cm">${back('Состав')}<div class="cm-seg">${Object.keys(E.FORMS).map((f) => `<button class="${s.fm === f ? 'on' : ''}" data-cm="form:${f}">${f}</button>`).join('')}</div><section class="cm-field f${Math.max(...F)}">${rows.map((r) => `<div>${r.map(pt).join('')}</div>`).join('')}</section>
-      <div class="cm-two"><span><b>${P.all}</b>сила</span><span><b>${P.fit}%</b>свежесть</span><button class="${s.au ? 'on' : ''}" data-cm="auto">${s.au ? 'Помощник ставит сам' : 'Поставить лучших'}</button></div>${low}</div>`;
+  function vsCard(s, m, act) { const o = E.opp(s, m), T = E.table(s), pos = m.k === 'lg' && s.step ? T.findIndex(([id]) => id === o.id) + 1 : 0, A = [s.club, E.power(s).all, m.k === 'lg' && s.step ? E.place(s) : 0], B = [o.t, o.r, pos], [L, R] = m.home || m.final ? [A, B] : [B, A], sd = ([c, r, p]) => `<button ${c === s.club ? 'disabled' : `data-a="sheet:club:${esc(c)}"`}>${crest(c, 64)}<b>${esc(c)}</b><em>${r}${p ? `<small>${p}-е место</small>` : ''}</em></button>`;
+    return `<section class="ck-next ${m.k}"><small>${whatM(s, m)}</small><div class="ckvs">${sd(L)}<i>${m.final ? 'Нейтральное поле' : m.home ? 'Дома' : 'В гостях'}</i>${sd(R)}</div>${act}</section>`; }
+  function home() {
+    const s = S(), m = E.next(s); if (!m) return ending(); const P = E.power(s), pc = E.place(s), n = E.clubs(s).length, lv = s.lv, hurt = s.sq.filter((p) => E.out(p)).length;
+    const news = (s.msg || []).slice(0, page === 'news' ? 24 : 4).map((x) => { const [ic, c] = MI[x.t] || MI.news, p = x.i && E.by(s, x.i); return `<${p ? `button data-a="sheet:pl:${x.i}"` : 'div'} class="ck-msg ${x.u ? 'un' : ''}"><i style="color:${c}">${I(ic)}</i><span>${esc(x.x)}</span></${p ? 'button' : 'div'}>`; }).join('');
+    if (page === 'news') return `<h2 class="ck-h2">Новости</h2><div class="ck-ls">${news}</div>`;
+    return `${ask(s)}${vsCard(s, m, lv ? btn('resume', `Доиграть матч: ${lv.L.min}′, ${lv.L.sc.join(':')}`, 'go') : btn('tab:match', 'К матчу', 'go'))}
+      <section class="ck-stat"><button data-a="tab:league"><b>${s.step ? pc : '–'}</b><small>место</small></button><button data-a="tab:team"><b>${P.all}</b><small>сила</small></button><button data-a="go:team:pl"><b class="${hurt ? 'r' : ''}">${hurt || '0'}</b><small>${pl(hurt, 'выбыл', 'выбыло', 'выбыло')}</small></button><span>${s.form.length ? s.form.map(chip).join('') : '<small>форма</small>'}</span></section>
+      <section class="ck-card"><b class="t">Задачи на сезон</b><div class="ck-aim"><span><b>${s.goal === 1 ? 'Стать чемпионом' : `${s.goal}-е место или выше`}</b><small>${s.step ? `Сейчас ${pc}-е из ${n}` : 'Сезон только начинается'}</small></span><em class="${!s.step || pc <= s.goal ? 'g' : 'r'}">${s.step ? (pc <= s.goal ? 'Идём по плану' : 'Отстаём') : ''}</em></div>${(s.obj || []).map((o) => `<div class="ck-aim"><span><b>${E.AIMS[o.k][0]}</b><small>${E.AIMS[o.k][1](o.of)}</small><i class="ck-bar"><u style="width:${o.n / o.of * 100}%"></u></i></span><em class="${o.ok ? 'g' : ''}">${o.ok ? 'Готово' : `${o.n} из ${o.of}`}</em></div>`).join('')}<div class="ck-tru"><span>Доверие правления</span>${bar(s.tru, 25, 50)}<b>${Math.round(s.tru)}%</b></div></section>
+      ${h3('Новости', (s.msg || []).length > 4 ? '<button data-a="page:news">Все</button>' : '')}<div class="ck-ls">${news}</div>
+      <div class="ck-tiles">${[['club', 'st', 'Клуб', 'Стадион, база'], ['acad', 'ac', 'Академия', s.yt && s.yt.length ? `${s.yt.length} на просмотре` : 'Скоро новые'], ['me', 'league', 'Кубки', `${s.cups.length || 'Пока нет'}`]].map(([k, ic, t, d]) => `<button data-a="page:${k}">${I(ic)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
   }
-  function row(p, act, note) { const tag = p.ln ? 'аренда' : p.k ? '' : 'воспитанник', a = E.ageOf(S(), p); return `<${act ? `button data-cm="${act}"` : 'div'} class="cm-r">${face(p, 42, shirt(p, 36))}<span><b>${esc(p.t)}</b><small>${[LN[p.p] === 'Атака' ? 'Нападающий' : { GK: 'Вратарь', DF: 'Защитник', MF: 'Полузащитник' }[p.p], note || tag, `${a} ${yrs(a)}`, p.pt > p.r + 1 ? `до ${p.pt}` : ''].filter(Boolean).join(' · ')}</small></span>${fit(p.f)}<em>${p.r}</em></${act ? 'button' : 'div'}>`; }
-  function table() {
-    const s = S(), T = E.table(s), lgid = E.lgOf(s), n = T.length, z = (i) => (i >= n - 2 ? 'z4' : { lch: 'z1', le: 'z2', lk: 'z3' }[E.euroFor(lgid, i + 1)] || '');
-    return `<div class="cm">${back(LG().full)}<section class="cm-tb"><div class="h"><i>#</i><b>Клуб</b><u>И</u><u>±</u><u>О</u></div>${T.map(([id, t], i) => `<div class="${id === s.club ? 'me' : ''} ${z(i)}"><i>${i + 1}</i>${crest(id, 22)}<b>${esc(id)}</b><u>${t[0]}</u><u>${plus(t[4] - t[5])}</u><u><strong>${E.pts(t)}</strong></u></div>`).join('')}</section>
-      <div class="cm-lg"><span class="z1">Лига чемпионов</span><span class="z2">Лига Европы</span><span class="z3">Лига конференций</span><span class="z4">Вылет</span></div>
-      ${s.euro ? `<h3>${E.EURO[s.euro.cup].t}</h3><section class="cm-res one">${E.STAGES.slice(0, Math.min(5, s.euro.stage + 1)).map((t, i) => `<div><span>${t}</span><b></b><span>${i < s.euro.stage || s.euro.won ? 'прошли' : s.euro.out ? 'вылетели' : 'впереди'}: ${esc(s.euro.ids[i])}</span></div>`).join('')}</section>` : ''}
-      ${s.res ? `<h3>Последний тур</h3><section class="cm-res">${s.res.map(([a, b, x, y]) => `<div><span>${esc(a)}</span><b>${x}:${y}</b><span>${esc(b)}</span></div>`).join('')}</section>` : ''}</div>`;
+  function clubPage() { const s = S(); return `<h2 class="ck-h2">Клуб</h2>${Object.entries(E.UP).map(([k, [t, d]]) => { const c = E.upCost(s, k); return `<section class="ck-up"><i>${I(k)}</i><div><b>${t}</b><small>${{ st: 'Каждый уровень: доход +15%', ba: 'Быстрее отдых и рост, меньше травм', ac: 'Сильнее воспитанники и просмотр' }[k]}</small><span>${[0, 1, 2].map((i) => `<u class="${i < s.up[k] ? 'on' : ''}"></u>`).join('')}</span></div>${c ? btn('up:' + k, money(c), s.bud >= c ? 'go sm' : 'dim sm', s.bud < c) : '<em>Максимум</em>'}</section>`; }).join('')}<section class="ck-card kv"><div><span>Доход за сезон</span><b>${money(E.inc(s))}</b></div><div><span>Состав стоит</span><b>${money(s.sq.reduce((a, p) => a + (p.ln ? 0 : E.valM(s, p)), 0))}</b></div><div><span>Настрой команды</span><b>${Math.round(s.mor)} из 100</b></div></section>`; }
+  function acad() {
+    const s = S(), own = s.sq.filter((p) => !p.k);
+    return `<h2 class="ck-h2">Академия</h2>${h3('На просмотре')}<div class="ck-ls">${(s.yt || []).map((y, i) => { const a = 2025 + s.season - y.y, $ = E.youthCost(s, y); return `<div class="ck-r"><span class="ck-pos">${L1[y.p]}</span><span><b>${esc(y.t)}</b><small>${a} ${yrs(a)} · может вырасти до ${y.pt}</small></span><em>${y.r}</em>${btn('youth:' + i, money($), s.bud >= $ ? 'go sm' : 'dim sm', s.bud < $ || s.sq.length >= E.MAX)}</div>`; }).join('') || '<p class="ck-em">Все разобраны. Новые ребята придут зимой и летом.</p>'}</div>
+      ${h3('Наши воспитанники')}<div class="ck-ls">${own.map((p) => prow(p)).join('') || '<p class="ck-em">Пока никого</p>'}</div>`;
   }
-  const POS = { GK: 'Вратарь', DF: 'Защитник', MF: 'Полузащитник', FW: 'Нападающий' };
-  function deal({ p, $ }) { // строка рынка; тап раскрывает две кнопки: купить и поторговаться
-    const s = S(), r = E.nowR(s, p), a = E.ageOf(s, p), c = E.clubOf(s, p.k), w = E.wants(s, p), val = E.valW(s, p), on = open1 === p.k;
-    return `<div class="cm-dl ${on ? 'on' : ''}"><button class="cm-r mk" data-cm="see:${esc(p.k)}">${face(p, 42, `<span class="cm-pos">${L1[p.p]}</span>`)}<span><b>${esc(p.t)}</b><small>${crest(c, 16)}<span>${p.fl || ''} ${L1[p.p]}, ${a} ${yrs(a)}, ${esc(c)}</span></small></span><em>${r}</em><strong class="${$ > s.bud ? 'no' : ''}">${money($)}</strong></button>
-      ${on ? (!w ? `<p>Не пойдёт: клуб для него пока слабоват. Сейчас к нам согласны игроки до ${E.reach(s)}.</p>` : !E.open(s) ? '<p>Окно переходов закрыто.</p>' : `<p>Цена на Transfermarkt: ${money(val)}${$ > val ? '. Просят больше: важный игрок клуба' : ''}</p><div><button class="cm-buy" data-cm="buy:${esc(p.k)}" ${s.bud < $ || s.sq.length >= E.MAX ? 'disabled' : ''}>Купить за ${money($)}</button><button class="cm-buy s" data-cm="hag:${esc(p.k)}" ${s.no[p.k] || s.bud < E.nice($ * 0.85) || s.sq.length >= E.MAX ? 'disabled' : ''}>${s.no[p.k] ? 'Скидки не будет' : `Дать ${money(E.nice($ * 0.85))}`}</button></div>`) : ''}</div>`;
-  }
-  const found = () => { const L = E.search(S(), { p: Q.p, lg: Q.lg, t: Q.t.trim() }, 30); return L.map(deal).join('') || '<p class="cm-em">Никого не нашли. Попробуй другую линию или лигу.</p>'; };
-  function market() {
-    const s = S(), op = E.open(s), wait = E.mid(s) - s.step;
-    const sell = () => s.sq.slice().sort((a, b) => b.r - a.r).map((p) => { const ok = E.canSell(s, p); return `<div class="cm-r mk">${face(p, 40, shirt(p, 34))}<span><b>${esc(p.t)}</b><small>${p.ln ? 'в аренде, продать нельзя' : ok ? `Рынок ${money(E.valM(s, p))}` : op ? 'некем заменить' : 'окно закрыто'}</small></span><em>${p.r}</em>${ok ? `<button class="cm-buy s" data-cm="sell:${p.i}">${money(E.sellPrice(s, p))}</button>` : '<i></i>'}</div>`; }).join('');
-    const scout = () => { const L = E.scout(s); return `<p class="cm-hint">Помощник подобрал усиление под бюджет</p>${L.map(deal).join('') || '<p class="cm-em">На эти деньги усиления нет. Продай кого-нибудь или подкопи.</p>'}`; };
-    const find = () => `<input class="cm-in" data-cm-in placeholder="Имя или клуб" value="${esc(Q.t)}" autocomplete="off"><div class="cm-seg">${[['', 'Все'], ...Object.entries(L1)].map(([k, t]) => `<button class="${Q.p === k ? 'on' : ''}" data-cm="qp:${k}">${t}</button>`).join('')}</div><div class="cm-lgs">${[['', 'Весь мир'], ...Object.entries(D.LEAGUES).map(([id, l]) => [id, l.t])].map(([k, t]) => `<button class="${Q.lg === k ? 'on' : ''}" data-cm="ql:${k}">${t}</button>`).join('')}</div><div class="cm-ls" id="cm-found">${found()}</div>`;
-    return `<div class="cm">${back('Переходы')}${op ? '' : `<p class="cm-hint">Окно закрыто. ${wait > 0 ? `Откроется зимой, через ${wait} ${tours(wait)}` : 'Откроется летом'}, а пока можно присмотреться.</p>`}<div class="cm-seg">${[['scout', 'Советы'], ['find', 'Поиск'], ['sell', 'Продать']].map(([k, t]) => `<button class="${seg === k ? 'on' : ''}" data-cm="seg:${k}">${t}</button>`).join('')}</div><div class="cm-ls">${seg === 'sell' ? sell() : seg === 'find' ? find() : scout()}</div></div>`;
-  }
-  const yrs = (n) => (n % 10 === 1 && n !== 11 ? 'год' : n % 10 > 1 && n % 10 < 5 && (n < 10 || n > 20) ? 'года' : 'лет');
-  function upv() {
-    const s = S();
-    return `<div class="cm">${back('Клуб')}${Object.entries(E.UP).map(([k, [t, d]]) => { const c = E.upCost(s, k); return `<section class="cm-up"><div><b>${t}</b><small>${d}</small><i>${[0, 1, 2].map((i) => `<u class="${i < s.up[k] ? 'on' : ''}"></u>`).join('')}</i></div>${c ? `<button class="fm-btn ${s.bud >= c ? 'gold' : 'off'}" data-cm="up:${k}" ${s.bud < c ? 'disabled' : ''}>${money(c)}</button>` : '<em>Максимум</em>'}</section>`; }).join('')}
-      <h3>Лучшие бомбардиры</h3><div class="cm-ls">${s.sq.filter((p) => p.g).sort((a, b) => b.g - a.g).slice(0, 5).map((p) => `<div class="cm-r">${face(p, 42, shirt(p, 36))}<span><b>${esc(p.t)}</b></span><i></i><em>${p.g}</em></div>`).join('') || '<p class="cm-em">Голов пока нет</p>'}</div>
-      <button class="cm-rst" data-cm="reset">Начать карьеру заново</button></div>`;
-  }
-  const cupT = ([k, n, c]) => [k === 'ch' ? D.LEAGUES[(E.W.C.get(c) || {}).lg || 'ukr'].full : E.EURO[k].t, n, c];
   function mine() {
     const s = S();
-    return `<div class="cm">${back('Тренер')}${s.cups.length ? `<div class="cm-cups">${s.cups.map(cupT).map(([t, n, c]) => `<div><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 3h12v2h3v3c0 3-2 5-4.500 5.300A6 6 0 0 1 13 16v2h4v3H7v-3h4v-2a6 6 0 0 1-3.500-2.700C5 13 3 11 3 8V5h3zm0 4H5v1c0 1.500.6 2.500 1.500 3z"/></svg><b>${t}</b><small>${esc(c)}, сезон ${n}</small></div>`).join('')}</div>` : '<section class="cm-shut"><b>Полка для кубков пуста</b><p>Выиграй чемпионат или еврокубок</p></section>'}
-      <div class="cm-two w"><span><b>${s.cnt.gm || 0}</b>матчей</span><span><b>${s.cnt.w || 0}</b>побед</span><span><b>${Math.round(s.rep)}</b>репутация</span></div>
-      <h3>Достижения</h3><div class="cm-ls">${E.ACH.map(([id, t, d, k]) => `<div class="cm-ac ${s.ach[id] ? 'on' : ''}"><i>${s.ach[id] ? '✓' : ''}</i><span><b>${t}</b><small>${d}</small></span><em>${s.ach[id] ? '' : '+' + money(E.nice(E.inc(s) * k))}</em></div>`).join('')}</div>
-      ${s.hist.length ? `<h3>Прошлые сезоны</h3><div class="cm-ls">${s.hist.slice().reverse().map(([n, p, c, eu, st]) => `<div class="cm-r hs">${crest(c, 32)}<span><b>${esc(c)}</b><small>Сезон ${n}${eu ? ` · ${E.EURO[eu].s}: ${st > 4 ? 'победа' : E.STAGES[st].toLowerCase()}` : ''}</small></span><i></i><em>${p}</em></div>`).join('')}</div>` : ''}</div>`;
+    return `<h2 class="ck-h2">Тренер</h2>${s.cups.length ? `<div class="ck-cups">${s.cups.map(cupT).map(([t, n, c]) => `<div>${I('league')}<b>${t}</b><small>${esc(c)}, сезон ${n}</small></div>`).join('')}</div>` : `<section class="ck-empty">${I('league')}<b>Полка для кубков пуста</b><small>Выиграй чемпионат, кубок страны или еврокубок</small></section>`}
+      <section class="ck-stat"><span class="c"><b>${s.cnt.gm || 0}</b><small>матчей</small></span><span class="c"><b>${s.cnt.w || 0}</b><small>побед</small></span><span class="c"><b>${s.cnt.gm ? Math.round((s.cnt.w || 0) / s.cnt.gm * 100) : 0}%</b><small>побед</small></span><span class="c"><b>${Math.round(s.rep)}</b><small>репутация</small></span></section>
+      ${s.hist.length ? `${h3('Прошлые сезоны')}<div class="ck-ls">${s.hist.slice().reverse().map(([n, p, c, eu, st]) => `<div class="ck-r">${crest(c, 34)}<span><b>${esc(c)}</b><small>Сезон ${n}${eu ? ` · ${E.EURO[eu].s}: ${st > 4 ? 'победа' : E.STAGES[st].toLowerCase()}` : ''}</small></span><em>${p}-е</em></div>`).join('')}</div>` : ''}
+      ${h3(`Достижения: ${Object.keys(s.ach).length} из ${E.ACH.length}`)}<div class="ck-ls">${E.ACH.map(([id, t, d, k]) => `<div class="ck-ac ${s.ach[id] ? 'on' : ''}"><i>${s.ach[id] ? '✓' : ''}</i><span><b>${t}</b><small>${d}</small></span><em>${s.ach[id] ? '' : '+' + money(E.nice(E.inc(s) * k))}</em></div>`).join('')}</div>`;
   }
+
+  // ---------- команда ----------
+  function tags(s, p) { const t = []; if (E.out(p)) t.push(`<i class="r">${bad(p)}</i>`); if (s.cap === p.i) t.push('<i class="y">капитан</i>'); if (p.ln) t.push('<i>аренда</i>'); else if (p.c <= s.season && s.step >= E.mid(s)) t.push('<i class="o">контракт до лета</i>'); if (p.h < 35) t.push('<i class="o">недоволен</i>'); if (p.tl) t.push('<i>на продаже</i>'); if ((s.foc || []).includes(p.i)) t.push('<i class="g">растёт</i>'); return t.slice(0, 2).join(''); }
+  function prow(p, act, note) { const s = S(), a = E.ageOf(s, p), t = tags(s, p); return `<button class="ck-r ${E.out(p) ? 'out' : ''}" data-a="${act || `sheet:pl:${p.i}`}">${face(p, 44, shirt(p, 40))}<span><b>${esc(p.t)}</b><small>${note || `${L1[p.p]}, ${a} ${yrs(a)}${p.pt > p.r + 1 ? `, до ${p.pt}` : ''}`}${t ? ` ${t}` : ''}</small></span>${bar(p.f)}<em>${p.r}</em></button>`; }
+  function team() {
+    const s = S(), nPl = s.sq.filter((p) => E.out(p) || p.h < 35).length;
+    return seg('team', [['xi', 'Состав'], ['pl', 'Игроки', nPl || ''], ['tr', 'Тренировка']]) + { xi: lineup, pl: people, tr: training }[sub.team](s);
+  }
+  function lineup(s) {
+    const P = E.power(s), F = E.FORMS[s.fm], rows = [F[2], F[1], F[0], 1].map((n, k) => { const from = [1 + F[0] + F[1], 1 + F[0], 1, 0][k]; return Array.from({ length: n }, (_, i) => from + i); }), xi = new Set(s.xi), SL = E.slots(s);
+    const pt = (i) => { const p = E.by(s, s.xi[i]); return p ? `<button data-a="sheet:pos:${i}" class="${E.out(p) ? 'out' : p.p !== SL[i] ? 'off' : ''}">${face(p, 48, shirt(p, 46))}<em>${p.r}</em>${s.cap === p.i ? '<i>К</i>' : ''}<b>${esc(sur(p.t))}</b>${bar(p.f)}</button>` : ''; };
+    return `<div class="ck-chips form">${Object.keys(E.FORMS).map((f) => `<button class="${s.fm === f ? 'on' : ''}" data-a="form:${f}">${f}</button>`).join('')}</div><section class="ck-field f${Math.max(...F)}">${rows.map((r) => `<div>${r.map(pt).join('')}</div>`).join('')}</section>
+      <section class="ck-line"><span><b>${P.all}</b> сила</span><span><b>${P.fit}%</b> свежесть</span>${btn('best', 'Лучший состав', 'sm')}</section>${tgl('au', s.au, 'Помощник ставит состав сам', 'После каждого матча выбирает самых сильных и свежих')}
+      ${h3('Запасные')}<div class="ck-ls">${s.sq.filter((p) => !xi.has(p.i)).sort((a, b) => E.out(a) - E.out(b) || 'GKDFMFFW'.indexOf(a.p) - 'GKDFMFFW'.indexOf(b.p) || b.r - a.r).map((p) => prow(p)).join('')}</div>`;
+  }
+  const tgl = (k, on, t, d) => `<button class="ck-tgl ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" data-a="tgl:${k}"><span><b>${t}</b><small>${d}</small></span><i></i></button>`;
+  const people = (s) => ['GK', 'DF', 'MF', 'FW'].map((l) => { const L = s.sq.filter((p) => p.p === l).sort((a, b) => b.r - a.r); return `${h3(`${LN[l]}: ${L.length}`)}<div class="ck-ls">${L.map((p) => prow(p)).join('')}</div>`; }).join('');
+  function training(s) {
+    const TR = [['fit', 'Отдых', 'Игроки быстрее восстанавливаются'], ['att', 'Атака', 'В матче создаём больше моментов'], ['def', 'Защита', 'В матче пропускаем реже'], ['grow', 'Молодёжь', 'Все молодые растут быстрее']], foc = s.foc || [], L = s.sq.filter((p) => p.r < p.pt).sort((a, b) => foc.includes(b.i) - foc.includes(a.i) || (b.pt - b.r) - (a.pt - a.r));
+    return `${h3('План на неделю')}<div class="ck-tr">${TR.map(([k, t, d]) => `<button class="${s.tr === k ? 'on' : ''}" data-a="tr:${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>${h3(`Личные занятия: ${foc.length} из 3`)}<p class="ck-p">Выбери трёх игроков, с которыми тренеры занимаются отдельно. Они растут вдвое быстрее.</p>
+      <div class="ck-ls">${L.map((p) => `<button class="ck-r gr ${foc.includes(p.i) ? 'on' : ''}" data-a="foc:${p.i}">${face(p, 44, shirt(p, 40))}<span><b>${esc(p.t)}</b><small>${E.ageOf(s, p)} ${yrs(E.ageOf(s, p))}, сейчас ${p.r}, может ${p.pt}</small><i class="ck-bar"><u style="width:${cl(p.x / 9 * 100, 4, 100)}%"></u></i></span><strong>${foc.includes(p.i) ? '✓' : '+'}</strong></button>`).join('') || '<p class="ck-em">Все уже на пике. Купи молодых или загляни в академию.</p>'}</div>`;
+  }
+
+  // ---------- лига ----------
+  function league() { const s = S(); return seg('league', [['tb', 'Таблица'], ['cal', 'Матчи'], ['cup', 'Кубки'], ['gl', 'Голы']]) + { tb: table, cal: calendar, cup: cupsV, gl: goalsV }[sub.league](s); }
+  function table(s) {
+    const T = E.table(s), lgid = E.lgOf(s), n = T.length, z = (i) => (i >= n - 2 ? 'z4' : { lch: 'z1', le: 'z2', lk: 'z3' }[E.euroFor(lgid, i + 1)] || '');
+    return `<section class="ck-tb"><div class="h"><i>#</i><b>Клуб</b><u>И</u><u>±</u><u>О</u></div>${T.map(([id, t], i) => `<button data-a="sheet:club:${esc(id)}" class="${id === s.club ? 'me' : ''} ${z(i)}"><i>${i + 1}</i>${crest(id, 22)}<b>${esc(id)}</b><u>${t[0]}</u><u>${plus(t[4] - t[5])}</u><u><strong>${E.pts(t)}</strong></u></button>`).join('')}</section><div class="ck-leg"><span class="z1">Лига чемпионов</span><span class="z2">Лига Европы</span><span class="z3">Лига конференций</span><span class="z4">Вылет</span></div>
+      ${s.res ? `${h3('Последний тур')}<section class="ck-res">${s.res.map(([a, b, x, y]) => `<div class="${a === s.club || b === s.club ? 'me' : ''}"><span>${esc(a)}</span><b>${x}:${y}</b><span>${esc(b)}</span></div>`).join('')}</section>` : ''}`;
+  }
+  const calRow = (s, m, nx) => `<button class="ck-cal ${m.done ? m.res : nx ? 'nx' : ''}" data-a="sheet:club:${esc(m.id)}">${crest(m.id, 32)}<span><b>${esc(m.id)}</b><small>${m.k === 'lg' ? `Тур ${m.r + 1}` : whatM(s, m)} · ${m.home ? 'дома' : 'в гостях'}</small></span><em>${m.done ? `${m.sc[0]}:${m.sc[1]}${m.pen ? `<small>пен. ${m.pen.join(':')}</small>` : ''}` : nx ? 'Дальше' : ''}</em></button>`;
+  function calendar(s) { const L = E.calendar(s), nx = E.next(s), D0 = L.filter((m) => m.done), F = L.filter((m) => !m.done && !(nx && nx.k === 'lg' && m.r === nx.r)); return `${nx ? h3('Следующий матч') + calRow(s, nx, 1) : ''}${F.length ? h3('Впереди') + `<div class="ck-ls">${F.map((m) => calRow(s, m)).join('')}</div>` : ''}${D0.length ? h3('Сыграно') + `<div class="ck-ls">${D0.slice().reverse().map((m) => calRow(s, m)).join('')}</div>` : ''}`; }
+  function ladder(s, name, X, ST) { return `<section class="ck-card"><b class="t">${name}</b><div class="ck-lad">${ST.map((t, i) => { const past = i < X.stage || X.won, now = i === X.stage && !X.won, sh = past || now; return `<${sh ? `button data-a="sheet:club:${esc(X.ids[i])}"` : 'div'} class="${past ? 'ok' : now ? (X.out ? 'no' : 'now') : ''}"><i>${past ? '✓' : now && X.out ? '×' : i + 1}</i><span><b>${t}</b><small>${sh ? esc(X.ids[i]) : 'Соперник неизвестен'}</small></span>${sh ? crest(X.ids[i], 28) : ''}</${sh ? 'button' : 'div'}>`; }).join('')}</div>${X.won ? '<p class="g">Кубок наш!</p>' : X.out ? '<p>В этом сезоне вылетели.</p>' : ''}</section>`; }
+  const cupsV = (s) => `${s.cup ? ladder(s, cupName(s.club), s.cup, E.CUPST) : '<p class="ck-em">Кубок страны начнётся в новом сезоне.</p>'}${s.euro ? ladder(s, E.EURO[s.euro.cup].t, s.euro, E.STAGES) : `<section class="ck-empty">${I('star')}<b>Еврокубков в этом сезоне нет</b><small>Поднимись в таблице: цветные места ведут в Европу</small></section>`}`;
+  function goalsV(s) { const L = E.scorers(s, 15); return L.length ? `<div class="ck-ls">${L.map((x, i) => `<${x.i ? `button data-a="sheet:pl:${x.i}"` : x.k ? `button data-a="sheet:mk:${esc(x.k)}"` : 'div'} class="ck-r sc ${x.me ? 'me' : ''}"><u>${i + 1}</u>${face({ k: x.k }, 40, `<span class="ck-pos">${esc(sur(x.t).slice(0, 1))}</span>`)}<span><b>${esc(x.t)}</b><small>${esc(x.c)}</small></span><em>${x.g}</em></${x.i || x.k ? 'button' : 'div'}>`).join('')}</div>` : '<p class="ck-em">Голов пока нет, сезон только начинается.</p>'; }
+
+  // ---------- рынок ----------
+  function deal({ p, $ }) { const s = S(), a = E.ageOf(s, p), c = E.clubOf(s, p.k); return `<button class="ck-r mk" data-a="sheet:mk:${esc(p.k)}">${face(p, 44, `<span class="ck-pos">${L1[p.p]}</span>`)}<span><b>${esc(p.t)}</b><small>${crest(c, 16)}<q>${L1[p.p]}, ${a} ${yrs(a)}, ${esc(c)}</q></small></span><em>${E.nowR(s, p)}</em><strong class="${$ > s.bud ? 'no' : ''}">${money($)}</strong></button>`; }
+  const found = () => E.search(S(), { p: Q.p, lg: Q.lg, t: Q.t.trim(), a: Q.a, s: Q.s }, 40).map(deal).join('') || '<p class="ck-em">Никого не нашли. Смени фильтры.</p>';
+  function market() {
+    const s = S(), op = E.open(s), wait = E.mid(s) - s.step, fl = (k, L) => `<div class="ck-chips">${L.map(([v, t]) => `<button class="${Q[k] === v ? 'on' : ''}" data-a="q:${k}:${v}">${t}</button>`).join('')}</div>`;
+    const V = {
+      scout: () => `<p class="ck-p">Помощник подобрал усиление под твой бюджет.</p><div class="ck-ls">${E.scout(s).map(deal).join('') || '<p class="ck-em">На эти деньги усиления нет. Продай кого-нибудь или подкопи.</p>'}</div>`,
+      find: () => `<input class="ck-in" data-ck-in placeholder="Имя или клуб" value="${esc(Q.t)}" autocomplete="off" aria-label="Поиск игрока">${fl('p', [['', 'Все'], ['GK', 'Вратари'], ['DF', 'Защита'], ['MF', 'Полузащита'], ['FW', 'Атака']])}${fl('lg', [['', 'Весь мир'], ...Object.entries(D.LEAGUES).map(([id, l]) => [id, l.t])])}${fl('a', [['', 'Любой возраст'], ['y', 'До 21'], ['m', '22–29'], ['o', '30+']])}${fl('s', [['', 'Сначала сильные'], ['p', 'Таланты'], ['y', 'Молодые']])}<div class="ck-ls" id="ck-found">${found()}</div>`,
+      fav: () => `<div class="ck-ls">${s.fav.map((k) => E.W.P.get(k)).filter(Boolean).map((p) => deal({ p, $: E.ask(s, p.k) })).join('') || `<section class="ck-empty">${I('star')}<b>Здесь будут избранные</b><small>Открой игрока и нажми на звезду, чтобы не потерять</small></section>`}</div>`,
+      sell: () => `<p class="ck-p">Нажми на игрока, чтобы продать сразу или выставить на продажу и ждать предложений.</p><div class="ck-ls">${s.sq.slice().sort((a, b) => b.r - a.r).map((p) => `<button class="ck-r mk" data-a="sheet:pl:${p.i}">${face(p, 44, shirt(p, 40))}<span><b>${esc(p.t)}</b><small>${tags(s, p) || `${L1[p.p]}, ${E.ageOf(s, p)} ${yrs(E.ageOf(s, p))}`}</small></span><em>${p.r}</em><strong>${p.ln ? 'аренда' : money(E.valM(s, p))}</strong></button>`).join('')}</div>`,
+    };
+    return `<section class="ck-win ${op ? 'on' : ''}"><b>${op ? 'Окно переходов открыто' : 'Окно закрыто'}</b><small>${op ? (s.step <= 2 ? `Закроется после ${3 - s.step} ${pl(3 - s.step, 'тура', 'туров', 'туров')}` : `Закроется после ${E.mid(s) + 2 - s.step} ${pl(E.mid(s) + 2 - s.step, 'тура', 'туров', 'туров')}`) : wait > 0 ? `Зимнее окно через ${wait} ${pl(wait, 'тур', 'тура', 'туров')}` : 'Откроется летом'}</small><em>${money(s.bud)}</em></section>${seg('market', [['scout', 'Советы'], ['find', 'Поиск'], ['fav', 'Избранное', s.fav.length || ''], ['sell', 'Продать']])}${V[sub.market]()}`;
+  }
+
+  // ---------- матч: подготовка ----------
   // двое в поле на матч 3 на 3: по умолчанию лучшие из атаки и полузащиты, тап — следующий из основы
-  function trio(s) { const xi = s.xi.map((i) => E.by(s, i)), f = xi.slice(1), d = (s.duo || []).filter((i) => f.some((p) => p.i === i)); f.slice().sort((a, b) => (/F|M/.test(b.p[0]) && b.p !== 'DF' ? 1 : 0) - (/F|M/.test(a.p[0]) && a.p !== 'DF' ? 1 : 0) || E.eff(b) - E.eff(a)).forEach((p) => { if (d.length < 2 && !d.includes(p.i)) d.push(p.i); }); s.duo = d; return [E.by(s, d[0]), E.by(s, d[1]), xi[0]]; }
-  function pre() {
-    const s = S(), m = E.next(s); if (!m) { view = 'hub'; return hub(); } const o = E.opp(s, m), T = trio(s), beat = Object.keys(E.BEATS).find((k) => E.BEATS[k] === o.usual);
-    return `<div class="cm">${back(m.home ? 'Матч дома' : 'Матч в гостях')}<section class="cm-vs2">${crest(me(), 54)}<b>${E.power(s).all}</b><i>VS</i><b>${o.r}</b>${crest(o.t, 54)}</section>
-      <section class="cm-box"><b>Любимая игра соперника: ${{ p: 'прессинг', k: 'контроль мяча', c: 'контратаки' }[o.usual]}</b><small>Но может и удивить. Выбери свою игру:</small>
-        <div class="cm-tac">${['p', 'k', 'c'].map((k) => `<button class="${s.tac === k ? 'on' : ''}" data-cm="tac:${k}"><b>${E.TAC[k]}</b><small>бьёт ${{ p: 'прессинг', k: 'контроль', c: 'контратаку' }[E.BEATS[k]]}</small>${k === beat ? '<em>совет помощника</em>' : ''}</button>`).join('')}</div>
-        <button class="fm-btn gold cm-big" data-cm="sim">Руководить с бровки</button></section>
-      <section class="cm-box"><b>Или сыграй сам, 3 на 3</b><small>Нажми на игрока, чтобы заменить</small><div class="cm-trio">${T.map((p, i) => `<button ${i < 2 ? `data-cm="duo:${i}"` : 'disabled'}>${face(p, 50, shirt(p, 48))}<em>${p.r}</em><b>${esc(sur(p.t))}</b></button>`).join('')}</div><button class="fm-btn cm-big" data-cm="own">Выйти на поле</button></section></div>`;
+  function trio(s) { const xi = s.xi.map((i) => E.by(s, i)), f = xi.slice(1), d = (s.duo || []).filter((i) => f.some((p) => p.i === i)); f.slice().sort((a, b) => (b.p !== 'DF' ? 1 : 0) - (a.p !== 'DF' ? 1 : 0) || E.eff(b) - E.eff(a)).forEach((p) => { if (d.length < 2 && !d.includes(p.i)) d.push(p.i); }); s.duo = d; return [E.by(s, d[0]), E.by(s, d[1]), xi[0]]; }
+  function matchV() {
+    const s = S(), m = E.next(s); if (!m) return ending(); const o = E.opp(s, m), beat = Object.keys(E.BEATS).find((k) => E.BEATS[k] === o.usual), T = trio(s), W0 = s.xi.map((i) => E.by(s, i)).filter((p) => p.f < 65);
+    if (s.lv) return `${vsCard(s, m, '')}<section class="ck-card c"><b class="t">Матч не доигран</b><p>${s.lv.L.min}-я минута, счёт ${s.lv.L.sc.join(':')}</p>${btn('resume', 'Продолжить матч', 'go')}</section>`;
+    return `${vsCard(s, m, '')}<section class="ck-card"><b class="t">Соперник любит ${{ p: 'прессинг', k: 'контроль мяча', c: 'контратаки' }[o.usual]}</b><p>Но может удивить. Чем ответим?</p><div class="ck-tac">${['p', 'k', 'c'].map((k) => `<button class="${s.tac === k ? 'on' : ''}" data-a="tac:${k}"><b>${E.TAC[k]}</b><small>бьёт ${{ p: 'прессинг', k: 'контроль', c: 'контратаку' }[E.BEATS[k]]}</small>${k === beat ? '<em>Совет</em>' : ''}</button>`).join('')}</div></section>
+      ${W0.length ? `<button class="ck-warn" data-a="go:team:xi">${I('cross')}<span><b>Устали: ${W0.slice(0, 3).map((p) => esc(sur(p.t))).join(', ')}${W0.length > 3 ? ` и ещё ${W0.length - 3}` : ''}</b><small>Играют хуже и чаще получают травмы. Открыть состав</small></span></button>` : ''}
+      ${btn('live', 'Начать матч', 'go big')}<div class="two">${btn('quick', 'Быстрый счёт', 'dim')}${btn('sheet:own', 'Сыграть 3×3', 'blue')}</div>`;
   }
-  const achH = (a) => (a && a.length ? a.map(([id, $]) => { const x = E.ACH.find((y) => y[0] === id); return `<div class="cm-ac on"><i>✓</i><span><b>${x[1]}</b><small>${x[2]}</small></span><em>+${money($)}</em></div>`; }).join('') : '');
+
+  // ---------- итоги матча и сезона ----------
+  const achH = (a) => (a && a.length ? a.map(([id, $]) => { const x = E.ACH.find((y) => y[0] === id); return `<div class="ck-ac on"><i>✓</i><span><b>${x[1]}</b><small>${x[2]}</small></span><em>+${money($)}</em></div>`; }).join('') : '');
   function result() {
-    const s = S(), l = s.last, o = l.id, w = l.res, sc = l.home ? l.sc : [l.sc[1], l.sc[0]], A = l.home ? me() : o, B = l.home ? o : me();
-    const cnt = {}; l.goals.forEach((i) => { cnt[i] = (cnt[i] || 0) + 1; });
-    return `<div class="cm cm-end ${w}"><h2>${w === 'w' ? (l.k === 'eu' ? (l.e === 4 ? 'Кубок наш!' : 'Идём дальше!') : 'Победа!') : w === 'd' ? 'Ничья' : l.k === 'eu' ? 'Вылетели' : 'Поражение'}</h2>
-      <section class="cm-sc"><span>${crest(A, 64)}<b>${esc(A)}</b></span><strong>${sc[0]}:${sc[1]}</strong><span>${crest(B, 64)}<b>${esc(B)}</b></span></section>${l.pen ? `<p class="cm-pen">Пенальти ${l.pen[0]}:${l.pen[1]}</p>` : ''}
-      ${l.goals.length ? `<p class="cm-gl">${Object.entries(cnt).map(([i, n]) => { const p = E.by(s, +i); return p ? esc(sur(p.t)) + (n > 1 ? ` ×${n}` : '') : ''; }).filter(Boolean).join(', ')}</p>` : ''}
-      <section class="cm-box ln">${l.k === 'lg' ? `<div><span>Место в таблице</span><b>${l.p1}${s.step > 1 && l.p0 !== l.p1 ? ` <i class="${l.p1 < l.p0 ? 'up' : 'dn'}">${l.p1 < l.p0 ? '▲' : '▼'}${Math.abs(l.p1 - l.p0)}</i>` : ''}</b></div>` : ''}${l.L.map(([t, n]) => `<div><span>${t}</span><b>+${money(n)}</b></div>`).join('')}${l.grew.map(([i, r]) => { const p = E.by(s, i); return p ? `<div><span>${esc(p.t)}</span><b class="g">вырос до ${r}</b></div>` : ''; }).join('')}</section>
-      ${achH(l.ach)}<button class="fm-btn gold cm-big" data-cm="ok">Дальше</button></div>`;
+    const s = S(), l = s.last, w = l.res, [A, B] = l.home ? [s.club, l.id] : [l.id, s.club], sc = l.home ? l.sc : [l.sc[1], l.sc[0]], ko = l.k !== 'lg', fin = l.k === 'eu' ? l.e === 4 : l.k === 'cu' && l.e === 3, cnt = {}; l.goals.forEach((i) => { cnt[i] = (cnt[i] || 0) + 1; });
+    const M = (l.rt || []).map(([i, v, g, a]) => [E.by(s, i), v, g, a]).filter((x) => x[0]), mv = M[0];
+    return `<div class="ck-end ${w}"><h1>${w === 'w' ? (ko ? (fin ? 'Кубок наш!' : 'Идём дальше!') : 'Победа!') : w === 'd' ? 'Ничья' : ko ? 'Вылетели' : 'Поражение'}</h1>
+      <section class="ck-sc"><span>${crest(A, 62)}<b>${esc(A)}</b></span><strong>${sc[0]}:${sc[1]}</strong><span>${crest(B, 62)}<b>${esc(B)}</b></span></section>${l.pen ? `<p>Серия пенальти ${l.pen[0]}:${l.pen[1]}</p>` : ''}${l.goals.length ? `<p class="gl">${Object.entries(cnt).map(([i, n]) => { const p = E.by(s, +i); return p ? esc(sur(p.t)) + (n > 1 ? ` ×${n}` : '') : ''; }).filter(Boolean).join(', ')}</p>` : ''}
+      ${mv ? `<button class="ck-mvp" data-a="sheet:pl:${mv[0].i}">${face(mv[0], 58, shirt(mv[0], 54))}<span><small>Лучший в матче</small><b>${esc(mv[0].t)}</b><small>${[mv[2] ? `${mv[2]} ${pl(mv[2], 'гол', 'гола', 'голов')}` : '', mv[3] ? `${mv[3]} ${pl(mv[3], 'пас', 'паса', 'пасов')}` : ''].filter(Boolean).join(', ') || POS[mv[0].p]}</small></span><em>${String(mv[1]).replace('.', ',')}</em></button>` : ''}
+      <section class="ck-card kv">${l.k === 'lg' ? `<div><span>Место в таблице</span><b>${l.p1}${s.step > 1 && l.p0 !== l.p1 ? ` <i class="${l.p1 < l.p0 ? 'g' : 'r'}">${l.p1 < l.p0 ? '▲' : '▼'}${Math.abs(l.p1 - l.p0)}</i>` : ''}</b></div>` : ''}<div><span>Заработали</span><b class="g">+${money(l.inc)}</b></div>${l.grew.map(([i, r]) => { const p = E.by(s, i); return p ? `<div><span>${esc(p.t)}</span><b class="g">вырос до ${r}</b></div>` : ''; }).join('')}${(l.obj || []).map(([k, $]) => `<div><span>${E.AIMS[k][0]}</span><b class="g">+${money($)}</b></div>`).join('')}</section>
+      ${achH(l.ach)}${M.length ? `<details class="ck-det"><summary>Оценки команды</summary>${M.map(([p, v, g, a]) => `<div><span>${esc(p.t)}</span><small>${g ? '⚽'.repeat(Math.min(3, g)) : ''}${a ? ` пас${a > 1 ? ' ×' + a : ''}` : ''}</small><b class="${v >= 7.5 ? 'g' : v < 6 ? 'r' : ''}">${v.toFixed(1).replace('.', ',')}</b></div>`).join('')}</details>` : ''}${btn('ok', 'Дальше', 'go big')}</div>`;
   }
   function ending() {
-    const s = S(), m = E.summary(s), J = E.offers(s), name = LG().full;
-    return `<div class="cm cm-end ${m.ok ? 'w' : 'l'}"><h2>${m.champ ? 'Чемпионы!' : `${m.p}-е место`}</h2><section class="cm-sc">${crest(me(), 96)}</section>
-      <p class="cm-gl">${m.champ ? `${esc(me())} выигрывает: ${name}.` : m.fired ? 'Правление уволило тебя. Но без работы ты не останешься.' : m.down ? 'Клуб вылетел. Правление даёт последний шанс: год в низшей лиге пролетел, вы вернулись, но бюджет урезан.' : m.ok ? 'Цель выполнена, правление довольно.' : `Правление ждало ${m.g}-е место. Доверие падает.`}</p>
-      <section class="cm-box ln">${m.eu && !m.fired ? `<div><span>Еврокубок</span><b class="g">${E.EURO[m.eu].t}</b></div>` : ''}<div><span>Призовые</span><b>+${money(m.prize)}</b></div><div><span>Доверие правления</span><b class="${m.tru < 30 ? 'dn' : ''}">${m.tru}%</b></div>${m.top && m.top.g ? `<div><span>Лучший бомбардир</span><b>${esc(sur(m.top.t))}, ${m.top.g}</b></div>` : ''}${m.loans.length ? `<div><span>Уходят из аренды</span><b>${m.loans.length} игр.</b></div>` : ''}${m.old.length ? `<div><span>Завершают карьеру</span><b>${m.old.map((p) => esc(sur(p.t))).join(', ')}</b></div>` : ''}</section>
-      ${J.length ? `<h3>${m.fired ? 'Выбери новый клуб' : 'Тебя зовут'}</h3><div class="cm-jobs">${J.map((c) => `<button data-cm="job:${esc(c)}">${crest(c, 46)}<b>${esc(c)}</b><small>${D.LEAGUES[E.W.C.get(c).lg].t}, сила ${Math.round(E.W.C.get(c).s0)}</small></button>`).join('')}</div>` : ''}
-      ${m.fired ? '' : `<button class="fm-btn gold cm-big" data-cm="season">Остаться: сезон ${s.season + 1}</button>`}</div>`;
+    const s = S(), m = E.summary(s), J = E.offers(s), X = m.exp.sort((a, b) => b.r - a.r);
+    return `<div class="ck-end ${m.ok ? 'w' : 'l'}"><h1>${m.champ ? 'Чемпионы!' : `${m.p}-е место`}</h1>${crest(s.club, 92)}<p>${m.champ ? `${esc(s.club)} выигрывает: ${LG().full}.` : m.fired ? 'Правление уволило тебя. Но без работы ты не останешься.' : m.down ? 'Клуб вылетел. Год в низшей лиге пролетел, вы вернулись, но бюджет урезан.' : m.ok ? 'Цель выполнена, правление довольно.' : `Правление ждало ${m.g}-е место. Доверие падает.`}</p>
+      <section class="ck-card kv">${m.eu && !m.fired ? `<div><span>Еврокубок</span><b class="g">${E.EURO[m.eu].t}</b></div>` : ''}<div><span>Призовые</span><b class="g">+${money(m.prize)}</b></div><div><span>Доверие правления</span><b class="${m.tru < 30 ? 'r' : ''}">${Math.round(m.tru)}%</b></div>${m.top && m.top.g ? `<div><span>Лучший бомбардир</span><b>${esc(sur(m.top.t))}, ${m.top.g}</b></div>` : ''}${m.loans.length ? `<div><span>Уходят из аренды</span><b>${m.loans.map((p) => esc(sur(p.t))).join(', ')}</b></div>` : ''}${m.old.length ? `<div><span>Завершают карьеру</span><b>${m.old.map((p) => esc(sur(p.t))).join(', ')}</b></div>` : ''}</section>
+      ${X.length && !m.fired ? `${h3(`Кончаются контракты: ${X.length}`)}${tgl('ac', s.ac !== 0, 'Помощник продлит сам', 'Начнёт с сильных, на сколько хватит денег')}<div class="ck-ls">${X.map((p) => { const $ = E.renewCost(s, p); return `<div class="ck-r">${face(p, 40, shirt(p, 36))}<span><b>${esc(p.t)}</b><small>${E.ageOf(s, p)} ${yrs(E.ageOf(s, p))}, ${moodT(p.h).toLowerCase()}</small></span><em>${p.r}</em>${btn('renew:' + p.i, p.h < 25 ? 'Не хочет' : money($), s.bud >= $ && p.h >= 25 ? 'go sm' : 'dim sm', s.bud < $ || p.h < 25)}</div>`; }).join('')}</div>` : ''}
+      ${J.length ? `${h3(m.fired ? 'Выбери новый клуб' : 'Тебя зовут')}<div class="ck-ls">${J.map((c) => `<button class="ck-r" data-a="sheet:job:${esc(c)}">${crest(c, 42)}<span><b>${esc(c)}</b><small>${D.LEAGUES[E.W.C.get(c).lg].t} · ${hopes(c)[0].toLowerCase()}</small></span><em>${Math.round(E.W.C.get(c).s0)}</em></button>`).join('')}</div>` : ''}${m.fired ? '' : btn('season', `Остаться: сезон ${s.season + 1}`, 'go big')}</div>`;
   }
-  function render() {
-    if (!boot()) return ready === 3 ? '<div class="cm"><section class="cm-shut"><b>Не загрузилось</b><p>Проверь интернет и попробуй ещё раз</p><button class="fm-btn gold" data-cm="retry">Повторить</button></section></div>' : '<div class="cm"><section class="cm-shut"><b>Собираем клубы…</b><p>Шесть лиг, настоящие составы и цены</p></section></div>';
-    const s = S(); if (!s) return start(); if (s.last && !s.last.seen) return result(); return ({ hub, squad, table, market, up: upv, pre, me: mine }[view] || hub)();
-  }
-  // плитка на других экранах: «Клуб → Матчи» и главная
-  function tile() { const s = S(); return `<button class="cm-tile" data-fm-tab="career"><img src="img/fcm/poster-mgr.webp?v=1" alt="">${crest(s ? s.club : 'Черноморец', 52)}<span><b>Карьера тренера</b><small>${s ? `${esc(s.club)} · сезон ${s.season}` : 'Любой клуб из шести лиг'}</small></span><i>${s ? 'Играть' : 'Начать'}</i></button>`; }
 
-  // ---------- матч с бровки ----------
-  function openLive() {
-    const s = S(), m = E.next(s), o = E.opp(s, m), L = E.live(s, m, o), box = document.createElement('div'); box.className = 'cm-live'; document.body.appendChild(box);
-    LV = { s, m, o, L, box, sp: 1, t: 0, half: false, feed: [[0, `${o.t}: сегодня это ${E.TAC[o.real].toLowerCase()}`, 'i']], ball: 50 }; if (o.real === o.usual) LV.feed[0][1] = `Разведка не ошиблась: ${E.TAC[o.real].toLowerCase()}`; Sound.play('whistle'); draw(); loop();
-    box.addEventListener('click', onLive);
+  // ---------- нижние листы ----------
+  const st6 = (st, gk) => `<div class="ck-st6">${(gk ? ['Прыжок', 'Руки', 'Ввод', 'Реакция', 'Скорость', 'Позиция'] : ['Скорость', 'Удар', 'Пас', 'Дриблинг', 'Защита', 'Физика']).map((t, i) => `<div><small>${t}</small><b>${Math.round(st[i])}</b>${bar(st[i], 55, 70)}</div>`).join('')}</div>`;
+  const facts = (L) => `<div class="ck-facts">${L.map(([a, b]) => `<span><b>${b}</b><small>${a}</small></span>`).join('')}</div>`;
+  const SH = {
+    menu: () => { const s = S(); return `<h2>Меню карьеры</h2>${s ? tgl('au', s.au, 'Помощник ставит состав', 'Сильных и свежих, после каждого матча') + tgl('ac', s.ac !== 0, 'Помощник продлевает контракты', 'В конце сезона, если хватает денег') : ''}${btn('sheet:how', 'Как играть', 'dim')}${btn('slots', 'Мои карьеры', 'dim')}${btn('exit', 'Выйти в главное меню', 'red')}<p class="ck-p c">Карьера сохраняется сама</p>`; },
+    how: () => `<h2>Как играть</h2><ol class="ck-how"><li><b>Собери состав</b><small>Вкладка «Команда». Следи за свежестью: уставшие играют хуже и ломаются.</small></li><li><b>Выбери тактику</b><small>Контратака бьёт прессинг, прессинг бьёт контроль, контроль бьёт контратаку.</small></li><li><b>Веди матч</b><small>Меняй тактику и игроков, в перерыве найди нужные слова. Или выйди на поле сам, 3 на 3.</small></li><li><b>Усиливай клуб</b><small>Покупай в окна переходов, расти молодых, строй стадион и базу.</small></li><li><b>Не подводи правление</b><small>Доверие кончилось: уволят. Успехи заметят клубы сильнее.</small></li></ol>${btn('close', 'Понятно', 'go')}`,
+    del: (i) => { const s = slots()[+i]; return s ? `<h2>Удалить карьеру?</h2><p class="ck-p">${esc(s.club)}, сезон ${s.season}. Вернуть её будет нельзя.</p><div class="two">${btn('close', 'Оставить', 'dim')}${btn('del:' + i, 'Удалить', 'red')}</div>` : ''; },
+    job: (c) => `<h2>Перейти в ${esc(c)}?</h2><div class="ck-shc">${crest(c, 72)}<p>${hopes(c)[0]}. Бюджет ${money(E.startBud(c))}, цель: ${E.goalOf(c)}-е место. Кубки и достижения останутся с тобой.</p></div><div class="two">${btn('close', 'Подумаю', 'dim')}${btn('job:' + esc(c), 'Принять', 'go')}</div>`,
+    pos: (i) => { const s = S(), cur = E.by(s, s.xi[+i]), l = E.slots(s)[+i], L = s.sq.filter((p) => !s.xi.includes(p.i) && (l === 'GK') === (p.p === 'GK')).sort((a, b) => E.out(a) - E.out(b) || (a.p === l ? 0 : 1) - (b.p === l ? 0 : 1) || E.eff(b) - E.eff(a)); return `<h2>${esc(cur.t)}</h2><div class="ck-cur">${prow(cur)}</div>${h3('Кем заменить')}<div class="ck-ls">${L.map((p) => prow(p, E.out(p) ? '' : `put:${i}:${p.i}`, p.p === l ? '' : `${POS[p.p]}, не своя позиция`)).join('') || '<p class="ck-em">Запасных на это место нет</p>'}</div>`; },
+    own: () => { const s = S(), T = trio(s); return `<h2>Сыграть самому, 3 на 3</h2><p class="ck-p">Нажми на игрока, чтобы взять другого. Счёт пойдёт в карьеру.</p><div class="ck-trio">${T.map((p, i) => `<button ${i < 2 ? `data-a="duo:${i}"` : 'disabled'}>${face(p, 60, shirt(p, 56))}<em>${p.r}</em><b>${esc(sur(p.t))}</b><small>${i < 2 ? 'Сменить' : 'Вратарь'}</small></button>`).join('')}</div>${btn('own', 'Выйти на поле', 'go big')}`; },
+    pl: (i) => {
+      const s = S(), p = E.by(s, +i); if (!p) return ''; const a = E.ageOf(s, p), can = E.canSell(s, p), op = E.open(s), rc = E.renewCost(s, p), long = p.c > s.season + 1;
+      return `<div class="ck-ph">${face(p, 84, shirt(p, 78))}<div><h2>${esc(p.t)}</h2><small>${POS[p.p]}, ${a} ${yrs(a)}, №${p.n}</small><small>${tags(s, p)}</small></div><strong>${p.r}${p.pt > p.r ? `<small>до ${p.pt}</small>` : ''}</strong></div>${facts([['матчей', p.gm], ['голов', p.g], ['пасов', p.a], ['оценка', avgR(p)]])}${st6(stats(p), p.p === 'GK')}
+        <section class="ck-card kv"><div><span>Свежесть</span>${bar(p.f)}<b>${p.f}%</b></div><div><span>Настроение</span>${bar(p.h, 35, 60)}<b>${moodT(p.h)}</b></div><div><span>Контракт</span><b class="${p.c <= s.season && !p.ln ? 'r' : ''}">${p.ln ? 'аренда до лета' : `до конца сезона ${p.c}`}</b></div><div><span>Цена</span><b>${p.ln ? '–' : money(E.valM(s, p))}</b></div></section>
+        ${sheet.say ? `<p class="ck-say ${sheet.say[0] ? 'ok' : 'no'}">«${sheet.say[1]}»</p>` : ''}${h3('Поговорить')}${p.tk ? `<p class="ck-p">Вы уже говорили. Снова можно через ${p.tk} ${pl(p.tk, 'матч', 'матча', 'матчей')}.</p>` : `<div class="ck-talk">${[['praise', 'Похвалить', p.lr ? `Последняя оценка ${String(p.lr).replace('.', ',')}` : 'Ещё не играл'], ['push', 'Потребовать', 'Если играет слабо'], ['promise', 'Обещать место', 'Выпусти за 3 матча']].map(([k, t, d]) => `<button data-a="chat:${p.i}:${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>`}
+        ${h3('Решения')}<div class="ck-act">${s.cap === p.i ? '' : btn(`cap:${p.i}`, 'Сделать капитаном', 'dim')}${p.ln || long ? '' : btn(`renew:${p.i}`, `Продлить за ${money(rc)}`, 'dim', s.bud < rc)}${p.ln ? '' : btn(`tl:${p.i}`, p.tl ? 'Снять с продажи' : 'Выставить на продажу', 'dim')}${can ? btn(sheet.sure ? `sell:${p.i}` : `sure`, sheet.sure ? `Точно продать за ${money(E.sellPrice(s, p))}?` : `Продать сразу: ${money(E.sellPrice(s, p))}`, 'red') : ''}</div>${can || p.ln ? '' : `<p class="ck-p">${op ? 'Продать сейчас нельзя: некем заменить.' : 'Продажи начнутся, когда откроется окно.'}</p>`}`;
+    },
+    mk: (k) => {
+      const s = S(), p = E.W.P.get(k); if (!p) return ''; const mineP = s.sq.find((q) => q.k === k); if (mineP) return SH.pl(mineP.i); const $ = E.ask(s, k), r = E.nowR(s, p), a = E.ageOf(s, p), c = E.clubOf(s, k), w = E.wants(s, p), val = E.valW(s, p), hg = E.nice($ * 0.85), full = s.sq.length >= E.MAX, on = s.fav.includes(k), pt = E.potOf(k, p.r, 2026 - (p.y || 2001)), L = s.sq.filter((q) => q.p === p.p).sort((x, y) => y.r - x.r), pp = { p: p.p, r, i: 5, k };
+      return `<div class="ck-ph">${face(p, 84, `<span class="ck-pos">${L1[p.p]}</span>`)}<div><h2>${esc(p.t)}</h2><small>${POS[p.p]}, ${a} ${yrs(a)} ${p.fl || ''}</small><small class="c">${crest(c, 20)} ${esc(c || 'Свободен')}</small></div><strong>${r}${pt > r ? `<small>до ${pt}</small>` : ''}</strong></div><button class="ck-fav ${on ? 'on' : ''}" data-a="fav:${esc(k)}">${I('star')}${on ? 'В избранном' : 'В избранное'}</button>${st6(stats(pp), p.p === 'GK')}
+        <section class="ck-card kv"><div><span>Цена на Transfermarkt</span><b>${money(val)}</b></div><div><span>Клуб просит</span><b>${money($)}</b></div><div><span>Твой бюджет</span><b class="${s.bud < $ ? 'r' : 'g'}">${money(s.bud)}</b></div><div><span>У нас на этой позиции</span><b>${L.slice(0, 3).map((q) => q.r).join(', ') || 'никого'}</b></div></section>
+        ${!c || p.ln ? '<p class="ck-p">Этого игрока купить нельзя.</p>' : !w ? `<p class="ck-p">Не пойдёт: клуб для него пока слабоват. Сейчас к нам согласны игроки до ${E.reach(s)}.</p>` : !E.open(s) ? '<p class="ck-p">Окно переходов закрыто. Добавь в избранное, чтобы не потерять.</p>' : full ? `<p class="ck-p">В команде уже ${E.MAX} игрока, сначала продай кого-нибудь.</p>` : `<div class="ck-act">${btn(`buy:${esc(k)}`, `Купить за ${money($)}`, 'go big', s.bud < $)}${btn(`hag:${esc(k)}`, s.no[k] ? 'Скидки не будет' : `Предложить ${money(hg)}`, 'dim', s.no[k] || s.bud < hg)}</div>`}`;
+    },
+    club: (c) => { const s = S(), w = E.W.C.get(c); if (!w) return ''; if (c === s.club) return SH.menu(); const L = E.keysOf(s, c).map((k) => E.W.P.get(k)).filter(Boolean).sort((a, b) => b.r - a.r).slice(0, 8), T = E.table(s).findIndex(([id]) => id === c) + 1, H = (s.cal || []).filter((m) => m.id === c).slice(-1)[0]; return `<div class="ck-ph">${crest(c, 70)}<div><h2>${esc(c)}</h2><small>${w.lg ? D.LEAGUES[w.lg].full : 'Еврокубки'}${T ? `, ${T}-е место` : ''}</small><small>Любит ${{ p: 'прессинг', k: 'контроль мяча', c: 'контратаки' }[E.usual(c)]}</small></div><strong>${E.strength(s, c)}</strong></div>${H ? `<p class="ck-p">Последняя встреча: ${H.sc[0]}:${H.sc[1]} ${{ w: 'в нашу пользу', d: 'ничья', l: 'проиграли' }[H.res]}</p>` : ''}${h3('Лучшие игроки')}<div class="ck-ls">${L.map((p) => deal({ p, $: E.ask(s, p.k) })).join('')}</div>`; },
+    subs: () => { const { s, L } = LV, on = s.xi.map((i) => E.by(s, i)), off = sheet.from && E.by(s, sheet.from), left = 5 - (L.subs | 0); return `<h2>${off ? `Вместо ${esc(sur(off.t))}` : `Замены: осталось ${left}`}</h2>${left < 1 ? '<p class="ck-p">Все пять замен сделаны.</p>' : off ? `<div class="ck-ls">${s.sq.filter((p) => !s.xi.includes(p.i) && !E.out(p) && !(L.off || []).includes(p.i) && (off.p === 'GK') === (p.p === 'GK')).sort((a, b) => (a.p === off.p ? 0 : 1) - (b.p === off.p ? 0 : 1) || E.eff(b) - E.eff(a)).map((p) => prow(p, `subin:${p.i}`)).join('') || '<p class="ck-em">Менять некем</p>'}</div>${btn('subback', 'Назад', 'dim')}` : `<p class="ck-p">Кого меняем? Самые уставшие сверху.</p><div class="ck-ls">${on.slice().sort((a, b) => (a.p === 'GK') - (b.p === 'GK') || a.f - b.f || a.r - b.r).map((p) => prow(p.p === 'GK' ? p : { ...p, f: Math.max(20, p.f - Math.round(L.min * 0.35)) }, `subout:${p.i}`)).join('')}</div>`}`; },
+    pause: () => `<h2>Пауза</h2><p class="ck-p">Матч сохранён, его можно доиграть позже.</p>${btn('close', 'Продолжить', 'go')}${btn('leave', 'Выйти из матча', 'dim')}`,
+  };
+
+  // ---------- матч с бровки: поле с командами, лента, команды тренера ----------
+  function openLive(re) {
+    const s = S(), m = E.next(s); if (!m) return; const o = E.opp(s, m); let L, feed;
+    if (re && s.lv) { L = s.lv.L; feed = s.lv.feed || []; } else { s.lv = null; L = E.live(s, m); feed = [[0, `${o.real === o.usual ? 'Разведка не ошиблась' : 'Соперник удивил'}: сегодня это ${E.TAC[o.real].toLowerCase()}`, 'i']]; }
+    LV = { s, m, o, L, feed, sp: Store.d.ccsp || 1, t: 0, half: L.min === 45 && !L.tk2, over: L.min >= 90, sh: L.sh || (L.sh = [0, 0]) }; sheet = null; Sound.play('whistle'); paint(); loop();
   }
-  const TX = { save: ['Вратарь соперника спасает после удара', 'Наш вратарь тащит!'], miss: ['Мимо! Бил', 'Соперник бьёт мимо'] };
-  function step() {
-    const { s, L, o } = LV, was = L.min, ev = E.tick(s, L, o);
-    ev.forEach((e) => { const p = e.who && E.by(s, e.who); LV.ball = e.side ? 8 : 92; if (e.k === 'goal') { LV.feed.unshift([e.min, e.side ? `Гол. ${o.t} забивает` : `ГОЛ! ${p ? p.t : s.club}`, e.side ? 'bad' : 'gl']); LV.flash = e.side ? 'bad' : 'goal'; Sound.play(e.side ? 'bad' : 'goal'); if (!e.side) haptic('ok'); } else LV.feed.unshift([e.min, e.side ? TX[e.k][1] : `${TX[e.k][0]} ${p ? sur(p.t) : ''}`, e.side ? 'opp' : 'our']); });
-    if (!ev.length) LV.ball = 30 + Math.random() * 40;
-    if (was < 45 && L.min >= 45) { LV.half = true; LV.feed.unshift([45, 'Перерыв', 'i']); }
-    if (L.min >= 90) { LV.over = true; LV.feed.unshift([90, 'Матч окончен', 'i']); Sound.play('whistle'); }
+  const TX = { save: ['Вратарь соперника спасает! Бил', 'Наш вратарь тащит!'], miss: ['Мимо! Бил', 'Соперник бьёт мимо'] };
+  function reveal(ev) { const { s, o } = LV; ev.forEach((e) => { const p = e.who && E.by(s, e.who), as = e.as && E.by(s, e.as); LV.sh[e.side]++; if (e.k === 'goal') { LV.shown[e.side]++; LV.feed.unshift([e.min, e.side ? `Гол. ${o.t} забивает` : `ГОЛ! ${p ? p.t : s.club}${as ? `, пас: ${sur(as.t)}` : ''}`, e.side ? 'bad' : 'gl']); LV.flash = e.side ? 'bad' : 'goal'; Sound.play(e.side ? 'bad' : 'goal'); if (!e.side) haptic('ok'); } else LV.feed.unshift([e.min, e.side ? TX[e.k][1] : `${TX[e.k][0]} ${p ? sur(p.t) : ''}`, e.side ? 'opp' : 'our']); }); LV.feed.length = Math.min(LV.feed.length, 12); }
+  function after(was) { const { L, s } = LV; if (was < 45 && L.min >= 45) { LV.half = true; LV.feed.unshift([45, 'Перерыв', 'i']); } if (L.min >= 90) { LV.over = true; LV.feed.unshift([90, 'Матч окончен', 'i']); Sound.play('whistle'); } s.lv = { L, feed: LV.feed.slice(0, 8) }; if (LV.half || LV.over || L.min % 15 === 0) save(); }
+  function loop() {
+    if (!LV) return; clearTimeout(LV.t); LV.shown = LV.shown || LV.L.sc.slice(); if (LV.half || LV.over || sheet || document.hidden || Screens.current !== 'hub') { LV.wait = 1; return; } LV.wait = 0;
+    const V = LV, was = V.L.min, ev = E.tick(V.s, V.L, V.o), D0 = (ev.length ? 2700 : 1500) / V.sp; V.pend = { ev, was }; if (V.pitch) V.pitch.play(ev, D0);
+    V.t = setTimeout(() => { if (LV !== V) return; flush(); drawLive(); V.t = setTimeout(() => { if (LV === V) { V.flash = ''; loop(); } }, (V.flash ? 1300 : 60) / V.sp); }, D0 * (ev.length ? 0.86 : 1)); clock();
   }
-  function loop() { clearTimeout(LV.t); if (LV.half || LV.over) return; LV.t = setTimeout(() => { if (!LV) return; step(); draw(); loop(); }, LV.flash ? 1500 / LV.sp : 950 / LV.sp); LV.flash = ''; }
-  function draw() {
-    const { s, L, o, box, m } = LV, k = E.tacK(L.tac, o.real), A = m.home ? me() : o.t, B = m.home ? o.t : me(), sc = m.home ? L.sc : [L.sc[1], L.sc[0]], bx = m.home ? LV.ball : 100 - LV.ball;
-    const goal = LV.feed[0] && LV.feed[0][2] === 'gl' && LV.flash;
-    box.innerHTML = `<div class="cm-lv ${LV.flash || ''}"><header><span>${crest(A, 50)}<b>${esc(A)}</b></span><div><strong>${sc[0]}:${sc[1]}</strong><em>${LV.over ? 'Конец' : LV.half ? 'Перерыв' : L.min + '′'}</em></div><span>${crest(B, 50)}<b>${esc(B)}</b></span></header>
-      <div class="cm-pitch"><i class="ln"></i><i class="cr"></i><i class="bx a"></i><i class="bx b"></i><u style="left:${bx}%;top:${LV.ball > 90 || LV.ball < 10 ? 50 : 20 + (L.min * 37) % 60}%"></u>${goal ? '<h2>ГОЛ!</h2>' : ''}</div>
-      <div class="cm-feed">${LV.feed.slice(0, 7).map(([n, t, c]) => `<p class="${c}"><b>${n}′</b>${esc(t)}</p>`).join('')}</div>
-      ${LV.over ? '<button class="fm-btn gold cm-big" data-lv="end">К итогам</button>' : `<div class="cm-cmd"><small>Тактика ${k > 1 ? '· <b class="g">работает</b>' : k < 1 ? '· <b class="r">соперник её читает</b>' : ''}</small><div>${['p', 'k', 'c'].map((t) => `<button class="${L.tac === t ? 'on' : ''}" data-lv="tac:${t}">${E.TAC[t]}</button>`).join('')}</div>
-        <small>Команды · осталось ${L.calls}</small><div><button data-lv="go" class="${L.left && L.call === 'go' ? 'on' : ''}" ${L.calls ? '' : 'disabled'}>Все вперёд!</button><button data-lv="hold" class="${L.left && L.call === 'hold' ? 'on' : ''}" ${L.calls ? '' : 'disabled'}>Держим счёт</button><button data-lv="subs" ${L.subs || L.min < 45 ? 'disabled' : ''}>${L.subs ? 'Замены сделаны' : L.min < 45 ? 'Замены с 45′' : 'Свежие силы'}</button></div></div>
-        ${LV.half ? '<button class="fm-btn gold cm-big" data-lv="second">Второй тайм</button>' : `<div class="cm-sp"><button data-lv="fast">Скорость ×${LV.sp}</button><button data-lv="skip">До конца</button></div>`}`}</div>`;
+  function flush() { const q = LV.pend; if (!q) return; LV.pend = null; reveal(q.ev); after(q.was); } // показать посчитанное: событие не теряется, если открыли замены или паузу
+  const clock = () => { const n = root && root.querySelector('.ck-lv header em'); if (n) n.textContent = LV.over ? 'Конец' : LV.half ? 'Перерыв' : LV.L.min + '′'; };
+  function liveV() { return '<div class="ck-lv"><header></header><div class="ck-pitch"><canvas></canvas><h2>ГОЛ!</h2></div><div class="ck-feed"></div><div class="ck-cmd"></div></div>'; }
+  function drawLive() {
+    const box = root && root.querySelector('.ck-lv'); if (!box || !LV) return; const { s, L, o, m } = LV, sw = !(m.home || m.final), k = E.tacK(L.tac, o.real), A = sw ? o.t : s.club, B = sw ? s.club : o.t, sc0 = LV.shown || L.sc, sc = sw ? [sc0[1], sc0[0]] : sc0, x = sc0[0] - sc0[1];
+    box.className = `ck-lv ${LV.flash || ''}`; box.querySelector('header').innerHTML = `<button data-a="${LV.over ? 'fin' : 'sheet:pause'}" aria-label="Пауза">${I(LV.over ? 'x' : 'pause')}</button><span>${crest(A, 46)}<b>${esc(A)}</b></span><div><strong>${sc[0]}:${sc[1]}</strong><em></em></div><span>${crest(B, 46)}<b>${esc(B)}</b></span>`; clock();
+    box.querySelector('.ck-feed').innerHTML = `<div class="sh"><span>Удары</span><b>${sw ? LV.sh[1] : LV.sh[0]}</b><i><u style="width:${(LV.sh[0] + LV.sh[1] ? (sw ? LV.sh[1] : LV.sh[0]) / (LV.sh[0] + LV.sh[1]) : 0.5) * 100}%"></u></i><b>${sw ? LV.sh[0] : LV.sh[1]}</b></div>${LV.feed.slice(0, 6).map(([n, t, c]) => `<p class="${c}"><b>${n}′</b>${esc(t)}</p>`).join('')}`;
+    box.querySelector('.ck-cmd').innerHTML = LV.over ? btn('fin', 'К итогам', 'go big') : LV.half ? `<b class="t">${L.tk ? 'Команда слушает' : `Счёт ${x > 0 ? 'в нашу пользу' : x < 0 ? 'не наш' : 'равный'}. Что скажешь в раздевалке?`}</b>${L.tk ? `<p class="ck-say ${L.bk > 0 ? 'ok' : 'no'}">${L.bk > 0 ? 'Точно в цель! Выходят заряженными.' : 'Не то, что они хотели услышать.'}</p>` : `<div class="ck-talk">${Object.entries(E.TALKS).map(([w, t]) => `<button data-a="talk:${w}"><b>${t}</b></button>`).join('')}</div>`}<div class="two">${btn('sheet:subs', `Замены (${5 - (L.subs | 0)})`, 'dim')}${btn('second', 'Второй тайм', 'go')}</div>`
+      : `<small>Тактика${k > 1 ? ': <b class="g">работает</b>' : k < 1 ? ': <b class="r">соперник её читает</b>' : ''}</small><div class="ck-seg">${['p', 'k', 'c'].map((t) => `<button class="${L.tac === t ? 'on' : ''}" data-a="ltac:${t}">${E.TAC[t]}</button>`).join('')}</div><div class="three">${btn('call:go', L.left && L.call === 'go' ? 'Все впереди' : 'Все вперёд', L.left && L.call === 'go' ? 'on' : 'dim', !L.calls)}${btn('call:hold', 'Держим счёт', L.left && L.call === 'hold' ? 'on' : 'dim', !L.calls)}${btn('sheet:subs', `Замены (${5 - (L.subs | 0)})`, 'dim')}</div><small>Команд осталось: ${L.calls}</small><div class="two">${btn('fast', `Скорость ×${LV.sp}`, 'ghost')}${btn('skip', 'До конца', 'ghost')}</div>`;
   }
-  function onLive(e) {
-    const b = e.target.closest('[data-lv]'); if (!b || !LV) return; const [a, v] = b.dataset.lv.split(':'), L = LV.L; Sound.play('tap');
-    if (a === 'tac') L.tac = v;
-    else if ((a === 'go' || a === 'hold') && L.calls) { L.calls--; L.call = a; L.left = 4; LV.feed.unshift([L.min, a === 'go' ? 'Тренер гонит всех вперёд' : 'Садимся в оборону', 'i']); }
-    else if (a === 'subs') { L.subs = 1; LV.feed.unshift([L.min, 'Свежие силы на поле', 'i']); }
-    else if (a === 'second') { LV.half = false; draw(); return loop(); }
-    else if (a === 'fast') { LV.sp = LV.sp === 1 ? 2 : LV.sp === 2 ? 4 : 1; }
-    else if (a === 'skip') { clearTimeout(LV.t); while (L.min < 90) step(); LV.half = false; LV.flash = ''; }
-    else if (a === 'end') { const { s, m, o, box } = LV; clearTimeout(LV.t); E.finish(s, m, o, L.sc, L.ev.filter((x) => x.k === 'goal' && !x.side).map((x) => x.who)); s.last.seen = 0; save(); box.remove(); LV = null; view = 'hub'; return FCM.refresh(); }
-    draw();
+  // поле: 22 точки в цветах команд, мяч ходит между ними; опасный момент — атака и удар по воротам
+  function Pitch(cv, s, o) {
+    const x = cv.getContext('2d'), col = (() => { const a = cols(s.club), b = cols(o.t), n = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), far = (p, q) => Math.hypot(...n(p).map((v, i) => v - n(q)[i])) > 110, green = (h) => { const [r, g, l] = n(h); return g > r + 25 && g > l + 15; }; const A = [a[0], a[1], '#f4f4f4'].find((h) => !green(h)), B = [b[0], b[1], '#f4f4f4', '#17181c'].find((h) => far(h, A) && !green(h)) || '#17181c'; return [A, B]; })();
+    const form = (f) => { const L = [[5, 50]]; f.forEach((n, l) => { for (let i = 0; i < n; i++) L.push([[24, 45, 68][l], 50 + (i - (n - 1) / 2) * (n > 4 ? 19 : n > 3 ? 23 : 27)]); }); return L; };
+    const P = [form(E.FORMS[s.fm]).map(([a, b]) => ({ bx: a, by: b, x: a, y: b })), form([4, 3, 3]).map(([a, b]) => ({ bx: 100 - a, by: b, x: 100 - a, y: b }))]; let ball = { x: 50, y: 50 }, h = [0, 6], from = null, t0 = 0, dur = 1, plan = null, last = 0, raf = 0, dead = 0;
+    const pass = (side, i, d, now) => { from = { x: ball.x, y: ball.y }; h = [side, i]; t0 = now; dur = d; plan2 = null; }; let plan2 = null;
+    const pickN = (side, fwd) => { const L = P[side], c = L.map((p, i) => i).filter((i) => i && (i !== h[1] || side !== h[0])), k = side ? -1 : 1, me0 = P[h[0]][h[1]]; c.sort((a, b) => Math.hypot(L[a].x - me0.x - k * fwd, L[a].y - me0.y) - Math.hypot(L[b].x - me0.x - k * fwd, L[b].y - me0.y)); return c[Math.floor(Math.random() * 3)]; };
+    const frame = (now) => {
+      if (dead || !cv.isConnected) return; raf = requestAnimationFrame(frame); if (now - last < 30 || document.hidden) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; const run = LV && !LV.half && !LV.over && !sheet;
+      const w = cv.clientWidth, hh = cv.clientHeight, k = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.round(w * k)) { cv.width = Math.round(w * k); cv.height = Math.round(hh * k); } x.setTransform(k, 0, 0, k, 0, 0);
+      if (run) { P.forEach((L, side) => L.forEach((p, i) => { const sh = (ball.x - 50) * (i ? 0.42 : 0.06), hold = h[0] === side && h[1] === i, tx = cl(p.bx + sh + Math.sin(now / 900 + i * 1.7 + side) * 2.2, 3, 97), ty = p.by + (ball.y - p.by) * (hold ? 0 : 0.16) + Math.cos(now / 1100 + i * 2.1) * 2.4, q = Math.min(1, dt * 2.6); p.x += (tx - p.x) * q; p.y += (ty - p.y) * q; }));
+        const u = Math.min(1, (now - t0) / dur), T = plan2 || P[h[0]][h[1]]; if (from && u < 1) { const e = 1 - (1 - u) * (1 - u); ball.x = from.x + (T.x - from.x) * e; ball.y = from.y + (T.y - from.y) * e; } else { ball.x += (T.x - ball.x) * (plan2 ? 1 : Math.min(1, dt * 14)); ball.y += (T.y - ball.y) * (plan2 ? 1 : Math.min(1, dt * 14));
+          if (!plan2 && now - t0 > dur + 260) { if (plan && now > plan.at) { const e = plan.ev, gx = e.side ? 1 : 99, m = e.k === 'miss' ? (Math.random() < 0.5 ? 33 : 67) : 45 + Math.random() * 10; from = { x: ball.x, y: ball.y }; plan2 = { x: e.k === 'save' ? (e.side ? 5 : 95) : gx, y: m }; t0 = now; dur = 330 / Math.sqrt(LV.sp); plan = null; } else { const side = plan ? plan.ev.side : Math.random() < 0.8 ? h[0] : 1 - h[0]; pass(side, pickN(side, plan ? 22 : 6), 380 / Math.sqrt(LV.sp), now); } } else if (plan2 && now - t0 > dur + 900 / LV.sp) { pass(plan2.x > 50 ? 1 : 0, 6, 420, now); } } }
+      x.clearRect(0, 0, w, hh); for (let i = 0; i < 10; i++) { x.fillStyle = i % 2 ? '#2a7f41' : '#2f8a47'; x.fillRect(w * i / 10, 0, w / 10 + 1, hh); } x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 1.5; x.strokeRect(4, 4, w - 8, hh - 8); x.beginPath(); x.moveTo(w / 2, 4); x.lineTo(w / 2, hh - 4); x.moveTo(w / 2 + hh * 0.17, hh / 2); x.arc(w / 2, hh / 2, hh * 0.17, 0, 7); x.stroke(); [[4, 1], [w - 4, -1]].forEach(([a, d]) => { x.strokeRect(d > 0 ? a : a - w * 0.13, hh * 0.22, w * 0.13, hh * 0.56); x.strokeRect(d > 0 ? a : a - w * 0.05, hh * 0.36, w * 0.05, hh * 0.28); });
+      const X = (v) => 4 + v / 100 * (w - 8), Y = (v) => 4 + v / 100 * (hh - 8); P.forEach((L, side) => L.forEach((p, i) => { x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.ellipse(X(p.x), Y(p.y) + 5, 6, 3, 0, 0, 7); x.fill(); x.fillStyle = i ? col[side] : side ? '#ff9d2e' : '#ffd23c'; x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = h[0] === side && h[1] === i ? 2.5 : 1.2; x.beginPath(); x.arc(X(p.x), Y(p.y), 6, 0, 7); x.fill(); x.stroke(); })); x.fillStyle = '#fff'; x.strokeStyle = '#111'; x.lineWidth = 1.2; x.beginPath(); x.arc(X(ball.x) + 3, Y(ball.y) + 4, 3.6, 0, 7); x.fill(); x.stroke();
+    }; raf = requestAnimationFrame(frame);
+    return { play(ev, d) { const e = ev[ev.length - 1]; plan = e ? { ev: e, at: performance.now() + d * 0.5 } : null; }, stop() { dead = 1; cancelAnimationFrame(raf); } };
   }
+  function endLive() { const { s, m, o, L } = LV; clearTimeout(LV.t); if (LV.pend) flush(); if (LV.pitch) LV.pitch.stop(); while (L.min < 90) E.tick(s, L, o); LV = null; E.finish(s, m, o, L.sc, L.ev.filter((x) => x.k === 'goal' && !x.side).map((x) => x.who), 'sim', Math.random, L); s.last.seen = 0; tab = 'home'; page = ''; sheet = null; save(); paint(1); }
 
   // ---------- матч 3 на 3 ----------
   // шесть характеристик по позиции вокруг рейтинга; у купленных из базы — настоящие
@@ -196,47 +266,96 @@ const CMode = (() => {
     const L = E.keysOf(s, o.id).map((k) => E.W.P.get(k)).sort((a, b) => b.r - a.r), f = L.filter((x) => x.p === 'FW').slice(0, 1).concat(L.filter((x) => x.p === 'MF').slice(0, 1)), g = L.find((x) => x.p === 'GK');
     [f[0], f[1], g].forEach((x, i) => { const pp = { p: i === 2 ? 'GK' : i ? 'MF' : 'FW', r: x ? x.r : o.r, i: i + 3, k: x && x.k }; q['q' + i] = rowOf(x ? sur(x.t) : ['Нападающий', 'Полузащитник', 'Вратарь'][i], pp.r, stats(pp), i === 2 ? 'GK' : 'ST'); });
     const rgb = (h) => [1, 3, 5].map((i) => parseInt((h.length < 7 ? '#ffffff' : h).slice(i, i + 2), 16)), far = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i])) > 130, green = (h) => { const [r, g2, b] = rgb(h); return g2 > r + 25 && g2 > b + 15; }, ok = (h) => far(h, c1) && !green(h), kt = [o1, o2, '#f4f4f2', '#17181c'].find(ok);
-    s.live = Date.now(); if (typeof Division !== 'undefined') Division.S().live = 0; save();
+    s.live = Date.now(); LV = null; if (typeof Division !== 'undefined') Division.S().live = 0; save();
     App.openFootball('match', null, Object.assign(q, { n: '3', diff: String(dr < -1 ? 0 : dr <= 4 ? 1 : 2), uname: s.club.slice(0, 18), oname: o.t.slice(0, 18), ku: c1.slice(1, 7) + '-' + c2.slice(1, 7), kt: kt.slice(1, 7) + '-' + (kt === o1 ? o2 : '#1c1d22').slice(1, 7) }));
   }
-  // счёт из футбола (app.js): true — это был матч карьеры
   // чем ответить экрану итогов: лица, эмблемы; в основную игру карьера ничего не даёт — вторая попытка тоже невозможна
-  function endInfo(s, o, T) {
-    const src = (h) => { const d = document.createElement('div'); d.innerHTML = h; const i = d.querySelector('img'); return i ? i.getAttribute('src') : ''; };
-    return { faces: T.map((p) => (p ? photo(p.k) : '')), crests: [src(crest(s.club, 54)), src(crest(o.t, 54))], rows: ['Матч записан в карьеру'], main: 'К клубу', next: false, exit: true, one: true };
-  }
-  function footballResult(score, who) { const s = S(); if (!s || !s.live) return false; if (Date.now() - s.live > 45 * 60e3) { s.live = 0; return false; } const m = E.next(s); if (!m) return false; const d = s.duo || []; const o = E.opp(s, m), T = trio(s), info = endInfo(s, o, T); E.finish(s, m, o, score, (Array.isArray(who) ? who.slice(0, 8).map((i) => T[i] && T[i].i) : Array.from({ length: Math.min(8, score[0]) }, () => d[Math.random() < 0.6 ? 0 : 1])).filter((x) => x !== undefined && x !== null), '3x3'); s.live = 0; view = 'hub'; save(); return info; }
-
+  function endInfo(s, o, T) { const src = (h) => { const d = document.createElement('div'); d.innerHTML = h; const i = d.querySelector('img'); return i ? i.getAttribute('src') : ''; }; return { faces: T.map((p) => (p ? photo(p.k) : '')), crests: [src(crest(s.club, 54)), src(crest(o.t, 54))], rows: ['Матч записан в карьеру'], main: 'К клубу', next: false, exit: true, one: true }; }
+  // счёт из футбола (app.js): true — это был матч карьеры
+  function footballResult(score, who) { const s = S(); if (!s || !s.live) return false; if (Date.now() - s.live > 45 * 60e3) { s.live = 0; return false; } const m = E.next(s); if (!m) return false; const d = s.duo || [], o = E.opp(s, m), T = trio(s), info = endInfo(s, o, T); E.finish(s, m, o, score, (Array.isArray(who) ? who.slice(0, 8).map((i) => T[i] && T[i].i) : Array.from({ length: Math.min(8, score[0]) }, () => d[Math.random() < 0.6 ? 0 : 1])).filter((x) => x !== undefined && x !== null), '3x3'); s.live = 0; tab = 'home'; page = ''; sheet = null; save(); paint(1); return info; }
   const footballExit = () => { const s = S(); if (s && s.live) { s.live = 0; save(); } }; // вышел без счёта — матч ждёт, а следующий чужой матч сюда не засчитается
-  function click(e, re) {
-    if (e.target.closest('.fm-back') && S() && view !== 'hub' && !(S().last && !S().last.seen)) { Sound.play('tap'); view = 'hub'; pick = -1; re(); const n = document.querySelector('.fm-main'); if (n) n.scrollTop = 0; return true; } // стрелка вверху: сначала в клуб, потом из карьеры
-    const b = e.target.closest('[data-cm]'); if (!b || b.disabled) return false; const [a, ...vv] = b.dataset.cm.split(':'), v = vv.join(':'), s = S(); Sound.play('tap'); let top = false;
-    if (a === 'retry') ready = 0;
-    else if (a === 'lg') { lg = v; chosen = ''; }
-    else if (a === 'club') { chosen = v; setTimeout(() => { const n = document.querySelector('.cm-pick'); if (n) n.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, 30); }
-    else if (a === 'new') { Store.d.cc = E.create(chosen); view = 'hub'; top = true; }
-    else if (a === 'v') { view = v; pick = -1; open1 = ''; top = true; }
-    else if (a === 'bid') { const p = E.by(s, s.bid.i), r = E.reply(s, +v); if (r) toast(`${p.t} уходит: +${money(r.$)}`); }
-    else if (a === 'form') { E.setForm(s, v); pick = -1; }
-    else if (a === 'see') open1 = open1 === v ? '' : v;
-    else if (a === 'qp') Q.p = v; else if (a === 'ql') Q.lg = v;
-    else if (a === 'ev') { const r = E.answer(s, +v); if (r === false) toast('Не хватает денег'); else toast(fx(r).replace(/^./, (x) => x.toUpperCase())); }
-    else if (a === 'tr') s.tr = v; else if (a === 'tac') s.tac = v; else if (a === 'seg') seg = v;
-    else if (a === 'pos') pick = pick === +v ? -1 : +v;
-    else if (a === 'put') { E.swap(s, pick, +v); s.au = 0; pick = -1; top = true; }
-    else if (a === 'auto') { E.auto(s); s.au = 1; pick = -1; }
-    else if (a === 'duo') { const f = s.xi.slice(1), i = +v; let k = f.indexOf(s.duo[i]); do { k = (k + f.length - 1) % f.length; } while (s.duo.includes(f[k])); s.duo[i] = f[k]; }
-    else if (a === 'buy' || a === 'hag') { const p = E.buy(s, v, a === 'hag'); if (p === 'no') toast('Клуб отказал: только полная цена'); else if (p) { open1 = ''; Sound.play('goal'); haptic('ok'); toast(`${p.p.t} в команде`); } }
-    else if (a === 'sell') { const p = E.by(s, +v); if (b.dataset.sure) { const n = E.sell(s, +v); if (n) toast(`${p.t} уходит в клуб ${n.to}: +${money(n.$)}`); } else { b.dataset.sure = 1; b.textContent = 'Точно?'; return true; } }
+
+  // ---------- каркас ----------
+  const PG = { club: clubPage, acad, me: mine, news: home };
+  function body() {
+    if (!boot()) return ready === 3 ? `<section class="ck-empty">${I('ball')}<b>Не загрузилось</b><small>Проверь интернет и попробуй ещё раз</small></section>${btn('retry', 'Повторить', 'go')}` : `<section class="ck-empty load">${I('ball')}<b>Собираем клубы…</b><small>Шесть лиг, настоящие составы и цены</small></section>`;
+    if (page === 'slots' || (!S() && page !== 'choose')) return title(); if (page === 'choose') return choose(); const s = S(); if (LV) return liveV(); if (s.last && !s.last.seen) return result(); if (PG[page]) return PG[page](); return { home, team, match: matchV, league, market }[tab]();
+  }
+  const NAV = [['home', 'home', 'Офис'], ['team', 'team', 'Команда'], ['match', 'ball', 'Матч'], ['league', 'league', 'Лига'], ['market', 'market', 'Рынок']];
+  function paint(top) {
+    if (!isOpen || !root) return; const s = ready === 2 && page !== 'slots' && page !== 'choose' ? S() : null, m0 = root.querySelector('.ck-m'), key = [page === 'choose' ? 'choose' : s ? (LV ? 'live' : s.last && !s.last.seen ? 'res' : page || tab + (sub[tab] || '')) : page || 'title', s ? s.club : ''].join('|'); if (m0 && lastKey) scr[lastKey] = m0.scrollTop;
+    const b = body(), full = !s || LV || (s.last && !s.last.seen), dot = s && !full ? { home: !!(s.bid || (s.ev !== null && s.ev !== undefined)), team: s.sq.some((p) => p.h < 25) || s.xi.some((i) => { const p = E.by(s, i); return !p || E.out(p); }), market: E.open(s) } : {};
+    if (s) root.style.setProperty('--cc', tint(cols(s.club))); else root.style.setProperty('--cc', '#1f7a4a');
+    if (LV && LV.pitch) { LV.pitch.stop(); LV.pitch = null; }
+    root.className = `ck ${full ? 'full' : ''} ${LV ? 'livem' : ''}`;
+    root.innerHTML = `${s && !full ? `<header class="ck-hd">${page ? `<button class="ic" data-a="page:" aria-label="Назад">${I('back')}</button>` : crest(s.club, 36)}<div><b>${esc(s.club)}</b><small>Сезон ${s.season}${E.next(s) ? ` · тур ${Math.min(E.tours(s), s.step + 1)} из ${E.tours(s)}` : ' · финиш'}</small></div><em>${money(s.bud)}</em><button class="ic" data-a="sheet:menu" aria-label="Меню карьеры">${I('menu')}</button></header>` : page === 'choose' ? `<header class="ck-hd"><button class="ic" data-a="slots" aria-label="Назад">${I('back')}</button><div><b>Новая карьера</b></div></header>` : ''}<main class="ck-m">${b}</main>${s && !full ? `<nav class="ck-nav">${NAV.map(([k, ic, t]) => `<button class="${k} ${tab === k && !page ? 'on' : ''}" data-a="tab:${k}" ${tab === k && !page ? 'aria-current="page"' : ''}>${dot[k] ? '<u></u>' : ''}${I(ic)}<b>${t}</b></button>`).join('')}</nav>` : ''}<div class="ck-shw"></div>`;
+    const m = root.querySelector('.ck-m'); m.scrollTop = top === 1 ? 0 : key === lastKey || top !== 2 ? scr[key] || 0 : 0; lastKey = key; drawSheet(1); if (LV) { LV.pitch = Pitch(root.querySelector('.ck-pitch canvas'), LV.s, LV.o); drawLive(); }
+  }
+  // цвет клуба для фона: светлые и почти белые клубы берут второй цвет, чтобы белый текст читался
+  function tint([a, b]) { return lum(a) < 0.62 && lum(a) > 0.08 ? a : b && lum(b) < 0.62 && lum(b) > 0.08 ? b : '#2a4a6b'; }
+  function drawSheet(quiet) { const w = root && root.querySelector('.ck-shw'); if (!w) return; const old = w.querySelector('.ck-sh'), y = old ? old.scrollTop : 0, h = sheet && ready === 2 ? SH[sheet.k](sheet.v) : ''; w.className = 'ck-shw' + (h ? ' on' : '') + (quiet || old ? ' still' : ''); w.innerHTML = h ? `<div class="bg" data-a="close"></div><div class="ck-sh" role="dialog" aria-modal="true"><button class="x" data-a="close" aria-label="Закрыть">${I('x')}</button>${h}</div>` : ''; const n = w.querySelector('.ck-sh'); if (n && old && !sheet.fresh) n.scrollTop = y; if (sheet) sheet.fresh = 0; }
+  function closeSheet() { const was = sheet; sheet = null; if (LV) { drawSheet(); if (was) loop(); } else paint(); }
+  function show() {
+    if (!root) { root = document.createElement('div'); root.id = 'career-app'; root.className = 'ck'; document.body.appendChild(root); root.addEventListener('click', click); document.addEventListener('visibilitychange', () => { if (LV && !document.hidden) loop(); else if (LV) { clearTimeout(LV.t); if (LV.pend) flush(); save(); } }); new MutationObserver(() => { if (isOpen && document.body.dataset.scr === 'hub') { tgBack(true); if (LV) loop(); else paint(); } }).observe(document.body, { attributes: true, attributeFilter: ['data-scr'] }); }
+    isOpen = true; document.body.classList.add('ck-on'); root.hidden = false; tab = 'home'; page = ''; sheet = null; lastKey = ''; slots(); tgBack(true); paint(1);
+  }
+  const tgBack = (v) => { try { if (TG && TG.BackButton) TG.BackButton[v ? 'show' : 'hide'](); } catch (e) { /* не в Telegram */ } };
+  function hide() { if (LV) { clearTimeout(LV.t); if (LV.pend) flush(); if (LV.pitch) LV.pitch.stop(); LV = null; } isOpen = false; sheet = null; page = ''; document.body.classList.remove('ck-on'); if (root) { root.hidden = true; root.innerHTML = ''; } tgBack(false); save(); if (typeof FCM !== 'undefined') FCM.refresh(); }
+  // «Назад» Telegram и жест: закрыть лист → раздел → офис → меню карьеры; из карьеры случайно не выйти
+  function back() { if (!isOpen) return false; if (sheet) { if (sheet.k === 'how') sheet = { k: 'menu' }; else { closeSheet(); return true; } } else if (LV) sheet = LV.over ? null : { k: 'pause' }; else if (page === 'choose') page = 'slots'; else if (page === 'slots' || !S()) { hide(); return true; } else if (S().last && !S().last.seen) { S().last.seen = 1; } else if (page) page = ''; else if (tab !== 'home') tab = 'home'; else sheet = { k: 'menu' }; if (LV) { clearTimeout(LV.t); if (LV.pend) flush(); drawLive(); drawSheet(); } else paint(); return true; }
+  const openSheet = (k, v) => { sheet = { k, v, fresh: 1 }; if (LV) { clearTimeout(LV.t); if (LV.pend) flush(); LV.flash = ''; drawLive(); } drawSheet(); };
+
+  function click(e) {
+    const b = e.target.closest('[data-a]'); if (!b || b.disabled || !root.contains(b)) return; e.stopPropagation(); const [a, ...vv] = b.dataset.a.split(':'), v = vv.join(':'), s = ready === 2 ? S() : null; if (!a) return; Sound.play('tap'); let top = 0;
+    if (LV) return liveClick(a, v);
+    if (a === 'sheet') return openSheet(vv[0], vv.slice(1).join(':'));
+    if (a === 'close') return closeSheet(); if (a === 'exit') return hide(); if (a === 'sure') { sheet.sure = 1; return drawSheet(); }
+    if (a === 'retry') ready = 0; else if (a === 'slots') { sheet = null; page = 'slots'; top = 1; }
+    else if (a === 'slot') { useSlot(+v); page = ''; tab = 'home'; top = 1; } else if (a === 'slotnew') { slot = +v; page = 'choose'; top = 1; }
+    else if (a === 'del') { const d = Store.d; if (+v === d.ccn) d.cc = null; else d.ccs[+v] = null; sheet = null; page = 'slots'; }
+    else if (a === 'lg') { lg = v; chosen = ''; } else if (a === 'club') chosen = v;
+    else if (a === 'new') { useSlot(slot); Store.d.cc = E.create(chosen); page = ''; tab = 'home'; top = 1; Sound.play('whistle'); if (!Store.d.cchow) { Store.d.cchow = 1; sheet = { k: 'how' }; } }
+    else if (!s) return;
+    else if (a === 'tab') { tab = v; page = ''; top = 1; } else if (a === 'go') { tab = vv[0]; sub[vv[0]] = vv[1]; page = ''; top = 1; }
+    else if (a === 'page') { page = v; top = 1; if (v === 'news') s.msg.forEach((x) => { x.u = 0; }); } else if (a === 'sub') { sub[vv[0]] = vv[1]; top = 1; }
+    else if (a === 'bid') { const p = E.by(s, s.bid && s.bid.i), r = E.reply(s, +v); if (r) toast(`${p.t} уходит: +${money(r.$)}`); }
+    else if (a === 'ev') { const r = E.answer(s, +v); toast(r === false ? 'Не хватает денег' : r ? fx(r).replace(/^./, (x) => x.toUpperCase()) : ''); }
+    else if (a === 'form') E.setForm(s, v); else if (a === 'tr') s.tr = v; else if (a === 'tac') s.tac = v;
+    else if (a === 'best') { E.auto(s); toast('Лучшие в основе'); }
+    else if (a === 'tgl') { if (v === 'au') { s.au = s.au ? 0 : 1; if (s.au) E.auto(s); } else s.ac = s.ac === 0 ? 1 : 0; }
+    else if (a === 'put') { E.swap(s, +vv[0], +vv[1]); s.au = 0; sheet = null; }
+    else if (a === 'foc') { s.foc = s.foc || []; const i = s.foc.indexOf(+v); if (i >= 0) s.foc.splice(i, 1); else if (s.foc.length < 3) s.foc.push(+v); else toast('Можно выбрать троих'); }
+    else if (a === 'q') Q[vv[0]] = vv[1]; else if (a === 'fav') toast(E.fav(s, v) ? 'Добавлен в избранное' : 'Убран из избранного');
+    else if (a === 'buy' || a === 'hag') { const p = E.buy(s, v, a === 'hag'); if (p === 'no') toast('Клуб отказал: только полная цена'); else if (p) { sheet = { k: 'pl', v: p.p.i, fresh: 1 }; Sound.play('goal'); haptic('ok'); toast(`${p.p.t} в команде`); } else toast('Сделка сорвалась'); }
+    else if (a === 'sell') { const p = E.by(s, +v), n = E.sell(s, +v); if (n) { sheet = null; toast(`${p.t} уходит в клуб ${n.to}: +${money(n.$)}`); } }
+    else if (a === 'tl') { const p = E.by(s, +v); p.tl = p.tl ? 0 : 1; toast(p.tl ? 'Выставлен: жди предложений в окно переходов' : 'Снят с продажи'); }
+    else if (a === 'cap') { s.cap = +v; toast('Новый капитан'); }
+    else if (a === 'renew') { const r = E.renew(s, +v); toast(r === 'no' ? 'Игрок не хочет продлевать: сначала подними ему настроение' : r ? 'Контракт продлён' : 'Не хватает денег'); }
+    else if (a === 'chat') { const r = E.chat(s, +vv[0], vv[1]); if (r) sheet.say = r; }
+    else if (a === 'youth') { const p = E.takeYouth(s, +v); if (p) toast(`${p.t} в команде`); }
     else if (a === 'up') { if (E.upgrade(s, v)) { Sound.play('goal'); toast(`${E.UP[v][0]}: уровень ${s.up[v]}`); } }
-    else if (a === 'reset') { if (b.dataset.sure) { Store.d.cc = null; view = 'hub'; } else { b.dataset.sure = 1; b.textContent = 'Точно? Всё пропадёт'; return true; } }
-    else if (a === 'sim') { save(); openLive(); return true; }
-    else if (a === 'own') { own(); return true; }
-    else if (a === 'ok') { s.last.seen = 1; view = 'hub'; top = true; }
-    else if (a === 'season' || a === 'job') { const r = E.nextSeason(s, a === 'job' ? v : null); view = 'hub'; top = true; toast(a === 'job' ? `Новый клуб: ${v}` : `Из академии: ${r.born.map(sur).join(', ')}`); }
-    save(); const y = document.querySelector('.fm-main'), sc = y ? y.scrollTop : 0; re(); const n = document.querySelector('.fm-main'); if (n) { n.scrollTop = top ? 0 : sc; const h = a === 'pos' && pick >= 0 && n.querySelector('.cm-two'); if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return true; // выбрал место — сразу видно, кем заменить
+    else if (a === 'duo') { const f = s.xi.slice(1), i = +v; let k = f.indexOf(s.duo[i]); do { k = (k + f.length - 1) % f.length; } while (s.duo.includes(f[k])); s.duo[i] = f[k]; }
+    else if (a === 'live' || a === 'resume') { save(); return openLive(a === 'resume'); }
+    else if (a === 'quick') { const m = E.next(s), o = E.opp(s, m), L = E.live(s, m); while (L.min < 90) E.tick(s, L, o); E.finish(s, m, o, L.sc, L.ev.filter((x) => x.k === 'goal' && !x.side).map((x) => x.who), 'sim', Math.random, L); s.last.seen = 0; Sound.play('whistle'); top = 1; }
+    else if (a === 'own') { sheet = null; own(); return; }
+    else if (a === 'ok') { s.last.seen = 1; tab = 'home'; page = ''; top = 1; }
+    else if (a === 'season' || a === 'job') { E.nextSeason(s, a === 'job' ? v : null); sheet = null; tab = 'home'; page = ''; top = 1; Sound.play('whistle'); toast(a === 'job' ? `Новый клуб: ${v}` : `Начинаем сезон ${s.season}`); }
+    else return; save(); paint(top);
+  }
+  function liveClick(a, v) {
+    const L = LV.L, s = LV.s;
+    if (a === 'sheet') return openSheet(v.split(':')[0], v.split(':').slice(1).join(':')); if (a === 'close') return closeSheet();
+    if (a === 'leave') { s.lv = { L, feed: LV.feed.slice(0, 8) }; clearTimeout(LV.t); if (LV.pitch) LV.pitch.stop(); LV = null; sheet = null; tab = 'home'; save(); return paint(1); }
+    if (a === 'fin') return endLive(); if (a === 'subout') { sheet = { k: 'subs', from: +v, fresh: 1 }; return drawSheet(); } if (a === 'subback') { sheet = { k: 'subs', fresh: 1 }; return drawSheet(); }
+    if (a === 'subin') { const f = E.by(s, sheet.from), p = E.by(s, +v); if (E.sub(s, L, sheet.from, +v)) LV.feed.unshift([L.min, `Замена: ${sur(p.t)} вместо ${sur(f.t)}`, 'i']); sheet = { k: 'subs', fresh: 1 }; drawSheet(); return drawLive(); }
+    if (a === 'ltac') L.tac = v; else if (a === 'call' && L.calls) { L.calls--; L.call = v; L.left = 4; LV.feed.unshift([L.min, v === 'go' ? 'Тренер гонит всех вперёд' : 'Садимся в оборону', 'i']); }
+    else if (a === 'talk') E.talk(s, L, LV.o, v); else if (a === 'second') { LV.half = false; L.tk2 = 1; drawLive(); return loop(); } else if (a === 'fast') { LV.sp = LV.sp === 1 ? 2 : LV.sp === 2 ? 4 : 1; Store.d.ccsp = LV.sp; }
+    else if (a === 'skip') { clearTimeout(LV.t); if (LV.pend) flush(); LV.half = false; while (L.min < 90) { const was = L.min, ev = E.tick(s, L, LV.o); reveal(ev); after(was); LV.half = false; } LV.flash = ''; }
+    drawLive();
   }
   let typing = 0; // поиск: обновляем только список, чтобы клавиатура не закрывалась
-  document.addEventListener('input', (e) => { if (!e.target.matches || !e.target.matches('[data-cm-in]')) return; Q.t = e.target.value; clearTimeout(typing); typing = setTimeout(() => { const n = document.getElementById('cm-found'); if (n && S()) n.innerHTML = found(); }, 220); });
-  return { render, click, tile, footballResult, footballExit, crest, get view() { return view; }, set view(v) { view = v; } };
+  document.addEventListener('input', (e) => { if (!e.target.matches || !e.target.matches('[data-ck-in]')) return; Q.t = e.target.value; clearTimeout(typing); typing = setTimeout(() => { const n = document.getElementById('ck-found'); if (n && S()) n.innerHTML = found(); }, 220); });
+  // плитка на других экранах: «Клуб → Матчи» и главная
+  function tile() { const s = Store.d.cc && Store.d.cc.v === 2 ? Store.d.cc : null; return `<button class="cm-tile" data-fm-tab="career"><img src="img/fcm/poster-mgr.webp?v=1" alt="">${crest(s ? s.club : 'Черноморец', 52)}<span><b>Карьера тренера</b><small>${s ? `${esc(s.club)} · сезон ${s.season}` : 'Любой клуб из шести лиг'}</small></span><i>${s ? 'Играть' : 'Начать'}</i></button>`; }
+  return { open: show, close: hide, back, tile, footballResult, footballExit, crest, get isOpen() { return isOpen; }, get live() { return LV; }, paint };
 })();

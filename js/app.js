@@ -645,10 +645,10 @@ const App = (() => {
       document.body.classList.toggle('in-runner', id === 'runner' || id === 'football');
       $('#tabbar').hidden = !(id === 'hub' || id === 'profile' || id === 'shop' || id === 'board' || id === 'achievements' || id === 'rewards');
       tabs();
-      try { if (TG && TG.BackButton) id === 'hub' ? TG.BackButton.hide() : TG.BackButton.show(); } catch (e) { /* не в Telegram */ }
+      try { if (TG && TG.BackButton) id === 'hub' && !(typeof CMode !== 'undefined' && CMode.isOpen) ? TG.BackButton.hide() : TG.BackButton.show(); } catch (e) { /* не в Telegram */ }
     };
     try {
-      if (TG && TG.BackButton) TG.BackButton.onClick(() => (typeof Social !== 'undefined' && Social.layerOpen && Social.layerOpen() ? Social.closeLayer() : Screens.current === 'football' ? footballBack() : Screens.current === 'pass-game' ? Pass.openLevels() : home()));
+      if (TG && TG.BackButton) TG.BackButton.onClick(() => (typeof Social !== 'undefined' && Social.layerOpen && Social.layerOpen() ? Social.closeLayer() : Screens.current === 'hub' && typeof CMode !== 'undefined' && CMode.back() ? 0 : Screens.current === 'football' ? footballBack() : Screens.current === 'pass-game' ? Pass.openLevels() : home()));
     } catch (e) { /* не в Telegram */ }
     // Ссылка вида ...#pass открывает игру сразу
     let h = location.hash.replace('#', '');

@@ -931,12 +931,13 @@ const FCM = (() => {
   let root = null;
   function render() {
     if (!root || !on()) return;
+    if (tab === 'career') { tab = 'match'; if (typeof CMode !== 'undefined') CMode.open(); } // карьера — отдельный режим поверх меню (js/careermode.js)
     if (tab === 'store' && sub.store === 'market') { sub.store = 'top'; tab = 'market'; }
     if (tab === 'market' && !ECON.market.on) tab = 'coll'; // торговля выключена — старые ссылки ведут в коллекцию
     if (tab === 'play' && typeof Division !== 'undefined' && Division.S().last && !Division.S().last.seen) tab = 'div'; // после матча дивизиона — сразу итог
     park();
     if (tab === 'team' && root && root.dataset.view !== 'team') { focusI = -1; swapI = -1; } // 23.11: вход в «Команду» — всегда весь состав (камера тоже на общем виде)
-    const body = HOST[tab] ? `<div class="fm-host fm-host-${tab}"></div>` : { play, team, match, story: () => Story.view(), career: () => CMode.render(), events, quests, store, coll, modes, div: divView, league: leagueView, market: () => Market.render() }[tab]();
+    const body = HOST[tab] ? `<div class="fm-host fm-host-${tab}"></div>` : { play, team, match, story: () => Story.view(), events, quests, store, coll, modes, div: divView, league: leagueView, market: () => Market.render() }[tab]();
     const entering = tab === 'team' && root.dataset.view !== 'team';
     root.dataset.view = tab;
     const oldTrk = root.querySelector('.ps2-track'), keepX = oldTrk && root.dataset.view === tab ? oldTrk.scrollLeft : null;
@@ -998,7 +999,7 @@ const FCM = (() => {
     document.body.appendChild(root);
     document.body.classList.toggle('fcm-on', on());
     const land = { matches: true }; // 19.12: новый вид и стоя
-    const shown = () => on() && land.matches && (!document.body.dataset.scr || document.body.dataset.scr === 'hub') && !(typeof Modal !== 'undefined' && Modal.isOpen);
+    const shown = () => on() && land.matches && !document.body.classList.contains('ck-on') && (!document.body.dataset.scr || document.body.dataset.scr === 'hub') && !(typeof Modal !== 'undefined' && Modal.isOpen);
     if (typeof Arena3D !== 'undefined') Arena3D.backdrop(bgHost, shown).then((b) => {
       if (b) { bg3 = b; b.view(tab, true); document.body.classList.add('fm3d'); render(); }
       window.__fm3d = true; dispatchEvent(new Event('fm3d')); // экран загрузки ждёт стадион (index.html, Boot)
@@ -1016,7 +1017,6 @@ const FCM = (() => {
     root.addEventListener('click', (e) => {
       if (typeof Story !== 'undefined' && Story.click(e, render)) return;
       { const gx = e.target.closest('[data-gx]'); if (gx) { Sound.play('tap'); const n = root.querySelector('#gx-' + gx.dataset.gx), m = root.querySelector('.fm-main'); if (n && m) m.scrollTo({ top: n.offsetTop - 6, behavior: 'smooth' }); return; } }
-      if (tab === 'career' && CMode.click(e, render)) { e.stopPropagation(); return; }
       if (tab === 'market' && Market.click(e)) return;
       if (tab === 'events' && sub.events === 'car' && typeof ClubPath !== 'undefined' && ClubPath.click(e, carGo, render)) return;
       if (e.target.closest('[data-fm-hback]')) { Sound.play('tap'); if (tab === 'sbc') { const b = document.getElementById('sbc-back'); if (b) b.click(); return; } tab = tab === 'myclub' ? 'play' : 'play'; Screens.current = 'hub'; return render(); }
