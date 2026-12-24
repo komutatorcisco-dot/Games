@@ -1,0 +1,105 @@
+// Матч карьеры на плоском поле: мы атакуем вверх. Команды держат строй, прессингуют, отдают пас открытому, теряют и отбирают мяч;
+// событие минуты (гол, сейв, мимо) разыгрывается до конца, и только потом меняется счёт. Правил карьеры здесь нет.
+// Логика отдельно от рисования: CareerPitch(null, o) работает без экрана (tests/career-pitch.test.js).
+// o: { form(), kits: [[цвет, второй] ×2], num(сторона, i), name(сторона, i), idx(id), hold(): 0 играем, 1 стоим, 2 не видно, sp(), push(), edge: 0…1 }
+'use strict';
+const CareerPitch = (cv, o, rnd = Math.random) => {
+  const W = 68, H = 105, cl = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const form = (f) => { const L = [[4, 50]]; f.split('-').map(Number).forEach((n, l) => { for (let i = 0; i < n; i++) { const d = Math.abs(i - (n - 1) / 2); L.push([[25, 47, 69][l] + (l === 0 && d > 1 ? 5 : l === 2 && d < 0.6 ? 3 : 0), 50 + (i - (n - 1) / 2) * (n > 4 ? 19 : n > 3 ? 24 : 29)]); } }); return L; };
+  // свои метры: a — от своих ворот вперёд, x — слева направо глазами команды
+  const up = (sd, a) => (sd ? H - a : a), side = (sd, x) => (sd ? W - x : x);
+  const P = [o.form(), '4-3-3'].map((f, sd) => form(f).map(([a, b], i) => ({ sd, i, a: a * 1.05, b: b / 100 * W, x: side(sd, b / 100 * W), y: up(sd, Math.min(50, a * 0.72)), vx: 0, vy: 0, go: null, rx: 0, ry: 0, rt: 0 })));
+  const B = { x: W / 2, y: H / 2, z: 0, h: P[0][Math.min(10, 9)], f: null, t0: 0, next: 900, free: 0 }, st = { pass: 0, lost: 0, poss: [0, 0] };
+  let T = 0, seq = [], mode = 'kick', kt = 900, ks = 0, cele = null, net = 0, netT = -1e9, pc = null;
+  const prog = (sd, y) => (sd ? H - y : y), after = (ms, fn) => seq.push([T + ms, fn]), foes = (p) => P[1 - p.sd];
+  const near = (L, q, skip = () => false) => { let m = null, d = 1e9; L.forEach((p) => { if (skip(p)) return; const k = dist(p, q); if (k < d) { d = k; m = p; } }); return [m, d]; };
+  // насколько линия паса закрыта: ближайший соперник к отрезку
+  const lane = (a, b, L) => { let m = null, d = 1e9; const dx = b.x - a.x, dy = b.y - a.y, n = dx * dx + dy * dy || 1; L.forEach((p) => { const u = ((p.x - a.x) * dx + (p.y - a.y) * dy) / n; if (u < 0.12 || u > 0.97) return; const k = Math.hypot(a.x + dx * u - p.x, a.y + dy * u - p.y); if (k < d) { d = k; m = p; } }); return [m, d]; };
+  const fly = (to, ms, z, end) => { B.f = { x: B.x, y: B.y, z0: B.z, t: T, ms: Math.max(90, ms), z, to, end }; };
+  const take = (p, wait = 0) => { B.h = p; B.f = null; B.t0 = T; B.free = 0; B.next = T + wait + 500 + rnd() * 900; };
+  const pass = (p, ms, cb) => { const d = dist(B, p); st.pass++; B.to = p; fly(() => [p.x, p.y], ms || 170 + d * 21, d > 26 ? d * 0.07 : 0, () => { take(p); cb && cb(); }); };
+  // кому отдать: вперёд, свободному, по открытой линии. Хорошего варианта нет — назад или в сторону
+  function choose(p) {
+    const F = foes(p), deep = prog(p.sd, p.y) > 80; let best = null, bs = -1e9; P[p.sd].forEach((q) => { if (q === p || (!q.i && prog(p.sd, p.y) > 34)) return; const d = dist(p, q); if (d < 5 || d > 46) return; const g = prog(p.sd, q.y) - prog(p.sd, p.y), open = near(F, q)[1], ln = lane(p, q, F)[1], v = (deep ? -g : cl(g, -14, 20)) * 0.5 - Math.abs(d - 15) * 0.32 + Math.min(open, 10) * 1.3 - (ln < 2.4 ? 13 : ln < 4 ? 4 : 0) + rnd() * 7; if (v > bs) { bs = v; best = q; } }); return best;
+  }
+  function decide(p) {
+    const q = choose(p); if (!q) return; const [c, d] = lane(p, q, foes(p)), risk = p.sd ? o.edge : 1 - o.edge; if (c && c.i && d < 2.4 && rnd() < risk * risk * 2.2) { st.lost++; c.go = null; pass(c, 0); st.pass--; return; } pass(q);
+  }
+  const kick = (sd) => { seq = []; cele = null; pc = null; mode = 'kick'; ks = sd; kt = T + 1300; P.flat().forEach((p) => { p.go = null; }); B.f = null; B.h = null; B.x = W / 2; B.y = H / 2; B.z = 0; };
+  const open = () => { mode = 'play'; cele = null; pc = null; P.flat().forEach((p) => { p.go = null; }); };
+  // удар: мяч и вратарь приходят в одну точку при сейве, при голе вратарь не успевает
+  function strike(e, p, ms) {
+    const g = P[1 - p.sd][0], s = rnd() < 0.5 ? -1 : 1, goal = e.k === 'goal', save = e.k === 'save', gy = up(p.sd, H), d = p.sd ? -1 : 1, tx = W / 2 + s * (goal ? 1.6 + rnd() * 1.5 : save ? 0.6 + rnd() * 2 : 5.4 + rnd() * 3), ty = save ? gy - d * 2.2 : gy + d * (goal ? 1.7 : 2.6);
+    g.go = goal ? [W / 2 + (rnd() < 0.45 ? -s : s) * 1.4, gy - d * 1.6, 16] : [save ? tx : W / 2 + s * 3, gy - d * 2, 30]; B.next = 1e12; fly(() => [tx, ty], ms, e.st === 1 ? 2.2 : 0.7, () => {
+      if (goal) { net = p.sd ? 2 : 1; netT = T; cele = p; B.h = null; const cx = p.x < W / 2 ? 7 : W - 7, cy = gy - d * 8; p.go = [cx, cy, 17]; P[p.sd].forEach((q, n) => { if (n && q !== p && dist(q, p) < 48) q.go = [cx + (cx < W / 2 ? 1 : -1) * (5 + (n % 3) * 5.4), cy - d * ((n % 4) - 1) * 5.4, 15]; }); }
+      else if (save) { take(g, 700); } else { B.h = null; B.free = 1; }
+    });
+  }
+  // событие минуты: мяч у нужной команды, фланг или центр, передача под удар, удар. D — сколько есть до смены счёта
+  function play(ev, D) {
+    const e = ev[ev.length - 1]; if (!e) return; D *= Math.sqrt(o.sp()); seq = []; open(); const sd = e.side, L = P[sd], id = (v) => { const n = v && !sd ? o.idx(v) : -1; return n > 0 && n < 11 ? L[n] : null; }, far = (q) => H - prog(sd, q.y), pool = L.slice(1).sort((a, b) => far(a) - far(b)), sh = id(e.who) || pool[Math.floor(rnd() * 3)]; let as = id(e.as); if (!as || as === sh) as = pool.filter((q) => q !== sh).slice(0, 5).sort((a, b) => dist(a, B) - dist(b, B))[0];
+    const s = as.x < W / 2 ? -1 : 1, gy = (m) => up(sd, H - m), run = (q, x, y, ms) => { q.go = [x, y, cl(Math.hypot(q.x - x, q.y - y) / (ms / 1000) * 1.25, 11, 34)]; }; B.next = 1e12; run(as, W / 2 + s * (13 + rnd() * 9), gy(17 + rnd() * 8), D * 0.44); run(sh, W / 2 - s * (1 + rnd() * 6), gy(10 + rnd() * 6), D * 0.62); pool.filter((q) => q !== as && q !== sh).slice(0, 2).forEach((q, n) => run(q, W / 2 + (n ? 9 : -9), gy(16 + n * 6), D * 0.7));
+    if (B.h !== as) pass(as, Math.min(D * 0.22, 220 + dist(B, as) * 20), () => { B.next = 1e12; }); after(D * 0.44, () => { B.f = null; B.h = as; pass(sh, D * 0.17, () => { B.next = 1e12; }); }); after(D * 0.65, () => { B.f = null; B.h = sh; sh.go = null; strike(e, sh, D * 0.16); }); after(D * 0.86 + (e.k === 'goal' ? 1500 : 500) * Math.sqrt(o.sp()), () => (e.k === 'goal' ? kick(1 - sd) : e.k === 'save' ? open() : goalKick(1 - sd)));
+  }
+  const goalKick = (sd) => { open(); const g = P[sd][0]; B.x = W / 2; B.y = up(sd, 5); B.z = 0; g.x = W / 2; g.y = up(sd, 4); take(g, 300); };
+  // стандарт: мяч стоит, стенка собралась, ждём, кого назовёт тренер
+  function piece(pen, id) {
+    seq = []; open(); mode = 'piece'; const s = rnd() < 0.5 ? -1 : 1, x = pen ? W / 2 : W / 2 + s * (4 + rnd() * 9), y = H - (pen ? 11 : 24), gx = W / 2 - x, gy = H - y, n = Math.hypot(gx, gy), ux = gx / n, uy = gy / n, p = P[0][Math.max(1, o.idx(id))]; pc = { x, y, ux, uy, pen, p }; B.h = null; B.f = null; Object.assign(B, { x, y, z: 0 });
+    P.forEach((L, sd) => L.forEach((q, i) => { const k = (i * 7) % 5, w = i % 2 ? 1 : -1; q.go = !i ? [W / 2, sd ? H - 1.5 : 8, 26] : i > 1 && i < 4 && !sd ? [w * 9 + W / 2, 52, 26] : pen ? [W / 2 + w * (7 + k * 5), H - 21 - ((i + sd) % 3) * 6, 26] : [W / 2 + w * (9 + k * 4.4) + sd * 2, H - 7 - ((i * 3 + sd * 2) % 5) * 5.5, 26]; })); if (!pen) [2, 3, 6, 7].forEach((i, k) => { P[1][i].go = [x + ux * 9.2 - uy * (k - 1.5) * 5.6, y + uy * 9.2 + ux * (k - 1.5) * 5.6, 28]; }); P[0].forEach((q) => { if (q !== p && q.i && Math.hypot(q.go[0] - x, q.go[1] - y) < 11) q.go = [q.go[0], y - 14, 26]; }); p.go = [x - ux * 5, y - uy * 5, 28];
+  }
+  function shoot(e, D) {
+    D *= Math.sqrt(o.sp()); const id = Math.max(1, o.idx(e.who)), p = P[0][id]; if (!pc) piece(e.st === 2, e.who); const Z = pc, q = Z.p; if (q !== p) { q.go = p.go; Z.p = p; } p.go = [Z.x - Z.ux * 5, Z.y - Z.uy * 5, 40]; after(D * 0.32, () => { p.go = [Z.x - Z.ux * 1.2, Z.y - Z.uy * 1.2, 24]; }); after(D * 0.62, () => { strike(e, p, D * 0.2); }); after(D * 0.86 + (e.k === 'goal' ? 1500 : 500) * Math.sqrt(o.sp()), () => (e.k === 'goal' ? kick(1) : e.k === 'save' ? open() : goalKick(1)));
+  }
+  function step(dt) {
+    const q = Math.sqrt(o.sp()); T += dt * 1000 * q; const due = seq.filter((x) => T >= x[0]); if (due.length) { seq = seq.filter((x) => T < x[0]); due.forEach((x) => x[1]()); }
+    const own = B.f && B.to && mode === 'play' && !cele ? B.to.sd : B.h ? B.h.sd : ks; if (mode === 'play') st.poss[own] += dt;
+    if (mode === 'kick' && T > kt) { mode = 'play'; const p = P[ks][ks ? 6 : Math.min(6, 10)]; B.h = p; take(p, 0); B.next = T + 250; }
+    P.forEach((L, sd) => {
+      const at = own === sd, pr = prog(sd, B.y), bx = side(sd, B.x), push = sd ? 0 : (o.push() || 0) * 0.9, D1 = !at && mode === 'play' && !cele ? L.filter((p) => p.i).sort((a, b) => dist(a, B) - dist(b, B)) : [], last = prog(sd, foes(L[0]).filter((p) => p.i).reduce((m, p) => (prog(sd, p.y) > prog(sd, m) ? p.y : m), up(sd, 0)));
+      L.forEach((p) => {
+        if (T > p.rt) { p.rt = T + 1100 + rnd() * 1500; const f = p.a > 40; p.rx = (rnd() - 0.5) * (at ? 13 : 5); p.ry = at ? (f ? -4 + rnd() * 15 : -3 + rnd() * 6) : (rnd() - 0.5) * 4; }
+        let x, a, mx = 12; if (p.go) { const [gx, gy, m] = p.go; return steer(p, gx, gy, m * q, dt); }
+        if (!p.i) { x = W / 2 + (bx - W / 2) * 0.2; a = at ? 6 + pr * 0.12 : 3 + pr * 0.05; mx = 9; }
+        else if (mode === 'kick') { a = Math.min(p.a * 0.72, sd === ks && p.i === 6 ? 51.5 : 47); x = p.i === 6 && sd === ks ? W / 2 : p.b; mx = 20; }
+        else if (p === B.h && !B.f) { const [n, d] = near(foes(p), p, (k) => !k.i); a = pr + (pr > 84 ? -3 : 8); x = bx + (n && d < 6 ? (side(sd, p.x) > side(sd, n.x) ? 5 : -5) : (p.b - bx) * 0.15); mx = d < 4 ? 9 : 11; }
+        else if (at) { a = cl(p.a + (pr - 50) * 0.55 + 5 + push + p.ry, 14, Math.max(52, Math.min(100, last - 0.5))); x = W / 2 + (p.b - W / 2) * 1.08 + (bx - W / 2) * 0.14 + p.rx; }
+        else if (p === D1[0]) { a = Math.max(2, pr - 0.6); x = bx; mx = 14.5; } else if (p === D1[1]) { a = Math.max(4, pr - 7); x = bx + (W / 2 - bx) * 0.25; mx = 13; }
+        else { a = cl(p.a + (pr - 55) * 0.6 - 6 + push * 0.7 + p.ry, 9, 74); x = W / 2 + (p.b - W / 2) * 0.76 + (bx - W / 2) * 0.36 + p.rx; const [m, d] = near(foes(p), p, (k) => !k.i); if (m && d < 9) { x += (side(sd, m.x) - x) * 0.45; a = Math.min(a, prog(sd, m.y) - 1 + 4); } }
+        steer(p, side(sd, cl(x, 2, W - 2)), up(sd, cl(a, 1.5, H - 2)), mx * q, dt);
+      });
+    });
+    const A = P.flat(); for (let i = 0; i < 22; i++) for (let j = i + 1; j < 22; j++) { const a = A[i], b = A[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, m = a === B.h || b === B.h ? 3.8 : cele ? 5.4 : a.sd === b.sd ? 6.6 : 5.4; if (d < m) { const k = (m - d) / d * Math.min(1, dt * 10) * 0.5; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; } }
+    if (B.f) { const f = B.f, u = Math.min(1, (T - f.t) / f.ms), [x, y] = f.to(), e = u * (1.25 - 0.25 * u); B.x = f.x + (x - f.x) * Math.min(1, e); B.y = f.y + (y - f.y) * Math.min(1, e); B.z = Math.sin(u * Math.PI) * f.z; if (u >= 1) { B.f = null; B.z = 0; f.end && f.end(); } }
+    else if (B.h && mode === 'play') {
+      const p = B.h, v = Math.hypot(p.vx, p.vy), k = Math.min(1, dt * 16), d0 = p.sd ? -1 : 1; B.x += (p.x + (v > 1 ? p.vx / v : 0) * 2 - B.x) * k; B.y += (p.y + (v > 1 ? p.vy / v : d0) * 2 - B.y) * k;
+      if (!seq.length && T > B.t0 + 420) { const [n, d] = near(foes(p), p, (z) => !z.i), risk = p.sd ? o.edge : 1 - o.edge; if (p.i && d < 4.5 && rnd() < dt * q * risk * risk * 3.6) { st.lost++; take(n); } else if (T > B.next || (p.i && d < 4.8 && rnd() < dt * q * 2.6)) { if (prog(p.sd, p.y) > 82 && rnd() < 0.45) { st.lost++; const g = foes(p)[0]; pass(g, 0, () => { B.next = T + 900; }); } else decide(p); if (!B.f) B.next = T + 400; } }
+    }
+  }
+  function steer(p, x, y, mx, dt) { const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1, s = Math.min(mx, d * 2.6), k = Math.min(1, dt * 5.5); p.vx += (dx / d * s - p.vx) * k; p.vy += (dy / d * s - p.vy) * k; p.x += p.vx * dt; p.y += p.vy * dt; }
+  const api = { play, piece, shoot, step, st, P, B, get T() { return T; }, get mode() { return mode; }, get busy() { return seq.length; }, sync: () => { form(o.form()).forEach(([a, b], i) => { P[0][i].a = a * 1.05; P[0][i].b = b / 100 * W; }); sp = {}; }, stop() { dead = 1; cancelAnimationFrame(raf); } };
+  let dead = 0, raf = 0, last = 0, sp = {}, bg = null, w = 0, h = 0, k = 1, z0 = 1; if (!cv) return api;
+
+  // ---------- рисование: поле и фишки заготовлены заранее, в кадре только переставляем картинки ----------
+  const x = cv.getContext('2d'), px = 9, py = 17, X = (v) => px + v / W * (w - px * 2), Y = (v) => h - py - v / H * (h - py * 2), dark = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11 < 150; }, FN = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const layer = (a, b, f) => { const c = document.createElement('canvas'); c.width = Math.round(a * k); c.height = Math.round(b * k); const g = c.getContext('2d'); g.scale(k, k); f(g); return c; };
+  function field() {
+    return layer(w, h, (g) => { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#2b8146' : '#318c4d'; g.fillRect(0, Y(H * (i + 1) / 12) - (i === 11 ? py : 0), w, (h - py * 2) / 12 + py + 1); } g.strokeStyle = 'rgba(255,255,255,.62)'; g.lineWidth = 1.6; const R = (a, b, c, d) => g.strokeRect(X(a), Y(d), X(c) - X(a), Y(b) - Y(d)), m = (w - px * 2) / W; R(0, 0, W, H); g.beginPath(); g.moveTo(X(0), Y(H / 2)); g.lineTo(X(W), Y(H / 2)); g.stroke(); g.beginPath(); g.arc(X(W / 2), Y(H / 2), 9.15 * m, 0, 7); g.stroke(); g.fillStyle = 'rgba(255,255,255,.62)'; [H / 2, 11, H - 11].forEach((v) => { g.beginPath(); g.arc(X(W / 2), Y(v), 2, 0, 7); g.fill(); }); [[0, 16.5, 5.5], [H, H - 16.5, H - 5.5]].forEach(([a, b, c]) => { R(13.8, Math.min(a, b), W - 13.8, Math.max(a, b)); R(24.8, Math.min(a, c), W - 24.8, Math.max(a, c)); }); });
+  }
+  const goalAt = (y0, d, amp) => { const a = X(W / 2 - 5), b = X(W / 2 + 5), y1 = y0 + d * (12 + amp); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1; x.beginPath(); for (let i = 1; i < 8; i++) { const v = a + (b - a) * i / 8; x.moveTo(v, y0); x.quadraticCurveTo(v, y1 - d * 3, v + (W / 2 > 0 ? 0 : 0), y1); } for (const u of [0.35, 0.7]) { x.moveTo(a, y0 + (y1 - y0) * u); x.lineTo(b, y0 + (y1 - y0) * u); } x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 2.6; x.beginPath(); x.moveTo(a, y1); x.lineTo(a, y0); x.moveTo(b, y1); x.lineTo(b, y0); x.moveTo(a, y1); x.quadraticCurveTo((a + b) / 2, y1 + d * amp * 1.6, b, y1); x.stroke(); };
+  function chip(p) {
+    const n = p.i ? o.num(p.sd, p.i) : 1, key = `${p.sd}|${p.i ? 1 : 0}|${n}`; if (sp[key]) return sp[key]; const c = p.i ? o.kits[p.sd][0] : p.sd ? '#ff9130' : '#ffd23c', r = 10.5; return sp[key] = layer(30, 32, (g) => { g.fillStyle = 'rgba(0,20,8,.3)'; g.beginPath(); g.ellipse(15, 18.5, r, r * 0.95, 0, 0, 7); g.fill(); g.fillStyle = c; g.strokeStyle = p.i ? (dark(c) ? '#ffffff' : o.kits[p.sd][1]) : '#20262b'; g.lineWidth = 2; g.beginPath(); g.arc(15, 15, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = dark(c) ? '#fff' : '#14191d'; g.font = `800 ${z0 < 0.95 ? 13.5 : 12}px ${FN}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 15, 15.7); });
+  }
+  let tail = [];
+  function draw(now) {
+    if (dead || !cv.isConnected) return; raf = requestAnimationFrame(draw); const hold = o.hold(); if (document.hidden || hold === 2) { last = now; return; } const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; const cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;
+    if (cw !== w || ch !== h) { w = cw; h = ch; k = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(w * k); cv.height = Math.round(h * k); z0 = cl(h / 380, 0.78, 1); bg = field(); sp = {}; } if (!hold || seq.length || mode !== 'play') step(dt); else P.flat().forEach((p) => steer(p, p.x, p.y, 0, dt));
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(bg, 0, 0); x.setTransform(k, 0, 0, k, 0, 0); const wob = (i) => (net === i && T - netT < 700 ? Math.max(0, Math.sin((T - netT) / 90) * (1 - (T - netT) / 700)) * 5 + 2 : 0); goalAt(Y(H), -1, wob(1)); goalAt(Y(0), 1, wob(2));
+    const hp = B.f ? null : cele || (pc && mode === 'piece' ? pc.p : B.h); if (hp) { x.strokeStyle = hp.sd ? 'rgba(255,255,255,.9)' : '#c6ff3d'; x.lineWidth = 3; x.beginPath(); x.arc(X(hp.x), Y(hp.y), 14.5 * z0, 0, 7); x.stroke(); }
+    P.flat().sort((a, b) => b.y - a.y).forEach((p) => { const c = chip(p), j = cele && p.sd === cele.sd && p.go && Math.hypot(p.vx, p.vy) < 3 ? Math.abs(Math.sin(now / 150 + p.i)) * 6 : 0; x.drawImage(c, X(p.x) - 15 * z0, Y(p.y) - 15 * z0 - j, 30 * z0, 32 * z0); });
+    tail.push([B.x, B.y]); if (tail.length > 9) tail.shift(); if (B.f) { x.lineCap = 'round'; for (let i = 1; i < tail.length; i++) { x.strokeStyle = `rgba(255,255,255,${i / tail.length * 0.5})`; x.lineWidth = i / tail.length * 5; x.beginPath(); x.moveTo(X(tail[i - 1][0]), Y(tail[i - 1][1])); x.lineTo(X(tail[i][0]), Y(tail[i][1])); x.stroke(); } }
+    const bx = X(B.x), by = Y(B.y), r = 5 + B.z * 0.9; x.fillStyle = 'rgba(0,20,8,.35)'; x.beginPath(); x.ellipse(bx + B.z * 2, by + 3 + B.z * 3, r, r * 0.7, 0, 0, 7); x.fill(); x.fillStyle = '#fff'; x.strokeStyle = '#101614'; x.lineWidth = 1.6; x.beginPath(); x.arc(bx, by - B.z * 2, r, 0, 7); x.fill(); x.stroke();
+    const nm = hp && o.name(hp.sd, hp.i); if (nm) { x.font = `700 13px ${FN}`; const tw = x.measureText(nm).width + 14, tx = cl(X(hp.x) - tw / 2, 3, w - tw - 3), dn = hp.sd ? Y(hp.y) - 38 < 3 : Y(hp.y) + 38 < h, ty = dn ? Y(hp.y) + 17 : Y(hp.y) - 38; /* подпись с другой стороны от мяча */ x.fillStyle = hp.sd ? 'rgba(255,255,255,.9)' : 'rgba(9,20,15,.8)'; x.beginPath(); if (x.roundRect) x.roundRect(tx, ty, tw, 20, 7); else x.rect(tx, ty, tw, 20); x.fill(); x.fillStyle = hp.sd ? '#11181c' : '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(nm, tx + tw / 2, ty + 10.5); }
+  }
+  raf = requestAnimationFrame((t) => { last = t; draw(t); }); return api;
+};
+if (typeof module !== 'undefined') module.exports = CareerPitch;
