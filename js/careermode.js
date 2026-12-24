@@ -313,11 +313,12 @@ const CMode = (() => {
   }
   const TX = { save: ['Вратарь соперника спасает! Бил', 'Наш вратарь тащит!'], miss: ['Мимо! Бил', 'Соперник бьёт мимо'] };
   function reveal(ev) { const { s, o } = LV; ev.forEach((e) => { const p = e.who && E.by(s, e.who), as = e.as && E.by(s, e.as); LV.sh[e.side]++; if (e.k === 'goal') { LV.shown[e.side]++; LV.feed.unshift([e.min, e.side ? `Гол. ${o.t} забивает` : `ГОЛ! ${p ? p.t : s.club}${e.st ? (e.st === 2 ? ', с пенальти' : ', со штрафного') : as ? `, пас: ${sur(as.t)}` : ''}`, e.side ? 'bad' : 'gl']); LV.flash = e.side ? 'bad' : 'goal'; LV.gl = { p, as, t: o.t }; Sound.play(e.side ? 'bad' : 'goal'); if (!e.side) haptic('ok'); } else LV.feed.unshift([e.min, e.side ? TX[e.k][1] : `${TX[e.k][0]} ${p ? sur(p.t) : ''}`, e.side ? 'opp' : 'our']); }); LV.feed.length = Math.min(LV.feed.length, 12); }
-  function after(was) { const { L, s } = LV; if (was < 45 && L.min >= 45) { LV.half = true; LV.feed.unshift([45, 'Перерыв', 'i']); } if (L.min >= 90) { LV.over = true; LV.feed.unshift([90, 'Матч окончен', 'i']); Sound.play('whistle'); } s.lv = { L, feed: LV.feed.slice(0, 8) }; if (LV.half || LV.over || L.min % 15 === 0) save(); }
+  function after(was) { const { L, s } = LV; if (was < 45 && L.min >= 45) { LV.half = true; if (LV.pitch) LV.pitch.kick(1); LV.feed.unshift([45, 'Перерыв', 'i']); } if (L.min >= 90) { LV.over = true; LV.feed.unshift([90, 'Матч окончен', 'i']); Sound.play('whistle'); } s.lv = { L, feed: LV.feed.slice(0, 8) }; if (LV.half || LV.over || L.min % 15 === 0) save(); }
   const hx = (h) => (h.length < 7 ? '#ffffff' : h.slice(0, 7));
   function loop() {
     if (!LV) return; clearTimeout(LV.t); LV.shown = LV.shown || LV.L.sc.slice(); if (LV.half || LV.over || LV.piece || sheet || document.hidden || Screens.current !== 'hub') { LV.wait = 1; return; } LV.wait = 0;
     const V = LV; if (V.L.sp && V.L.min >= V.L.sp) { V.piece = E.takers(V.s, V.L, V.o)[0].i; if (V.pitch) V.pitch.piece(V.L.pen, V.piece); Sound.play('whistle'); haptic('ok'); return drawLive(); }
+    if (V.pitch && !V.pitch.ready && (V.w = (V.w | 0) + 1) < 70) { V.t = setTimeout(loop, 100); return; } V.w = 0; // команды ещё возвращаются в центр
     const was = V.L.min, gap = Math.abs(V.shown[0] - V.shown[1]), ev = E.tick(V.s, V.L, V.o), D = ev.length && !ev.some((e) => e.k === 'goal') && gap > 2 && V.sp < 3 ? 2000 : 3000; /* исход ясен — моменты короче; концовка при равной игре — минуты дольше */ show1(ev, was, (ev.length ? D : was >= 80 && gap < 2 ? 480 : 300) / V.sp); if (V.pitch) V.pitch.play(ev, D / V.sp);
   }
   // показать минуту: сначала розыгрыш на поле, потом меняются счёт и лента

@@ -10,7 +10,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   const up = (sd, a) => (sd ? H - a : a), side = (sd, x) => (sd ? W - x : x);
   const P = [o.form(), '4-3-3'].map((f, sd) => form(f).map(([a, b], i) => ({ sd, i, a: a * 1.05, b: b / 100 * W, x: side(sd, b / 100 * W), y: up(sd, Math.min(50, a * 0.72)), vx: 0, vy: 0, go: null, rx: 0, ry: 0, rt: 0, st: 0, sb: 4 })));
   const B = { x: W / 2, y: H / 2, z: 0, h: P[0][Math.min(10, 9)], f: null, t0: 0, next: 900, free: 0 }, st = { pass: 0, lost: 0, poss: [0, 0] };
-  const tac = (sd) => (o.tac ? o.tac(sd) : ''); let was = -1, swT = -1e9, T = 0, seq = [], mode = 'kick', kt = 900, ks = 0, cele = null, net = 0, netT = -1e9, pc = null;
+  const tac = (sd) => (o.tac ? o.tac(sd) : ''); let calm0 = 0, was = -1, swT = -1e9, T = 0, seq = [], mode = 'kick', kt = 500, kr = 0, ks = 0, cele = null, net = 0, netT = -1e9, pc = null;
   const prog = (sd, y) => (sd ? H - y : y), after = (ms, fn) => seq.push([T + ms, fn]), foes = (p) => P[1 - p.sd];
   const near = (L, q, skip = () => false) => { let m = null, d = 1e9; L.forEach((p) => { if (skip(p)) return; const k = dist(p, q); if (k < d) { d = k; m = p; } }); return [m, d]; };
   // насколько линия паса закрыта: ближайший соперник к отрезку
@@ -25,7 +25,10 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   function decide(p) {
     const q = choose(p); if (!q) return; const [c, d] = lane(p, q, foes(p)), risk = p.sd ? o.edge : 1 - o.edge; if (c && c.i && d < 2.4 && rnd() < risk * risk * 2.2) { st.lost++; c.go = null; pass(c, 0); st.pass--; return; } pass(q);
   }
-  const kick = (sd) => { seq = []; cele = null; pc = null; mode = 'kick'; ks = sd; kt = T + 1300; P.flat().forEach((p) => { p.go = null; }); B.f = null; B.h = null; B.x = W / 2; B.y = H / 2; B.z = 0; };
+  // розыгрыш с центра: мяч возвращают в центр, все бегут на свою половину, свисток только когда обе команды на местах
+  const kick = (sd) => { seq = []; cele = null; pc = null; mode = 'kick'; ks = sd; kt = T + 700; kr = 0; P.flat().forEach((p) => { p.go = null; }); B.f = null; B.h = null; B.z = 0; if (Math.hypot(B.x - W / 2, B.y - H / 2) > 1) fly(() => [W / 2, H / 2], 1300, 3, () => {}); };
+  const spot = (p) => (p.sd === ks && p.i === 10 ? [W / 2 - 1.5, 51.6] : p.sd === ks && p.i === 9 ? [W / 2 + 6, 50.5] : [W / 2 + (p.b - W / 2) * 0.94, Math.min(p.a * 0.64, p.sd !== ks && Math.abs(p.b - W / 2) < 9 ? 42 : 48)]);
+  const cb = (p) => p.i && p.a < 29, df = (p) => p.i && p.a < 40;
   const open = () => { mode = 'play'; cele = null; pc = null; P.flat().forEach((p) => { p.go = null; }); };
   // удар: мяч и вратарь приходят в одну точку при сейве, при голе вратарь не успевает
   function strike(e, p, ms) {
@@ -60,19 +63,22 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   function step(dt) {
     const q = Math.sqrt(o.sp()); T += dt * 1000 * q; const due = seq.filter((x) => T >= x[0]); if (due.length) { seq = seq.filter((x) => T < x[0]); due.forEach((x) => x[1]()); }
     const own = B.f && B.to && mode === 'play' && !cele ? B.to.sd : B.h ? B.h.sd : ks; if (mode === 'play') st.poss[own] += dt;
-    if (mode === 'kick' && T > kt) { mode = 'play'; const p = P[ks][ks ? 6 : Math.min(6, 10)]; B.h = p; take(p, 0); B.next = T + 250; }
+    if (mode === 'kick' && T > kt && !B.f && !(o.hold && o.hold())) {
+      if (!kr && (T > kt + 5200 || P.flat().every((p) => { const [x, a] = spot(p); return !p.i || Math.hypot(side(p.sd, x) - p.x, up(p.sd, a) - p.y) < 3; }))) kr = T + 350;
+      if (kr && T > kr) { mode = 'play'; was = ks; swT = -1e9; const k1 = P[ks][10], m = P[ks].filter((p) => p.a > 40 && p.a < 60).sort((a, b) => dist(a, k1) - dist(b, k1))[0] || P[ks][6]; B.h = k1; pass(m, 480, () => { B.next = T + 1100; calm0 = T + 1300; }); }
+    }
     if (own !== was) { was = own; swT = T; }
     P.forEach((L, sd) => {
-      const tc = tac(sd), br = tc === 'c' && own === sd && T - swT < 4500, deep = tc === 'p' ? 8 : tc === 'c' ? -9 : 0, at = own === sd, pr = prog(sd, B.y), bx = side(sd, B.x), push = sd ? 0 : (o.push() || 0) * 0.9, D1 = !at && mode === 'play' && !cele ? L.filter((p) => p.i).sort((a, b) => dist(a, B) - dist(b, B)) : [], near3 = at && B.h && B.h.sd === sd ? L.filter((p) => p.i && p !== B.h).sort((a, b) => dist(a, B) - dist(b, B)).slice(0, 4) : [], last = prog(sd, foes(L[0]).filter((p) => p.i).reduce((m, p) => (prog(sd, p.y) > prog(sd, m) ? p.y : m), up(sd, 0)));
+      const tc = tac(sd), br = tc === 'c' && own === sd && T - swT < 4500, deep = tc === 'p' ? 8 : tc === 'c' ? -9 : 0, at = own === sd, pr = prog(sd, B.y), bx = side(sd, B.x), push = sd ? 0 : (o.push() || 0) * 0.9, D1 = !at && mode === 'play' && !cele ? L.filter((p) => p.i && (pr < 42 || !df(p))).sort((a, b) => dist(a, B) - dist(b, B)) : [], near3 = at && B.h && B.h.sd === sd ? L.filter((p) => p.i && p !== B.h && !cb(p)).sort((a, b) => dist(a, B) - dist(b, B)).slice(0, 4) : [], last = prog(sd, foes(L[0]).filter((p) => p.i).reduce((m, p) => (prog(sd, p.y) > prog(sd, m) ? p.y : m), up(sd, 0)));
       L.forEach((p) => {
         if (T > p.rt) { p.rt = T + 1100 + rnd() * 1500; const f = p.a > 40; p.rx = (rnd() - 0.5) * (at ? 13 : 5); p.ry = at ? (f ? -4 + rnd() * 15 : -3 + rnd() * 6) : (rnd() - 0.5) * 4; }
         let x, a, mx = 12; if (p.go) { const [gx, gy, m] = p.go; return steer(p, gx, gy, m * q, dt); }
         if (!p.i) { x = W / 2 + (bx - W / 2) * 0.2; a = at ? 6 + pr * 0.12 : 3 + pr * 0.05; mx = 9; }
-        else if (mode === 'kick') { a = Math.min(p.a * 0.72, sd === ks && p.i === 6 ? 51.5 : 47); x = p.i === 6 && sd === ks ? W / 2 : p.b; mx = 20; }
-        else if (p === B.h && !B.f) { const [n, d] = near(foes(p), p, (k) => !k.i); a = pr + (pr > 84 ? -3 : 8); x = bx + (n && d < 6 ? (side(sd, p.x) > side(sd, n.x) ? 5 : -5) : (p.b - bx) * 0.15); mx = d < 4 ? 9 : 11; }
-        else if (at) { const lim = Math.max(52, Math.min(100, last - 0.5)); a = cl(p.a + (pr - 50) * 0.55 + 5 + push + (br && p.a > 40 ? 17 : 0) + p.ry, 14, lim); x = W / 2 + (p.b - W / 2) * (tc === 'k' ? 1.16 : 1.08) + (bx - W / 2) * 0.14 + p.rx; if (br && p.a > 40) mx = 16.5; if (near3.includes(p)) [x, a] = support(p, x, a, lim); }
+        else if (mode === 'kick') { [x, a] = spot(p); mx = 23; }
+        else if (p === B.h && !B.f) { const [n, d] = near(foes(p), p, (k) => !k.i); a = Math.min(pr + (T < calm0 ? 0.5 : pr > 84 ? -3 : 8), Math.max(cb(p) ? 46 : df(p) ? 72 : 105, pr - 1)); x = bx + (n && d < 6 ? (side(sd, p.x) > side(sd, n.x) ? 5 : -5) : (p.b - bx) * 0.15); mx = d < 4 ? 9 : 11; }
+        else if (at) { const lim = Math.min(cb(p) ? 45 : df(p) ? 68 : 105, Math.max(52, Math.min(100, last - 0.5))); a = cl(p.a + (pr - 50) * 0.55 + 5 + push + (br && p.a > 40 ? 17 : 0) + p.ry, 14, lim); x = W / 2 + (p.b - W / 2) * (tc === 'k' ? 1.16 : 1.08) + (bx - W / 2) * 0.14 + p.rx; if (br && p.a > 40) mx = 16.5; if (near3.includes(p)) [x, a] = support(p, x, a, lim); }
         else if (p === D1[0]) { a = Math.max(2, pr - 0.6); x = bx; mx = tc === 'p' ? 16 : 14.5; } else if (tc === 'p' && p === D1[2]) { a = Math.max(4, pr - 4); x = bx + (side(sd, p.x) > bx ? 8 : -8); mx = 14; } else if (p === D1[1]) { a = Math.max(4, pr - 7); x = bx + (W / 2 - bx) * 0.25; mx = 13; }
-        else { a = cl(p.a + (pr - 55) * 0.6 - 6 + deep + push * 0.7 + p.ry, 9, 78); x = W / 2 + (p.b - W / 2) * (tc === 'c' ? 0.66 : 0.76) + (bx - W / 2) * 0.36 + p.rx; const [m, d] = near(foes(p), p, (k) => !k.i); if (m && d < 9) { x += (side(sd, m.x) - x) * 0.45; a = Math.min(a, prog(sd, m.y) + 3); x += (bx - x) * 0.09; /* чуть ближе к мячу: закрываем линию паса */ } }
+        else { a = cl(p.a + (pr - 55) * 0.6 - 6 + deep + push * 0.7 + p.ry, 9, 78); if (df(p)) a = Math.max(7, Math.min(a, 38 + deep * 0.8, pr - 3)); /* защитник всегда между мячом и своими воротами */ x = W / 2 + (p.b - W / 2) * (tc === 'c' ? 0.66 : 0.76) + (bx - W / 2) * 0.36 + p.rx; const [m, d] = near(foes(p), p, (k) => !k.i); if (m && d < 9) { x += (side(sd, m.x) - x) * 0.45; a = Math.min(a, prog(sd, m.y) + (df(p) ? -1.5 : 3)); x += (bx - x) * 0.09; /* чуть ближе к мячу: закрываем линию паса */ } }
         steer(p, side(sd, cl(x, 2, W - 2)), up(sd, cl(a, 1.5, H - 2)), mx * q, dt);
       });
     });
@@ -84,7 +90,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
     }
   }
   function steer(p, x, y, mx, dt) { const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1, s = Math.min(mx, d * 2.6), k = Math.min(1, dt * 5.5); p.vx += (dx / d * s - p.vx) * k; p.vy += (dy / d * s - p.vy) * k; p.x += p.vx * dt; p.y += p.vy * dt; }
-  const api = { play, piece, shoot, step, st, P, B, get T() { return T; }, get mode() { return mode; }, get busy() { return seq.length; }, sync: () => { form(o.form()).forEach(([a, b], i) => { P[0][i].a = a * 1.05; P[0][i].b = b / 100 * W; }); sp = {}; }, stop() { dead = 1; cancelAnimationFrame(raf); } };
+  const api = { kick, get ready() { return mode === 'play' && !seq.length; }, play, piece, shoot, step, st, P, B, get T() { return T; }, get mode() { return mode; }, get busy() { return seq.length; }, sync: () => { form(o.form()).forEach(([a, b], i) => { P[0][i].a = a * 1.05; P[0][i].b = b / 100 * W; }); sp = {}; }, stop() { dead = 1; cancelAnimationFrame(raf); } };
   let dead = 0, raf = 0, last = 0, sp = {}, bg = null, w = 0, h = 0, k = 1, z0 = 1; if (!cv) return api;
 
   // ---------- рисование: поле и фишки заготовлены заранее, в кадре только переставляем картинки ----------
