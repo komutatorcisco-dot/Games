@@ -340,7 +340,7 @@ const CareerEng = ((D) => {
   const done = (s) => !next(s);
   function summary(s) {
     const n = clubs(s).length, p = place(s), g = s.goal, down = p > n - 2, champ = p === 1, d = champ ? 30 : p <= g ? 20 : -8 * (p - g), tru = cl(s.tru + Math.max(-45, d) + (down ? -30 : 0), 0, 100), I = inc(s);
-    return { p, g, ok: p <= g, eu: euroFor(lgOf(s), p), down, champ, tru, fired: tru <= 0, prize: nice(I * 0.45 * (n + 1 - p) / n + (p <= g ? I * 0.25 : 0)), top: s.sq.slice().sort((a, b) => b.g - a.g)[0], loans: s.sq.filter((q) => q.ln), exp: s.sq.filter((q) => !q.ln && q.c <= s.season && !retire(s, q)), old: s.sq.filter((q) => retire(s, q)), rep: s.rep + cl((rank(s.club) - p) * 0.35, -3, 3) + (champ ? 2 : 0) };
+    return { p, g, ok: p <= g, eu: euroFor(lgOf(s), p), down, champ, tru, fired: tru <= 0 && !s.nf, prize: nice(I * 0.45 * (n + 1 - p) / n + (p <= g ? I * 0.25 : 0)), top: s.sq.slice().sort((a, b) => b.g - a.g)[0], loans: s.sq.filter((q) => q.ln), exp: s.sq.filter((q) => !q.ln && q.c <= s.season && !retire(s, q)), old: s.sq.filter((q) => retire(s, q)), rep: s.rep + cl((rank(s.club) - p) * 0.35, -3, 3) + (champ ? 2 : 0) };
   }
   const retire = (s, q) => year(s) + 1 - q.y > (q.p === 'GK' ? 40 : 37);
   // предложения работы: клубы под репутацию тренера; уволенному — послабее
