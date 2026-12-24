@@ -425,8 +425,6 @@ const App = (() => {
     if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
     const tell = (d) => { const w = $('#football-frame').contentWindow; if (w) w.postMessage(Object.assign({ jg: 'result-info' }, d), location.origin); };
     if (e.data.jg === 'football-next') { home(); if (typeof Division !== 'undefined') Division.play(); return; }
-    const cm = e.data.jg === 'football-result' && e.data.mode === 'match' && Array.isArray(e.data.score) && typeof CMode !== 'undefined' && CMode.footballResult(e.data.score, e.data.who); if (cm) return tell(cm); // матч карьеры тренера: свой счёт, без трофеев и монет
-    if (e.data.jg === 'football-exit' && typeof CMode !== 'undefined') CMode.footballExit();
     if (e.data.jg === 'football-result' && typeof Onboard !== 'undefined') Onboard.result(e.data); // результат урока, «Моментов», матча — шагу обучения
     // футбол засчитывается как остальные игры: трофеи, пропуск, задания и карьера (раньше матч и «Моменты» не считались)
     if (e.data.jg === 'football-result' && typeof Rewards !== 'undefined' && !(typeof Onboard !== 'undefined' && Onboard.active)) safe('football result', () => {
