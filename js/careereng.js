@@ -119,17 +119,17 @@ const CareerEng = ((D) => {
   const BEATS = { c: 'p', p: 'k', k: 'c' }, TAC = { p: 'Прессинг', k: 'Контроль', c: 'Контратака' }, tacK = (me, he) => (BEATS[me] === he ? 1.12 : BEATS[he] === me ? 0.89 : 1);
   function rates(s, o, home, tac) { const p = power(s), sq = (d) => (d > 4 ? 4 + (d - 4) * 0.6 : d < -4 ? -4 + (d + 4) * 0.8 : d), k = tacK(tac, o.real), tr = s.tr === 'att' ? 1.08 : 1, td = s.tr === 'def' ? 0.92 : 1; return [cl(1.3 * Math.exp(sq(p.att - o.r) / 10) * k * tr * (home ? 1.12 : 0.95), 0.15, 5), cl(1.3 * Math.exp(-sq(p.def - o.r) / 10) / k * td * (home ? 0.92 : 1.08), 0.15, 5)]; }
   const live = (s, m) => ({ min: 0, sc: [0, 0], tac: s.tac, subs: 0, call: null, left: 0, calls: 2, ev: [], home: m.home });
-  function tick(s, L, o, r = R) { // 5 минут; go — вперёд, hold — держим счёт
+  function tick(s, L, o, r = R) { // одна минута; go — вперёд, hold — держим счёт
     if (L.min >= 90) return []; const [a, b] = rates(s, o, L.home, L.tac), go = L.left > 0 ? L.call : null, late = (L.min >= 60 && L.subs ? 1 + Math.min(3, L.subs) * 0.035 : 1) * (L.bo > 0 ? 1 + L.bk : 1), out = [];
-    const ka = (go === 'go' ? 1.7 : go === 'hold' ? 0.5 : 1) * late, kb = (go === 'go' ? 1.35 : go === 'hold' ? 0.45 : 1) / late; L.min += 5; if (L.left > 0) L.left--; if (L.bo > 0) L.bo--;
-    const mn = () => cl(L.min - Math.floor(r() * 5), 1, 90), one = (side, l) => { const x = r(); if (x < l * 0.95) { L.sc[side]++; const who = side ? null : scorer(s, r), g = { k: 'goal', side, min: mn(), who }; if (!side && r() < 0.72) { const as = scorer(s, r, 1); if (as !== who) g.as = as; } out.push(g); } else if (x < l * 2.6) out.push({ k: r() < 0.5 ? 'save' : 'miss', side, min: mn(), who: side ? null : scorer(s, r) }); };
-    one(0, a * ka / 18); one(1, b * kb / 18); out.sort((x, y) => x.min - y.min); L.ev.push(...out); return out;
+    const ka = (go === 'go' ? 1.7 : go === 'hold' ? 0.5 : 1) * late, kb = (go === 'go' ? 1.35 : go === 'hold' ? 0.45 : 1) / late; L.min++; if (L.left > 0) L.left--; if (L.bo > 0) L.bo--;
+    const mn = () => L.min, one = (side, l) => { const x = r(); if (x < l * 0.95) { L.sc[side]++; const who = side ? null : scorer(s, r), g = { k: 'goal', side, min: mn(), who }; if (!side && r() < 0.72) { const as = scorer(s, r, 1); if (as !== who) g.as = as; } out.push(g); } else if (x < l * 2.6) out.push({ k: r() < 0.5 ? 'save' : 'miss', side, min: mn(), who: side ? null : scorer(s, r) }); };
+    one(0, a * ka / 90); one(1, b * kb / 90); out.sort((x, y) => x.min - y.min); L.ev.push(...out); return out;
   }
   // замена во время матча: до пяти; вышедший играет до конца, после матча состав возвращается
   function sub(s, L, from, to) { const i = s.xi.indexOf(from), p = by(s, to); if (i < 0 || !p || out(p) || s.xi.includes(to) || (L.subs | 0) >= 5 || (L.off || []).includes(to)) return false; L.xi0 = L.xi0 || s.xi.slice(); L.off = L.off || []; L.off.push(from); s.xi[i] = to; L.subs = (L.subs | 0) + 1; return true; }
   // перерыв: слова работают, только если подходят к счёту. d — сила соперника минус наша
   const TALKS = { cheer: 'Подбодрить', push: 'Потребовать больше', calm: 'Спокойно, всё идёт хорошо' };
-  function talk(s, L, o, w) { const x = L.sc[0] - L.sc[1], d = o.r - power(s).all, ok = w === 'cheer' ? x < 0 || (x === 0 && d > 1) : w === 'push' ? x <= 0 && d <= 1 : x > 0; L.tk = 1; L.bk = ok ? 0.14 : -0.07; L.bo = 5; return ok; }
+  function talk(s, L, o, w) { const x = L.sc[0] - L.sc[1], d = o.r - power(s).all, ok = w === 'cheer' ? x < 0 || (x === 0 && d > 1) : w === 'push' ? x <= 0 && d <= 1 : x > 0; L.tk = 1; L.bk = ok ? 0.14 : -0.07; L.bo = 25; return ok; }
   function scorer(s, r, pass) { const w = [], sl = slots(s); s.xi.forEach((id, i) => { const p = by(s, id), k = (pass ? { GK: 0, DF: 2, MF: 6, FW: 4 } : { GK: 0, DF: 1, MF: 3, FW: 7 })[sl[i]]; if (p) for (let q = 0; q < k * (p.r > power(s).all + 2 ? 1.5 : 1); q++) w.push(id); }); return w[Math.floor(r() * w.length)] || 0; }
   const pois = (l, r) => { let k = 0, p = Math.exp(-l), q = p; const u = r(); while (u > q && k < 8) { k++; p *= l / k; q += p; } return k; };
 

@@ -223,8 +223,8 @@ const CMode = (() => {
   function after(was) { const { L, s } = LV; if (was < 45 && L.min >= 45) { LV.half = true; LV.feed.unshift([45, 'Перерыв', 'i']); } if (L.min >= 90) { LV.over = true; LV.feed.unshift([90, 'Матч окончен', 'i']); Sound.play('whistle'); } s.lv = { L, feed: LV.feed.slice(0, 8) }; if (LV.half || LV.over || L.min % 15 === 0) save(); }
   function loop() {
     if (!LV) return; clearTimeout(LV.t); LV.shown = LV.shown || LV.L.sc.slice(); if (LV.half || LV.over || sheet || document.hidden || Screens.current !== 'hub') { LV.wait = 1; return; } LV.wait = 0;
-    const V = LV, was = V.L.min, ev = E.tick(V.s, V.L, V.o), D0 = (ev.length ? 2700 : 1500) / V.sp; V.pend = { ev, was }; if (V.pitch) V.pitch.play(ev, D0);
-    V.t = setTimeout(() => { if (LV !== V) return; flush(); drawLive(); V.t = setTimeout(() => { if (LV === V) { V.flash = ''; loop(); } }, (V.flash ? 1300 : 60) / V.sp); }, D0 * (ev.length ? 0.86 : 1)); clock();
+    const V = LV, was = V.L.min, ev = E.tick(V.s, V.L, V.o), D0 = (ev.length ? 2200 : 300) / V.sp, on = V.L.left > 0; V.pend = { ev, was }; if (V.pitch) V.pitch.play(ev, D0);
+    V.t = setTimeout(() => { if (LV !== V) return; flush(); if (ev.length || V.half || V.over || on !== V.L.left > 0) drawLive(); /* без событий меняются только часы: кнопки под пальцем не пересоздаём */ V.t = setTimeout(() => { if (LV !== V) return; if (V.flash) { V.flash = ''; drawLive(); } loop(); }, (V.flash ? 1300 : 0) / V.sp); }, D0 * (ev.length ? 0.86 : 1)); clock();
   }
   function flush() { const q = LV.pend; if (!q) return; LV.pend = null; reveal(q.ev); after(q.was); } // показать посчитанное: событие не теряется, если открыли замены или паузу
   const clock = () => { const n = root && root.querySelector('.ck-lv header em'); if (n) n.textContent = LV.over ? 'Конец' : LV.half ? 'Перерыв' : LV.L.min + '′'; };
@@ -348,7 +348,7 @@ const CMode = (() => {
     if (a === 'leave') { s.lv = { L, feed: LV.feed.slice(0, 8) }; clearTimeout(LV.t); if (LV.pitch) LV.pitch.stop(); LV = null; sheet = null; tab = 'home'; save(); return paint(1); }
     if (a === 'fin') return endLive(); if (a === 'subout') { sheet = { k: 'subs', from: +v, fresh: 1 }; return drawSheet(); } if (a === 'subback') { sheet = { k: 'subs', fresh: 1 }; return drawSheet(); }
     if (a === 'subin') { const f = E.by(s, sheet.from), p = E.by(s, +v); if (E.sub(s, L, sheet.from, +v)) LV.feed.unshift([L.min, `Замена: ${sur(p.t)} вместо ${sur(f.t)}`, 'i']); sheet = { k: 'subs', fresh: 1 }; drawSheet(); return drawLive(); }
-    if (a === 'ltac') L.tac = v; else if (a === 'call' && L.calls) { L.calls--; L.call = v; L.left = 4; LV.feed.unshift([L.min, v === 'go' ? 'Тренер гонит всех вперёд' : 'Садимся в оборону', 'i']); }
+    if (a === 'ltac') L.tac = v; else if (a === 'call' && L.calls) { L.calls--; L.call = v; L.left = 20; LV.feed.unshift([L.min, v === 'go' ? 'Тренер гонит всех вперёд' : 'Садимся в оборону', 'i']); }
     else if (a === 'talk') E.talk(s, L, LV.o, v); else if (a === 'second') { LV.half = false; L.tk2 = 1; drawLive(); return loop(); } else if (a === 'fast') { LV.sp = LV.sp === 1 ? 2 : LV.sp === 2 ? 4 : 1; Store.d.ccsp = LV.sp; }
     else if (a === 'skip') { clearTimeout(LV.t); if (LV.pend) flush(); LV.half = false; while (L.min < 90) { const was = L.min, ev = E.tick(s, L, LV.o); reveal(ev); after(was); LV.half = false; } LV.flash = ''; }
     drawLive();
