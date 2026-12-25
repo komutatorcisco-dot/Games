@@ -634,3 +634,4 @@ body[data-scr] .ck.m11.m11 { display: grid; z-index: 950; } body.m11-on { overfl
 @media (hover: hover) { .ck .dg { cursor: grab; user-select: none; } .ck .drag .dg { cursor: grabbing; } } .ck .dg { user-select: none; -webkit-user-select: none; }
 .ck-ph2 .rr .pth9 em { font-size: 24px; } .ck-ph2 .rr .pth9 { grid-template-columns: auto; }
 .ck-ph2 .rr.rg9 .rb { font-size: 23px; height: 40px; min-width: 0; padding: 0 8px; } .ck-ph2 .rr.rg9 .pth9 em { font-size: 20px; }
+.ck-p.spc9 { display: flex; align-items: center; gap: 10px; }

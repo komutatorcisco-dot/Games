@@ -222,4 +222,4 @@ const CAREER = {
     return [out, L, L2];
   },
 };
-if (typeof module !== 'undefined') module.exports = CAREER;
+if (typeof module !== 'undefined') { require('./data/careertexts.js').add(CAREER); module.exports = CAREER; }
