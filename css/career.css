@@ -567,3 +567,4 @@
 @media (max-width: 345px) { .ck-wfl { gap: 3px !important; } .ck-wfl button { font-size: 18px !important; padding: 0 !important; } }
 .ck-slot { margin-bottom: 0; } .ck-b.ck-slot, .ck-slot.new { margin-top: 0; } .ck .ck-slot + .ck-slot { margin-top: 9px; }
 .ck-seg button > i { top: -7px; right: -3px; }
+.ck-snd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

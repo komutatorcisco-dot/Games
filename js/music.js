@@ -144,13 +144,17 @@ const Music = (() => {
     });
   }
 
+  // кнопка на главной: нота, у выключенной — зачёркнута
+  const btn = () => { const on = !!Store.d.music; return `<button class="fm-mus ${on ? '' : 'off'}" data-act="music" aria-pressed="${on}" aria-label="Музыка: ${on ? 'включена' : 'выключена'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="currentColor"/><circle cx="17.5" cy="16" r="2.8" fill="currentColor"/>${on ? '' : '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'}</svg></button>`; };
+
   return {
-    arm,
+    arm, btn,
     analyser: () => analyser,
     toggle() {
       Store.d.music = !Store.d.music;
       Store.save();
       Store.d.music ? start() : stop();
+      document.querySelectorAll('.fm-mus').forEach((b) => { b.outerHTML = btn(); });
       return Store.d.music;
     },
   };

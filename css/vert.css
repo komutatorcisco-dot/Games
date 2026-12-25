@@ -277,3 +277,6 @@
 .fm-pl-img.full { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; object-fit: cover; object-position: 50% 78%; transform: none; }
 .fm-plate:has(.fm-pl-img.full) .fm-pl-t { position: relative; z-index: 1; align-self: end; background: linear-gradient(180deg, rgba(4,10,24,0), rgba(4,10,24,.88) 45%) !important; padding-top: 26px !important; }
 .fm-plate:has(.fm-pl-img.full) .fm-pl-glow { display: none; }
+
+/* музыка на главной: одно касание, без захода в профиль */
+.fm-mus { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -4px; color: #c6ff3d; background: none; border: 0; } .fm-mus svg { width: 24px; height: 24px; } .fm-mus.off { color: #93a0c8; } .fm-top:has(.fm-mus) .fm-me { flex-shrink: 1; min-width: 0; } .fm-top:has(.fm-mus) .fm-who { min-width: 0; overflow: hidden; } .fm-top:has(.fm-mus) .fm-who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -59,6 +59,7 @@ const FCM = (() => {
       ${typeof Lime !== 'undefined' ? `<span class="fm-cur fm-lime" title="Лаймовые очки прокачки">${Lime.ico()}<b class="lime-count">${Lime.n()}</b></span>` : ''}
       <span class="fm-cur">${coin}<b class="coin-count">${Store.d.coins || 0}</b></span>
       <span class="fm-cur fm-tr">${cup}<b>${trophies()}</b></span>
+      ${!title && typeof Music !== 'undefined' && Music.btn ? Music.btn() : ''}
     </header>`;
   }
   // меню снизу — ровная полоса из 4 разделов, как в FC (большая «Играть» — плитка на главной)
