@@ -84,10 +84,8 @@ const FCM = (() => {
   // ---------- Играть (главная) ----------
   const MODES = [
     { id: 'mom', t: 'Моменты', d: 'Короткие атаки: забей за несколько секунд', ico: 'img/fcm/mode-mom.webp?v=3', cls: 'big lime' },
-    { id: '3', t: 'Матч 3 на 3', d: 'Маленькое поле: двое в поле и вратарь', ico: 'img/fcm/mode-three.webp?v=3', cls: 'blue' },
-    { id: '4', t: 'Матч 4 на 4', d: 'Маленькое поле: трое в поле и вратарь', ico: 'img/fcm/mode-eleven.webp?v=3', cls: 'dark' },
     { id: 'draft', t: 'Драфт', d: 'Собери состав из случайных карточек и пройди турнир', act: 'xdraft', ico: 'img/fcm/player-stand.webp', cls: 'blue' },
-    { id: 'mgr', t: 'Менеджер', d: '«Мой состав» играет сам, ты смотришь', ico: 'img/fcm/mode-mgr.webp?v=3', cls: 'dark' },
+    { id: 'mgr', t: 'Товарищеский', d: 'Матч «Моим составом» против клуба или друга', ico: 'img/fcm/mode-mgr.webp?v=3', cls: 'dark' },
     { id: 'train', t: 'Тренировки', d: 'Удары, дриблинг, штрафные', ico: 'img/fcm/mode-train.webp?v=3', cls: 'dark' },
   ];
   // Главная как в FC Mobile (28.10): слева столбик плиток, в центре большой баннер со слайдами, справа карточка
@@ -108,7 +106,7 @@ const FCM = (() => {
     try { const S0 = ClubPath.S(), c = ClubPath.CH[Math.min(S0.ch, ClubPath.CH.length) - 1]; ch = c; all = c.tasks.length; done = Object.keys(S0.tok).filter((k) => k.startsWith(c.id + ':')).length; ready = ClubPath.ready(); } catch (e) { /* без карьеры */ }
     return `<button class="fm-sl jg on" data-i="0" data-fm-car>
         <span class="fm-sl-art">${jg ? `<span class="fm-sl-card">${Cards.html(jg, { w: 150 })}</span>` : ''}</span>
-        <span class="fm-sl-t"><small>Карьера · глава ${ch.id}</small><b>${esc(ch.t)}</b>
+        <span class="fm-sl-t"><small>Путь клуба · глава ${ch.id}</small><b>${esc(ch.t)}</b>
           <span class="fm-hb"><span class="fm-bar"><i style="width:${Math.max(3, Math.round(100 * done / all))}%"></i></span><u>${done}/${all}</u></span>
           <i class="fm-sl-go">${ready ? 'Забрать награду' : done ? 'Продолжить' : 'Начать главу'}</i></span></button>`;
   }
@@ -122,7 +120,7 @@ const FCM = (() => {
     const { s, i, nx, pct } = dvBar();
     return `<button class="fm-sl dvh on" data-i="0" data-fm-tab="div">
         <span class="dvh-art">${dvBadge(i, true)}</span>
-        <span class="fm-sl-t"><small>Дивизионы · матч 3 на 3</small><b>${esc(Division.name(i))}</b>
+        <span class="fm-sl-t"><small>Дивизионы</small><b>${esc(Division.name(i))}</b>
           <span class="fm-hb"><span class="fm-bar"><i style="width:${pct}%"></i></span><u>${nx ? `${s.pts}/${nx}` : s.pts}</u></span>
           <i class="fm-sl-go">${s.prize ? 'Забрать награду недели' : 'Играть матч'}</i></span></button>`;
   }
@@ -193,15 +191,26 @@ const FCM = (() => {
       </div></div>`;
   }
   // ---- главная (21.11, проще): слева крупный 3D-значок дивизиона, название, полоса очков и одна большая «Играть»;
-  // снизу три плитки: «Матч», «Карьера», «Мини-игры».
+  // снизу (25.12): подсказка «Дальше», карточка дивизиона с «Играть», плитки «История», «Карьера», «Драфт»; мини-игры — на нижней полосе.
   // Рынок, пак дня, злой мяч и мяч-дроп — в «Магазине», игрок дня и карьера — в «Событиях», пропуск и путь трофеев — в «Заданиях»
   // (на вкладках внизу точка, когда там есть что забрать) ----
+  // одна подсказка «что дальше»: сначала то, что можно забрать, потом пустые места в составе, потом задание главы
+  function nextStep(D) {
+    let empty = 0; try { empty = Squad.S().xi.filter((k) => !k).length; } catch (e) { empty = 0; }
+    const ball = balls().find((x) => x[2]); let x = null, cp = null; try { cp = ClubPath.next(); } catch (e) { cp = null; }
+    if (D && D.s.prize) x = ['Забери награду недели', 'div'];
+    else if (ball) x = [`${ball[1]} ждёт: открой`, 'store'];
+    else if (empty) x = [empty > 10 ? 'Собери свой состав' : `В составе ${empty} ${plural(empty, 'пустое место', 'пустых места', 'пустых мест')}`, 'team'];
+    else if (questsReady() || claimAny()) x = ['Забери награды за задания', 'quests'];
+    else if (typeof ClubPath !== 'undefined' && ClubPath.ready()) x = ['Забери награду главы', 'events'];
+    else if (cp) x = [cp.t + (cp.n > 1 && !cp.ovr ? ` · ${cp.p} из ${cp.n}` : ''), 'events'];
+    return x ? `<button class="hnx" ${x[1] === 'events' ? 'data-fm-car' : `data-fm-tab="${x[1]}"`}><small>Дальше</small><b>${esc(x[0])}</b><i>›</i></button>` : '';
+  }
   function play() {
     const jg = Cards.get('JG:nicolas-jackson');
     let D = null; try { D = dvBar(); } catch (e) { D = null; }
     // карьера (25.12, вместо «Пака дня»): эмблема своего клуба, до начала — три клуба на выбор
     const cc = Store.d.cc && Store.d.cc.v === 2 ? Store.d.cc.club : '', cr = (t, w) => (typeof CMode !== 'undefined' ? CMode.crest(t, w) : '');
-    const GM = ['career', 'ng-wordle', 'hl'].map((k) => `img/games/${k}.webp`);
     // лига канала: место недели (последнее известное) и «награда ждёт»
     if (typeof League !== 'undefined') League.load(false, () => { if (tab === 'play') render(); });
     const LD = typeof League !== 'undefined' ? League.data : null, lgP = LD && LD.me ? LD.me.place : 0, lgPrize = !!(LD && LD.prize);
@@ -213,11 +222,12 @@ const FCM = (() => {
     const sideB = [['quests', 'Задания', questsReady() || claimAny()], ['events', 'События', typeof ClubPath !== 'undefined' && ClubPath.ready()], ['league', lgP ? `Лига · ${lgP}` : 'Лига', lgPrize]];
     return `<div class="h3">${starH}
       <div class="h3-side">${sideB.map(([id, t, hot]) => `<button data-fm-tab="${id}"><i>${id === 'league' ? cup : ico(id)}</i><b>${t}</b>${hot ? '<em class="fm-dot"></em>' : ''}</button>`).join('')}</div>
-      ${typeof Story !== 'undefined' ? Story.homeCard() : ''}
+      ${nextStep(D)}
+      ${D ? `<section class="hmp"><button class="hmp-b" data-fm-tab="div">${dvBadge(D.i, true)}<span><b>${esc(Division.name(D.i))}</b><span class="hm-bar"><i style="width:${D.pct}%"></i></span><em>${D.nx ? `${D.s.pts} / ${D.nx} очков` : `${D.s.pts} очков`}</em></span></button><button class="fm-btn gold" data-dv-play>Играть</button></section>` : ''}
       <div class="h3-t">
-        <button class="ht match" data-fm-tab="match"><img src="img/fcm/poster-three.webp?v=1" alt=""><b>Матч</b>${D && D.s.prize ? '<em class="hm-n">!</em>' : ''}</button>
+        <button class="ht story" data-fm-tab="story"><img src="img/story/ch${typeof Story !== 'undefined' ? Story.chapter() : 1}.webp?v=1" alt=""><b>История</b></button>
         <button class="ht car" data-fm-tab="career"><span>${cc ? cr(cc, 50) : cr('Барселона', 34) + cr('Черноморец', 44) + cr('Реал Мадрид', 34)}</span><b>Карьера</b></button>
-        <button class="ht games" data-fm-tab="modes"><span>${GM.map((g) => `<img src="${g}" alt="">`).join('')}</span><b>Мини-игры</b></button>
+        <button class="ht draft" data-act="xdraft"><img src="img/fcm/plate-draft.webp?v=2" alt=""><b>Драфт</b></button>
       </div></div>`;
   }
   // страница «Играть»: все режимы плитками (как раньше на главной)
@@ -251,12 +261,10 @@ const FCM = (() => {
   // «Играть» как в FC Mobile (3.11): слева крупно — испытание «Джексона» (карьера), справа лента больших плашек режимов;
   // плашка футбола запускает режим, плашка разделов (Угадай, Викторины…) открывает его игры. Назад — снова сюда.
   const PLATES = [
-    { go: 'data-fm-mode="3"', t: 'Матч 3 на 3', d: 'Против ботов · 2 минуты', img: 'img/fcm/poster-three.webp?v=1', c: '#2b6cff' },
     { go: 'data-fm-mode="hero"', t: 'Голевой момент', d: 'Новое · рисуй пас пальцем', img: 'img/fcm/poster-hero.webp?v=1', c: '#ffd23c' },
     { go: 'data-fm-mode="mom"', t: 'Моменты', d: 'Забей в коротких атаках', img: 'img/fcm/poster-mom.webp?v=1', c: '#c6ff3d' },
-    { go: 'data-fm-mode="4"', t: 'Матч 4 на 4', d: 'Трое в поле и вратарь', img: 'img/fcm/poster-eleven.webp?v=1', c: '#19d3b0' },
     { go: 'data-act="xdraft"', t: 'Драфт', d: 'Собери состав и пройди турнир', img: 'img/fcm/plate-draft.webp?v=2', c: '#b98bff' },
-    { go: 'data-fm-mode="mgr"', t: 'Менеджер', d: 'Твой состав играет сам', img: 'img/fcm/poster-mgr.webp?v=1', c: '#ffd23c' },
+    { go: 'data-fm-mode="mgr"', t: 'Товарищеский', d: 'Матч против клуба или друга', img: 'img/fcm/poster-mgr.webp?v=1', c: '#ffd23c' },
     { go: 'data-fm-sub="modes:guess"', t: 'Угадай', d: 'Wordle, клубы, карьеры', cat: 'guess', c: '#56d4ff' },
     { go: 'data-fm-sub="modes:quiz"', t: 'Викторины', d: 'Дороже, трансферы, счёт', cat: 'quiz', c: '#ff9f43' },
     { go: 'data-fm-sub="modes:cards"', t: 'Карточные', d: 'Козыри, аукцион, ИПК', cat: 'cards', c: '#ff4f66' },
@@ -295,7 +303,7 @@ const FCM = (() => {
     let D = null; try { D = dvBar(); } catch (e) { D = null; }
     return `<div class="mt">${typeof CMode !== 'undefined' ? CMode.tile() : ''}${D ? `<section class="mt-dv"><button class="mt-em" data-fm-tab="div" aria-label="Дивизионы">${dvBadge(D.i, true)}</button><div><b>${esc(Division.name(D.i))}</b><span class="hm-bar"><i style="width:${D.pct}%"></i></span><em>${D.nx ? `${D.s.pts} / ${D.nx}` : `${D.s.pts}`} очков</em></div>
         ${D.s.prize ? '<button class="fm-btn gold mt-pr" data-fm-tab="div">Забрать награду недели</button>' : ''}<button class="fm-btn" data-fm-tab="div">Дивизионы</button><button class="fm-btn gold" data-dv-play>Играть</button></section>` : ''}
-      <div class="fm-plates">${PLATES.filter((x) => !x.cat && !/hero|"3"/.test(x.go)).map(plate).join('')}</div></div>`;
+      <div class="fm-plates">${PLATES.filter((x) => !x.cat && !/hero/.test(x.go)).map(plate).join('')}</div></div>`;
   }
   function slideTo(i) {
     if (!root) return; slideI = (i + SLIDES.length) % SLIDES.length;
@@ -305,7 +313,7 @@ const FCM = (() => {
   // «Играть» в задании карьеры: футбол, игра, раздел меню или матч «Моим составом»
   function carGo(g) {
     if (!g) return;
-    if (g.fb) return startMode(g.fb === 'moments' ? 'mom' : '3');
+    if (g.fb === 'moments') return startMode('mom'); if (g.fb) return Division.play();
     if (g.tab) { tab = g.tab; return render(); }
     if (g.act === 'squad-match') return Squad.play();
     if (g.ng && typeof NG !== 'undefined') return NG.open(g.ng);
@@ -315,9 +323,7 @@ const FCM = (() => {
     if (id === 'mgr') return Squad.play();
     if (id === 'hero') { Story.sync(); return App.openStory(Story.cur()); }
     if (id === 'train') return App.openFootball('fk', 'basics');
-    const d = Store.d; if (!d.fb || typeof d.fb !== 'object') d.fb = {};
-    d.fb.fmt = id === 'mom' ? 'mom' : +id; Store.save();
-    Football.open(); // перед матчем — выбор состава и соперников, как сейчас
+    Football.open(); // «Моменты»
   }
 
   // ---------- Команда ----------
@@ -523,7 +529,7 @@ const FCM = (() => {
   ];
   const goAttr = (go) => (go.act ? `data-act="${go.act}"` : go.train ? `data-fm-train="${go.train}"` : `data-fm-mode="${go.mode}"`);
   function events() {
-    const T = [['car', 'Карьера'], ['jg', 'Джексон'], ['daily', 'Ежедневные']]; // 22.11: тренировки убраны по просьбе пользователя
+    const T = [['car', 'Путь'], ['jg', 'Джексон'], ['daily', 'Ежедневные']]; // 22.11: тренировки убраны по просьбе пользователя
     if (!T.some((x) => x[0] === sub.events)) sub.events = 'car';
     const tabs = `<nav class="fm-evtabs">${T.map(([id, t]) => `<button class="${sub.events === id ? 'on' : ''}" data-fm-sub="events:${id}">${t}</button>`).join('')}</nav>`;
     const jg = Cards.get('JG:nicolas-jackson');
@@ -831,7 +837,7 @@ const FCM = (() => {
 
   // ---------- Коллекция (28.10): как «Звёздные подписания» в FC — слева счётчик, поиск и фильтры, справа сетка ----------
   // Только вид: карточки и их число берутся из Cards (owned/spare), ничего не начисляется.
-  const CQ = { mine: true, rar: '', pos: '', q: '', sort: 'r', n: 48 };
+  const CQ = { view: 'my', dup: '', mine: true, rar: '', pos: '', q: '', sort: 'r', n: 48 };
   const RARG = [['', 'Все'], ['silver', 'Серебро'], ['gold', 'Золото'], ['legend', 'Легенды'], ['sp', 'Особые']];
   const POSG = [['', 'Все'], ['gk', 'Вратари'], ['def', 'Защита'], ['mid', 'Полузащита'], ['att', 'Атака']];
   const POSOF = { 'ВРТ': 'gk', 'ЦЗ': 'def', 'ЛЗ': 'def', 'ПЗ': 'def', 'ЦОП': 'mid', 'ЦП': 'mid', 'ЦАП': 'mid', 'ЛП': 'mid', 'ПП': 'mid', 'ФРВ': 'att', 'ЛВ': 'att', 'ПВ': 'att' };
@@ -840,6 +846,7 @@ const FCM = (() => {
   function collList() {
     const q = CQ.q.trim().toLowerCase();
     let L = Cards.all().filter((c) => (!CQ.mine || own(c))
+      && (!CQ.dup || Cards.spare(c.key) > 1)
       && (!CQ.rar || (CQ.rar === 'sp' ? SPECIAL.has(c.rar) : c.rar === CQ.rar))
       && (!CQ.pos || POSOF[c.pos] === CQ.pos)
       && (!q || c.name.toLowerCase().includes(q) || (c.club || '').toLowerCase().includes(q)));
@@ -849,7 +856,7 @@ const FCM = (() => {
   }
   function collGrid() {
     const L = collList(), shown = L.slice(0, CQ.n);
-    if (!L.length) return `<p class="fm-none fm-cnone">${CQ.mine ? 'Таких карточек у тебя пока нет — открывай паки в Магазине' : 'Ничего не нашлось'}</p>`;
+    if (!L.length) return `<p class="fm-none fm-cnone">${CQ.dup ? 'Повторов нет' : CQ.mine ? 'Таких карточек пока нет. Они выпадают из паков в магазине' : 'Ничего не нашлось'}</p>`;
     return shown.map((c) => { const has = own(c), n = Cards.spare ? Cards.spare(c.key) : 0;
       return `<button class="fm-cc ${has ? '' : 'no'}" data-fm-card="${esc(c.key)}">${Cards.html(c, { w: 96, locked: !has })}${n > 1 ? `<i class="fm-cn">×${n}</i>` : ''}</button>`; }).join('')
       + (L.length > shown.length ? `<button class="fm-btn fm-cmore" data-fm-more>Показать ещё · ${L.length - shown.length}</button>` : '');
@@ -872,28 +879,14 @@ const FCM = (() => {
   // сверху — пак коллекции; карточку открывает своё окно (cardView)
   function coll() {
     const pk = `<button class="fm-clpk" data-fm-collpk><img src="img/packs/fp0-360.webp?v=f1" alt=""><span><b>Пак коллекции</b><small>6 карт · 4 новых</small></span><em><i class="coin"></i>${(ECON.coll.price).toLocaleString('ru-RU')}</em></button>`;
-    return `<div class="fm-gal">${pk}${Cards.album()}</div>`;
-  }
-  function collOld() {
-    const A = Cards.all(), mineN = A.filter(own).length;
-    const per = (f) => { const t = A.filter(f); return [t.filter(own).length, t.length]; };
-    const bars = [['Серебро', (c) => c.rar === 'silver', '#cfd8e6'], ['Золото', (c) => c.rar === 'gold', '#ffcf3a'], ['Легенды', (c) => c.rar === 'legend', '#c89bff'], ['Особые', (c) => SPECIAL.has(c.rar), '#ff4f66']]
-      .map(([t, f, col]) => { const [a, b] = per(f); return `<span><small>${t}</small><i><u style="width:${b ? Math.max(a ? 3 : 0, (a / b) * 100) : 0}%;background:${col}"></u></i><b>${a}/${b}</b></span>`; }).join('');
-    const chip = (key, list) => list.map(([v, t]) => `<button class="${CQ[key] === v ? 'on' : ''}" data-fm-cf="${key}:${v}">${t}</button>`).join('');
-    return `<div class="fm-coll">
-      <aside class="fm-cl">
-        <div class="fm-cl-n"><small>${CQ.mine ? 'Мои карточки' : 'Все карточки'}</small><b>${mineN}<em>/${A.length}</em></b></div>
-        <button class="fm-clpk" data-fm-collpk><img src="img/packs/fp0-360.webp?v=f1" alt=""><span><b>Пак коллекции</b><small>6 карт · 4 новых</small></span><em><i class="coin"></i>${(ECON.coll.price).toLocaleString('ru-RU')}</em></button>
-        <div class="fm-cl-bars">${bars}</div>
-        <input class="fm-cq" type="search" placeholder="Поиск: игрок или клуб" value="${esc(CQ.q)}" autocomplete="off">
-        <div class="fm-chips2">${chip('rar', RARG)}</div>
-        <div class="fm-chips2">${chip('pos', POSG)}</div>
-      </aside>
-      <section class="fm-cr">
-        <div class="fm-cr-h"><div class="fm-seg"><button class="${CQ.mine ? 'on' : ''}" data-fm-cf="mine:1">Мои</button><button class="${CQ.mine ? '' : 'on'}" data-fm-cf="mine:">Все</button></div>
-          <button class="fm-sort" data-fm-sort>${CQ.sort === 'name' ? 'По имени' : 'ОБЩ ↓'}</button></div>
-        <div class="fm-cg">${collGrid()}</div>
-      </section></div>`;
+    const A = Cards.all(), n = A.filter(own).length, on = (k, v) => (CQ[k] === v ? 'on' : '');
+    const seg = `<div class="fm-seg cmy-seg"><button class="${on('view', 'my')}" data-fm-cf="view:my">Мои · ${n}</button><button class="${on('view', 'all')}" data-fm-cf="view:all">Альбом</button></div>`;
+    if (CQ.view === 'all') return `<div class="cmy">${seg}<div class="fm-gal">${pk}${Cards.album()}</div></div>`;
+    CQ.mine = true;
+    return `<div class="cmy">${seg}
+      <div class="cmy-t"><input class="fm-cq" type="search" placeholder="Найти игрока или клуб" value="${esc(CQ.q)}" autocomplete="off"><button class="fm-sort" data-fm-sort>${CQ.sort === 'name' ? 'По имени' : 'По рейтингу'}</button></div>
+      <div class="fm-chips2">${POSG.map(([v, t]) => `<button class="${on('pos', v)}" data-fm-cf="pos:${v}">${t}</button>`).join('')}<button class="${CQ.dup ? 'on' : ''}" data-fm-cf="dup:${CQ.dup ? '' : '1'}">Повторы</button></div>
+      <div class="fm-cg">${collGrid()}</div></div>`;
   }
   // карточка крупно: качается в 3D за пальцем, справа цифры; ‹ › — соседние в текущем списке
   function cardView(key) {
@@ -1053,7 +1046,7 @@ const FCM = (() => {
       const m = e.target.closest('[data-fm-mode]'); if (m) { Sound.play('tap'); return startMode(m.dataset.fmMode); }
       { const pb = e.target.closest('[data-dv-play]'); if (pb) { Sound.play('tap'); return kickToPlay(pb); } }
       if (e.target.closest('[data-dv-week]')) { Division.claimWeek(); return setTimeout(render, 60); }
-      if (e.target.closest('[data-dv-team]')) { Sound.play('tap'); return Football.open(); }
+      if (e.target.closest('[data-dv-team]')) { Sound.play('tap'); tab = 'team'; return render(); }
       const tr = e.target.closest('[data-fm-train]'); if (tr) { Sound.play('tap'); return App.openFootball('fk', tr.dataset.fmTrain); }
       const ps = e.target.closest('[data-fm-ps]'); if (ps) { const [line, i] = ps.dataset.fmPs.split(':'); Rewards.claimPass(+i, line); return setTimeout(render, 50); }
       if (e.target.closest('[data-fm-psbuy]')) { Sound.play('tap'); return Rewards.buyPass(); }

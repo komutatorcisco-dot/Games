@@ -1947,7 +1947,7 @@ async function onlinePresence(env, user, body) {
     if (old) { adjust(old, null); await db.prepare('DELETE FROM presence WHERE id = ?').bind(user.id).run(); }
   }
   else if (body.act === 'heartbeat') {
-    const game = ['duel', 'xdraft', 'trumps'].includes(body.game) ? body.game : 'hub';
+    const game = ['duel', 'xdraft', 'trumps', 'div'].includes(body.game) ? body.game : 'hub';
     const old = await db.prepare('SELECT game, ts FROM presence WHERE id = ?').bind(user.id).first();
     // Enforce the write budget on the server too: old clients still send every 20s.
     if (!old || now - old.ts >= 110000 || (old.game !== game && now - old.ts >= 20000)) {
@@ -2038,7 +2038,7 @@ async function flStatus(db, uid, start) {
 // ---------- дивизионы (14.11): соперник — состав живого игрока своего или соседнего дивизиона ----------
 // Каждый, кто играет матч дивизиона, оставляет свой состав (3 игрока: «имя|рейтинг|6 характеристик|позиция»).
 // Соперник находится сразу: его командой в матче управляет компьютер (как в FC Mobile). Никого нет — игра даст бота.
-const divClean = (sq) => (Array.isArray(sq) ? sq.slice(0, 4).map((x) => String(x || '').replace(/[<>\u0000-\u001f]/g, '').slice(0, 90)).filter((x) => /^[^|]{1,30}\|\d{2}(\|\d{1,2}){6}/.test(x)) : []);
+const divClean = (sq) => (Array.isArray(sq) ? sq.slice(0, 11).map((x) => String(x || '').replace(/[<>\u0000-\u001f]/g, '').slice(0, 90)).filter((x) => /^[^|]{1,30}\|\d{2}(\|\d{1,2}){6}/.test(x)) : []);
 // ---- лига канала (22.11): неделя по трофеям из дивизионов; итоги прошлой недели подводятся сами при первом запросе,
 // 1–25 места получают награду (ECON.league) — игрок забирает её в игре (act: 'claim'), один раз
 const prevWeek = (t) => weekKey(Date.parse(weekKey(t) + 'T12:00:00Z') - 3 * 864e5);
@@ -2088,22 +2088,24 @@ async function divOnline(env, user, body) {
   if (body.act !== 'find') return { ok: false, error: 'unknown action' };
   const di = Math.max(0, Math.min(9, Math.floor(Number(body.di) || 0))), sq = divClean(body.sq), ovr = Math.max(40, Math.min(99, Math.floor(Number(body.ovr) || 60)));
   const nick = clean(body.nick, 16) || 'Игрок', emo = clean(body.emo, 4) || '⚽';
-  const keys = Array.isArray(body.keys) ? body.keys.slice(0, 4).map((k) => String(k || '').slice(0, 80)) : [];
+  const keys = Array.isArray(body.keys) ? body.keys.slice(0, 11).map((k) => String(k || '').slice(0, 80)) : [];
+  const form = /^\d(-\d){2,4}$/.test(String(body.form || '')) ? String(body.form) : ''; // схема есть — матч 11 на 11, соперник нужен такой же
   if (sq.length >= 3) await db.prepare('INSERT INTO div_sq (uid, nick, emo, di, sq, ovr, ts) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(uid) DO UPDATE SET nick = ?2, emo = ?3, di = ?4, sq = ?5, ovr = ?6, ts = ?7')
-    .bind(uid, nick, emo, di, JSON.stringify({ s: sq, k: keys }), ovr, now).run();
+    .bind(uid, nick, emo, di, JSON.stringify({ s: sq, k: keys, f: form }), ovr, now).run();
   // свежие составы (две недели) своего дивизиона, потом соседних; среди последних 30 — случайный, не тот же, что в прошлый раз
   const since = now - 14 * 864e5, avoid = Math.floor(Number(body.avoid) || 0);
   let rows = [];
   for (const d of [di, di - 1, di + 1]) {
     if (d < 0 || d > 9) continue;
     rows = rows.concat((await db.prepare('SELECT uid, nick, emo, di, sq, ovr FROM div_sq WHERE di = ? AND ts > ? AND uid != ? ORDER BY ts DESC LIMIT 30').bind(d, since, uid).all()).results || []);
+    if (form) rows = rows.filter((r) => { try { const j = JSON.parse(r.sq); return !!j.f && j.s.length === 11; } catch (e) { return false; } });
     if (rows.filter((r) => r.uid !== avoid).length >= 3) break;
   }
   const pool = rows.filter((r) => r.uid !== avoid).length ? rows.filter((r) => r.uid !== avoid) : rows;
   if (!pool.length) return { ok: true, opp: null };
   const o = pool[Math.floor(Math.random() * pool.length)];
-  let osq = [], okeys = []; try { const j = JSON.parse(o.sq); if (Array.isArray(j)) osq = j; else { osq = j.s || []; okeys = j.k || []; } } catch (e) { osq = []; }
-  return { ok: true, opp: { uid: o.uid, nick: o.nick, emo: o.emo, di: o.di, ovr: o.ovr, sq: osq, keys: okeys } };
+  let osq = [], okeys = [], oform = ''; try { const j = JSON.parse(o.sq); if (Array.isArray(j)) osq = j; else { osq = j.s || []; okeys = j.k || []; oform = j.f || ''; } } catch (e) { osq = []; }
+  return { ok: true, opp: { uid: o.uid, nick: o.nick, emo: o.emo, di: o.di, ovr: o.ovr, sq: osq, keys: okeys, form: oform } };
 }
 
 async function legends(env, user, body) {
@@ -2139,7 +2141,7 @@ async function legends(env, user, body) {
 async function matchmake(env, user, body) {
   const db = env.DB, uid = user.id, now = Date.now();
   await schema(db);
-  const game = ['duel', 'xdraft', 'trumps'].includes(body.game) ? body.game : 'duel';
+  const game = ['duel', 'xdraft', 'trumps', 'div'].includes(body.game) ? body.game : 'duel';
   // устаревшие ожидающие этого режима — по индексу mmg_wait (читаются только они); остальное убирает почасовой cron
   await db.prepare('DELETE FROM mmg WHERE game = ? AND paired IS NULL AND ts < ?').bind(game, now - 30000).run();
   if (body.act === 'cancel') { await db.prepare('DELETE FROM mmg WHERE id = ?').bind(uid).run(); return { ok: true }; }

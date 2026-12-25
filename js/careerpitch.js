@@ -6,7 +6,7 @@
 const CareerPitch = (cv, o, rnd = Math.random) => {
   const W = 68, H = 105, cl = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   // высота линий для схем в четыре линии; вингеры второй линии держатся выше десятки
-  const LN4 = { '4-2-3-1': [25, 43, 57, 71], '4-1-4-1': [25, 41, 54, 71], '4-3-1-2': [25, 45, 58, 70], '4-2-2-2': [25, 43, 57, 70], '3-4-2-1': [25, 46, 58, 71] };
+  const LN4 = { '4-2-3-1': [25, 43, 57, 71], '4-1-4-1': [25, 41, 54, 71], '4-3-1-2': [25, 45, 58, 70], '4-2-2-2': [25, 43, 57, 70], '3-4-2-1': [25, 46, 58, 71], '4-1-2-1-2': [25, 39, 49, 60, 71] };
   const form = (f) => { const L = [[4, 50]], N = f.split('-').map(Number), A = LN4[f] || [25, 47, 69], e = N.length - 1; N.forEach((n, l) => { for (let i = 0; i < n; i++) { const d = Math.abs(i - (n - 1) / 2); L.push([A[l] + (l === 0 && d > 1 ? 5 : l === e && e < 3 && d < 0.6 ? 3 : f === '4-2-3-1' && l === 2 && d > 0.6 ? 7 : 0), 50 + (i - (n - 1) / 2) * (n > 4 ? 19 : n > 3 ? 24 : 29)]); } }); return L; };
   // свои метры: a — от своих ворот вперёд, x — слева направо глазами команды
   const up = (sd, a) => (sd ? H - a : a), side = (sd, x) => (sd ? W - x : x);
@@ -100,7 +100,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   const isCb = (p) => cb(p); // внутри play имя cb занято ответом об исходе
   // событие минуты: отбор, розыгрыш, передача под удар, удар. cb — в миг, когда мяч в сетке, у вратаря или мимо
   function play(ev, D, cb) {
-    const e = ev[ev.length - 1]; if (cb) hitF = cb; if (!e) return; seq = []; open(); bu = 1; B.next = 1e12; const sd = e.side, L = P[sd], id = (v) => { const n = v && !sd ? o.idx(v) : -1; return n > 0 && n < 11 ? nth(sd, n) : null; }, far = (q) => H - prog(sd, q.y), pool = L.slice(1).sort((a, b) => far(a) - far(b)), sh = id(e.who) || pool[Math.floor(rnd() * 3)]; let as = id(e.as); if (!as || as === sh) as = pool.filter((q) => q !== sh).slice(0, 4).sort((a, b) => dist(a, B) - dist(b, B))[0];
+    const e = ev[ev.length - 1]; if (cb) hitF = cb; if (!e) return; seq = []; open(); bu = 1; B.next = 1e12; const sd = e.side, L = P[sd], id = (v) => { const n = v && (!sd || o.both) ? o.idx(v, sd) : -1; return n > 0 && n < 11 ? nth(sd, n) : null; }, far = (q) => H - prog(sd, q.y), pool = L.slice(1).sort((a, b) => far(a) - far(b)), sh = id(e.who) || pool[Math.floor(rnd() * 3)]; let as = id(e.as); if (!as || as === sh) as = pool.filter((q) => q !== sh).slice(0, 4).sort((a, b) => dist(a, B) - dist(b, B))[0];
     if (e.cn) return fromCorner(e, sh, as);
     const s = as.x < W / 2 ? -1 : 1, hold_ = (m) => Math.min(H - m, Math.max(line2(sd) - 1, 53)), go = (q, x, a, m) => { q.go = [cl(x, 3, W - 3), up(sd, a), m]; };
     // пока мяч идёт вперёд, ассистент открывается на фланге, бьющий держится на линии защиты

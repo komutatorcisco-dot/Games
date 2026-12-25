@@ -164,3 +164,4 @@
   .dr-i { width: clamp(52px, 9vw, 80px) !important; }
   .dvb2.big { width: 150px; }
 }
+@media (max-height: 680px) { .dvs-ava { display: none; } .dvs-side { padding: 10px; } .dvs-box { gap: 6px !important; margin-bottom: 64px; } }

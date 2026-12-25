@@ -11,7 +11,7 @@ const ClubPath = (() => {
   const CH = [
     { id: 1, t: 'Дворовая команда', d: 'Первый состав, первые матчи. Покажи, что ты тренер.', col: '#7fe0a0',
       tasks: [
-        { t: 'Сыграй матч в футболе', ev: 'end:football:match', n: 1, tok: 20, ic: 'play', go: { fb: 'match' } },
+        { t: 'Сыграй матч в дивизионе', ev: 'end:football:match', n: 1, tok: 20, ic: 'play', go: { fb: 'match' } },
         { t: 'Выиграй «Моменты»', ev: 'win:football:moments', n: 1, tok: 20, ic: 'bolt', go: { fb: 'moments' } },
         { t: 'Угадай «Игрока дня»', ev: 'win:act:dly', n: 1, tok: 15, ic: 'daily', go: { act: 'dly' } },
         { t: 'Открой пак', ev: 'pack', n: 1, tok: 15, ic: 'store', go: { tab: 'store' } },
@@ -27,7 +27,7 @@ const ClubPath = (() => {
         { t: 'Сдай карточки в ИПК', ev: 'sbc', n: 1, tok: 25, ic: 'cards', go: { act: 'sbc' } },
         { t: 'Сыграй матч в «Драфте»', ev: 'end:act:xdraft', n: 1, tok: 20, ic: 'team', go: { act: 'xdraft' } },
         { t: 'Собери состав с ОБЩ 72+', ovr: 72, tok: 25, ic: 'team', go: { tab: 'team' } },
-        { t: 'Выиграй матч в футболе', ev: 'win:football:match', n: 1, tok: 25, ic: 'play', go: { fb: 'match' } },
+        { t: 'Выиграй матч', ev: 'win:football:match', n: 1, tok: 25, ic: 'play', go: { fb: 'match' } },
         { t: 'Финал: выиграй матч в «Драфте»', ev: 'win:act:xdraft', n: 1, tok: 50, ic: 'cup', go: { act: 'xdraft' }, boss: true },
       ],
       steps: [[50, { coins: 300 }], [110, { pack: 1 }], [190, { pack: 2 }]], prize: { pack: 2, coins: 500, name: 'Эпический пак и 5 000 монет' } },
@@ -38,7 +38,7 @@ const ClubPath = (() => {
         { t: 'Пройди 2 испытания ИПК', ev: 'sbc', n: 2, tok: 30, ic: 'cards', go: { act: 'sbc' } },
         { t: 'Открой 5 паков', ev: 'pack', n: 5, tok: 25, ic: 'store', go: { tab: 'store' } },
         { t: 'Собери состав с ОБЩ 78+', ovr: 78, tok: 30, ic: 'team', go: { tab: 'team' } },
-        { t: 'Выиграй 3 матча в футболе', ev: 'win:football:match', n: 3, tok: 35, ic: 'play', go: { fb: 'match' } },
+        { t: 'Выиграй 3 матча', ev: 'win:football:match', n: 3, tok: 35, ic: 'play', go: { fb: 'match' } },
         { t: 'Финал: 2 победы в «Драфте»', ev: 'win:act:xdraft', n: 2, tok: 60, ic: 'cup', go: { act: 'xdraft' }, boss: true },
       ],
       steps: [[60, { coins: 400 }], [130, { pack: 2 }], [230, { pack: 2 }]], prize: { pack: 3, name: 'Легендарный пак' } },
@@ -55,7 +55,7 @@ const ClubPath = (() => {
       steps: [[70, { coins: 500 }], [150, { pack: 2 }], [255, { pack: 3 }]], prize: { pack: 3, coins: 800, name: 'Легендарный пак и 8 000 монет' } },
     { id: 5, t: 'Путь к легендам', d: 'Особые испытания и особая карточка.', col: '#ff4f66',
       tasks: [
-        { t: 'Выиграй 5 матчей в футболе', ev: 'win:football:match', n: 5, tok: 35, ic: 'play', go: { fb: 'match' } },
+        { t: 'Выиграй 5 матчей', ev: 'win:football:match', n: 5, tok: 35, ic: 'play', go: { fb: 'match' } },
         { t: 'Выиграй 5 матчей в «Драфте»', ev: 'win:act:xdraft', n: 5, tok: 40, ic: 'team', go: { act: 'xdraft' } },
         { t: 'Открой 10 паков', ev: 'pack', n: 10, tok: 30, ic: 'store', go: { tab: 'store' } },
         { t: 'Пройди 5 испытаний ИПК', ev: 'sbc', n: 5, tok: 40, ic: 'cards', go: { act: 'sbc' } },
@@ -79,7 +79,7 @@ const ClubPath = (() => {
     CH.forEach((c) => { if (!open(c.id)) return; c.tasks.forEach((t, i) => {
       const k = key(c.id, i); if (s.tok[k] || !isDone(c.id, i) || (t.boss && !bossOpen(c.id))) return;
       s.tok[k] = t.tok; gained += t.tok;
-      if (!silent) setTimeout(() => toast(`Карьера · глава ${c.id}: «${t.t}» — +${t.tok} жетонов`), 900);
+      if (!silent) setTimeout(() => toast(`Путь клуба: «${t.t}» — +${t.tok} жетонов`), 900);
     }); });
     if (gained) Store.save();
     return gained;
@@ -88,7 +88,7 @@ const ClubPath = (() => {
   // засчитать событие игры
   function bump(ev, game) {
     const s = S(); let hit = false;
-    const evs = [ev, game ? `${ev}:${game}` : null].filter(Boolean);
+    const evs = [ev, game ? `${ev}:${game}` : null, ['div:match', 'squad', 'act:xdraft'].includes(game) ? `${ev}:football:match` : null].filter(Boolean); // «матч в футболе» — любой матч 11 на 11
     CH.forEach((c) => { if (!open(c.id)) return; c.tasks.forEach((t, i) => {
       if (t.ovr || !evs.includes(t.ev)) return; if (t.boss && !bossOpen(c.id)) return;
       const k = key(c.id, i); if ((s.p[k] || 0) >= t.n) return; s.p[k] = (s.p[k] || 0) + 1; hit = true; }); });
@@ -97,7 +97,7 @@ const ClubPath = (() => {
   function claimStep(ch, j) {
     const c = CH[ch - 1], s = S(), k = ch + ':' + j, [need2, r] = c.steps[j];
     if (s.st[k] || tokens(ch) < need2) return false;
-    s.st[k] = 1; Store.save(); Rewards.giveReward(r, `КАРЬЕРА · ГЛАВА ${ch} · ${need2} ЖЕТОНОВ`); return true;
+    s.st[k] = 1; Store.save(); Rewards.giveReward(r, `ПУТЬ КЛУБА · ${need2} ЖЕТОНОВ`); return true;
   }
   // глава пройдена: все задания выполнены → главная награда и следующая глава
   function claimChapter(ch) {
@@ -112,7 +112,9 @@ const ClubPath = (() => {
   }
   const ready = () => { settle(true); let n = 0; CH.forEach((c) => { if (!open(c.id)) return; c.steps.forEach(([t], j) => { if (!S().st[c.id + ':' + j] && tokens(c.id) >= t) n++; }); if (!S().done.includes(c.id) && c.tasks.every((t, i) => isDone(c.id, i))) n++; }); return n; };
 
-  // ---------- вид (новое меню, вкладка «События» → «Карьера») ----------
+  // что делать сейчас — первое невыполненное задание текущей главы (подсказка на главной)
+  function next() { const c = CH[Math.min(S().ch, CH.length) - 1], i = c.tasks.findIndex((t, k) => !isDone(c.id, k) && !(t.boss && !bossOpen(c.id))); return i < 0 ? null : { t: c.tasks[i].t, p: prog(c.id, i), n: need(c.tasks[i]), ovr: !!c.tasks[i].ovr, go: c.tasks[i].go }; }
+  // ---------- вид (новое меню, вкладка «События» → «Путь клуба») ----------
   let sel = 0;
   let crPick = null; // выбранный кружок-задание (по умолчанию — текущее)
   function view(ico, cup, lock) {
@@ -167,5 +169,5 @@ const ClubPath = (() => {
     if (typeof PackOpen !== 'undefined' && PackOpen.reveal) { const rv = PackOpen.reveal; PackOpen.reveal = (res, cb, opts) => { if (opts && opts.pack !== undefined) bump('pack'); return rv(res, cb, opts); }; }
     if (typeof Cards !== 'undefined' && Cards.use) { const u = Cards.use; Cards.use = (keys) => { const ok = u(keys); if (ok && keys.length > 1) bump('sbc'); return ok; }; }
   }
-  return { CH, view, click, hook, bump, ready, settle, S };
+  return { CH, view, click, next, hook, bump, ready, settle, S };
 })();

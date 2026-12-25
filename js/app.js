@@ -360,6 +360,7 @@ const App = (() => {
 
   function launchOnlineGame(game, auto = false) {
     if (!Board.ready()) { toast('Открой игру через бота @JacksonGamesbot, чтобы играть онлайн'); return; }
+    if (game === 'div') { Track.open('div:match', 'Дивизионы'); Division.play(); return; }
     if (game === 'duel') { Track.open('ng:duel', 'Футбольная дуэль'); NG.open('duel', { mode: 'rnd' }); return; }
     if (game === 'trumps') { Track.open('ng:trumps', 'Козыри'); NG.open('trumps', { online: true, auto: auto ? 'rnd' : undefined }); return; }
     if (game === 'xdraft') {
@@ -412,25 +413,15 @@ const App = (() => {
     const k = (n) => (+s[n] || 0) + (+c[n] || 0);
     w.postMessage({ jg: 'safe', top: k('top'), left: k('left'), right: k('right'), bottom: k('bottom') }, location.origin);
   }
-  // экрану итогов матча: лица своих игроков и то, что уже начислено (сам экран ничего не начисляет)
-  function matchInfo(dv, note) {
-    const faces = (Football.keys() || []).map((k) => { const c = k && Cards.get(k); return c ? c.faceUrl || (c.face ? faceSrc(c.face) : '') : ''; });
-    if (!dv) { const t = document.createElement('div'); t.innerHTML = note || ''; return { faces, rows: [...t.querySelectorAll('.rw-earn > span')].map((x) => x.textContent.trim()).filter(Boolean) }; }
-    const l = Division.S().last, rows = [`${l.dp > 0 ? '+' : l.dp < 0 ? '−' : ''}${Math.abs(l.dp)} очков дивизиона`]; if (l.tro > 0) rows.push(`+${l.tro} трофеев`); if (l.up) rows.unshift(`Новый дивизион: ${Division.name(l.i)}`);
-    return { faces, rows, main: 'Следующий матч', next: true };
-  }
   // «Назад» Telegram в футболе: игра сама закрывает свои окна, из идущего матча спрашивает подтверждение, потом просит выйти
   function footballBack() { const w = $('#football-frame').contentWindow; if (w) w.postMessage({ jg: 'back' }, location.origin); else home(); }
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
-    const tell = (d) => { const w = $('#football-frame').contentWindow; if (w) w.postMessage(Object.assign({ jg: 'result-info' }, d), location.origin); };
-    if (e.data.jg === 'football-next') { home(); if (typeof Division !== 'undefined') Division.play(); return; }
     if (e.data.jg === 'football-result' && typeof Onboard !== 'undefined') Onboard.result(e.data); // результат урока, «Моментов», матча — шагу обучения
     // футбол засчитывается как остальные игры: трофеи, пропуск, задания и карьера (раньше матч и «Моменты» не считались)
     if (e.data.jg === 'football-result' && typeof Rewards !== 'undefined' && !(typeof Onboard !== 'undefined' && Onboard.active)) safe('football result', () => {
       const d = e.data;
-      if (d.mode === 'match' && Array.isArray(d.score)) { const dv = typeof Division !== 'undefined' && Division.result(d.score), note = dv ? '' : Rewards.onEnd(d.score[0] > d.score[1], 'football:match'); tell(matchInfo(dv, note)); } // матч дивизиона — трофеи и очки дивизиона
-      else if (d.mode === 'moments') Rewards.onEnd((d.goals || 0) >= (d.need || 1), 'football:moments');
+      if (d.mode === 'moments') Rewards.onEnd((d.goals || 0) >= (d.need || 1), 'football:moments');
     });
     if (e.data.jg === 'football-exit' && Screens.current === 'football') { home(); if (typeof Onboard !== 'undefined') Onboard.back(); }
     else if (e.data.jg === 'haptic') haptic(e.data.kind);
@@ -535,7 +526,7 @@ const App = (() => {
     // старое меню магазина → теперь отдельная вкладка «Магазин»
     shopmenu: () => Shop.open(),
     remind: () => { const ui = Store.d.ui || (Store.d.ui = {}); ui.noRemind = !ui.noRemind; Store.save(); Track.hello({ remind: !ui.noRemind }); renderProfile(); toast(ui.noRemind ? 'Напоминания выключены' : 'Напоминания включены'); },
-    // футбол 3 на 3: игра во фрейме грузится при входе и выгружается при выходе (как «Прорыв к воротам»);
+    // футбол («Моменты», тренировки): игра во фрейме грузится при входе и выгружается при выходе (как «Прорыв к воротам»);
     // звук — по настройке хаба, выход и вибрация — сообщениями из фрейма, «Назад» Telegram передаётся игре
     football: () => Football.open(), // сначала выбор состава
     'football-go': () => openFootball('match'),
@@ -646,7 +637,7 @@ const App = (() => {
       try { if (TG && TG.BackButton) id === 'hub' && !(typeof CMode !== 'undefined' && CMode.isOpen) ? TG.BackButton.hide() : TG.BackButton.show(); } catch (e) { /* не в Telegram */ }
     };
     try {
-      if (TG && TG.BackButton) TG.BackButton.onClick(() => (typeof Social !== 'undefined' && Social.layerOpen && Social.layerOpen() ? Social.closeLayer() : Screens.current === 'hub' && typeof CMode !== 'undefined' && CMode.back() ? 0 : Screens.current === 'football' ? footballBack() : Screens.current === 'pass-game' ? Pass.openLevels() : home()));
+      if (TG && TG.BackButton) TG.BackButton.onClick(() => (typeof Social !== 'undefined' && Social.layerOpen && Social.layerOpen() ? Social.closeLayer() : typeof Match11 !== 'undefined' && Match11.back() ? 0 : Screens.current === 'hub' && typeof CMode !== 'undefined' && CMode.back() ? 0 : Screens.current === 'football' ? footballBack() : Screens.current === 'pass-game' ? Pass.openLevels() : home()));
     } catch (e) { /* не в Telegram */ }
     // Ссылка вида ...#pass открывает игру сразу
     let h = location.hash.replace('#', '');

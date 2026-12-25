@@ -55,5 +55,5 @@ const Story = (() => {
     const l = e.target.closest('[data-st-lv]'); if (l && !l.disabled) { Sound.play('tap'); sel = 0; sync(); App.openStory(+l.dataset.stLv); return true; }
     return false;
   }
-  return { view, homeCard, click, sync, cur, stars, get total() { return L.reduce((s, _, i) => s + stars(i), 0); } };
+  return { view, homeCard, chapter: () => { sync(); return chOf(cur()).id; }, click, sync, cur, stars, get total() { return L.reduce((s, _, i) => s + stars(i), 0); } };
 })();

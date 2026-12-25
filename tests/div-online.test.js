@@ -31,5 +31,12 @@ const sq = (n) => [row(n + '1', 80), row(n + '2', 81), row(n + '3', 79)];
   for (let i = 0; i < 10; i++) assert.notEqual((await F(1, { di: 3, sq: sq('A'), ovr: 80 })).opp.uid, 1, 'себя не подбираем');
   assert.equal((await F(5, { di: 3, sq: ['<script>|99|1|1|1|1|1|1'], ovr: 99 })).ok, true);
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM div_sq WHERE uid = 5').get().n, 0, 'кривой состав не сохраняется');
+  // матч 11 на 11: состав из одиннадцати со схемой; старые составы из трёх такому игроку не попадаются
+  const el = (n) => Array.from({ length: 11 }, (_, i) => row(n + i, 70 + i)), k11 = (n) => Array.from({ length: 11 }, (_, i) => n + i);
+  assert.equal((await F(20, { di: 3, form: '4-3-3', sq: el('X'), keys: k11('x'), ovr: 75, nick: 'Икс' })).opp, null, 'составы из трёх не подходят');
+  const e2 = (await F(21, { di: 3, form: '4-1-2-1-2', sq: el('Y'), keys: k11('y'), ovr: 75, nick: 'Игрек' })).opp;
+  assert.equal(e2.nick, 'Икс'); assert.equal(e2.form, '4-3-3'); assert.equal(e2.sq.length, 11); assert.equal(e2.keys.length, 11);
+  await F(22, { di: 3, form: '<b>', sq: el('Z'), keys: k11('z'), ovr: 75, nick: 'Зет' });
+  for (let i = 0; i < 12; i++) assert.notEqual((await F(20, { di: 3, form: '4-3-3', sq: el('X'), ovr: 75 })).opp.nick, 'Зет', 'кривая схема не сохраняется');
   console.log('Division online: own squad stored, opponent from same/neighbour division, never self, bad squads rejected');
 })().catch((e) => { console.error(e); process.exit(1); });

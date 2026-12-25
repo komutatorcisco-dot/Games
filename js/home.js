@@ -64,7 +64,6 @@ const Home = (() => {
         <img class="h2-bg" src="img/bg/stadium.svg?v=2" alt="" aria-hidden="true">
         <div class="h2-side l">
           <button class="h2-sb ${dlyDone ? 'done' : 'hot'}" data-act="dly"><span class="h2-sbi dly art">${Art.img('daily', '', 96)}<i>?</i></span><b>Игрок дня</b></button>
-          ${typeof CONFIG !== 'undefined' && CONFIG.stage ? `<button class="h2-sb hot" data-act="football"><span class="h2-sbi art">${Art.img('qplay', '', 96)}</span><b>3 на 3</b></button>` : ''}
           ${cards ? `<button class="h2-sb sq" data-act="squad"><span class="h2-sbi art">${Art.img('squad', '', 96)}</span><b>Состав</b></button>` : ''}
         </div>
         <div class="h2-side r">
@@ -93,7 +92,6 @@ const Home = (() => {
     const tile = (act, art, label, cls = '', badge = '') => `<button class="fc-t ${cls}" data-act="${act}"><span class="fc-ti art">${art}</span>${badge}<b>${label}</b></button>`;
     const tiles = [
       tile('dly', I3('qcard'), 'Игрок дня', dlyDone ? '' : 'hot', dlyDone ? '' : '<em class="fc-dot">!</em>'),
-      typeof CONFIG !== 'undefined' && CONFIG.stage ? tile('football', I3('ball'), '3 на 3', 'hot', '<em class="fc-new">NEW</em>') : '',
       cards ? tile('squad', I3('shield_blue'), 'Состав') : '',
       cards ? tile('wheel', I3('pack'), packReady ? 'Пак дня' : 'Завтра', packReady ? 'hot' : '', packReady ? '<em class="fc-dot">!</em>' : '') : '',
       Release.isOut('ng:duel') ? tile('online', I3('globe'), 'Онлайн') : '',

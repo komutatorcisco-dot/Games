@@ -42,7 +42,7 @@ const Online = (() => {
     finally { presenceBusy = false; paintPresence(); }
   }
   function setActivity(game) {
-    const next = ['duel', 'xdraft', 'trumps'].includes(game) ? game : 'hub';
+    const next = ['duel', 'xdraft', 'trumps', 'div'].includes(game) ? game : 'hub';
     if (next === activity) return;
     activity = next;
     refreshPresence();
@@ -113,11 +113,12 @@ const Online = (() => {
         ${code ? `<div class="du-code">${code.split('').map((ch, k) => `<b style="--i:${k}">${ch}</b>`).join('')}</div>
         <button class="btn gold" data-on="invite">${Ui.get('send')} Отправить приглашение</button><button class="btn ghost" data-on="copy">Скопировать код</button>` : ''}
         ${code && o.onCode ? '<p>Вызов в чате клуба. Оставайся здесь до подключения соперника. Отмена закроет вызов.</p>' : ''}
-        <button class="btn ghost" data-on="menu">Отмена</button></div>`;
-      acts = { menu: () => { mmStop(); menu(); } };
+        ${o.quick ? '<button class="btn ghost" data-on="bot">Играть с ботом</button>' : ''}<button class="btn ghost" data-on="menu">Отмена</button></div>`;
+      acts = { menu: () => { mmStop(); if (o.quick) leave(); else menu(); }, bot: () => { stop(); box.removeEventListener('click', click, true); o.bot(); } };
     }
     function fail(msg) {
       if (cur !== c) return;
+      if (o.quick) { stop(); box.removeEventListener('click', click, true); return o.bot(); } // дивизионы: связи нет — сразу компьютер
       mmStop(); killPeer();
       box.innerHTML = `<div class="on-wrap"><div class="on-ico">${Ui.get('signal')}</div><h3>${esc(msg)}</h3><p>Проверь интернет и попробуй ещё раз.</p>
         <button class="btn gold" data-on="menu">Попробовать снова</button><button class="btn ghost" data-on="back">Назад</button></div>`;
@@ -143,6 +144,7 @@ const Online = (() => {
         if (cur !== c || !c.mm || c.conn) return;
         if (r.ok && r.role === 'join') { c.mm = false; toast(`Соперник найден: ${String(r.nick || 'Игрок').slice(0, 16)}`); return join(r.code); }
         const h = $('.on-wait h3', box); if (h) h.textContent = r.ok && r.waiting > 1 ? `Ищем соперника… ищут: ${r.waiting}` : 'Ищем соперника…';
+        if (o.quick && Date.now() - t0 > o.quick + (r.paired ? 9000 : 0)) { /* нас уже нашли — ждём подключения */ stop(); box.removeEventListener('click', click, true); return o.bot(); }
         if (Date.now() - t0 > 12000) { // 21.11: не две минуты, а 12 секунд — дальше сразу бот, если он есть у режима
           mmStop(); killPeer();
           box.innerHTML = `<div class="on-wrap on-nobody"><div class="on-ico">${Ui.get('users')}</div><h3>Сейчас никого нет онлайн</h3>
@@ -235,7 +237,7 @@ const Online = (() => {
   }
   // Плашка «Игрок ищет соперника»: пока ты в меню, раз в 20 с спрашиваем сервер, ищет ли кто-то матч прямо сейчас.
   // Нажал «Играть» — сразу встаёшь в поиск этого режима и попадаешь к нему. Отказался — этот режим молчит 3 минуты.
-  const SEEK_TITLE = { duel: 'Футбольная дуэль', trumps: 'Козыри', xdraft: 'Драфт' };
+  const SEEK_TITLE = { duel: 'Футбольная дуэль', trumps: 'Козыри', xdraft: 'Драфт', div: 'Дивизионы' };
   let seekTimer = null, seekMuted = {}, seekBar = null;
   function seekHide() { if (seekBar) { seekBar.remove(); seekBar = null; } }
   async function seekTick(onPlay) {
@@ -243,7 +245,7 @@ const Online = (() => {
     if (!Board.ready() || !idle) return seekHide();
     const r = await mm({ act: 'peek' });
     if (!r || !r.ok) return;
-    const now = Date.now(), game = ['duel', 'trumps', 'xdraft'].find((g) => r.waiting && r.waiting[g] > 0 && !(seekMuted[g] > now));
+    const now = Date.now(), game = ['div', 'duel', 'trumps', 'xdraft'].find((g) => r.waiting && r.waiting[g] > 0 && !(seekMuted[g] > now));
     if (!game) return seekHide();
     if (seekBar && seekBar.dataset.game === game) return;
     seekHide();

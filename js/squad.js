@@ -198,5 +198,13 @@ const Squad = (() => {
     try { await open(); } finally { window.__sqPlay = false; }
     if (!S().match) XMatch.choose(CTX);
   }
-  return { open, play, bind, render, S, CTX, auto, candidates, put, info };
+  // состав для матча дивизиона: пустые места занимают лучшие свободные карточки, не хватает карточек — ребята из академии
+  const CUBS = ['Тёма', 'Лёха', 'Димон', 'Саня', 'Макс', 'Никитос', 'Ромка', 'Влад', 'Костян', 'Егор', 'Паша'];
+  async function team() {
+    await loadPos(); prune(); const s = S(), F = XD.FORMATIONS[s.form];
+    if (s.xi.some((k) => !k)) { F.slots.forEach((sl, i) => { if (s.xi[i]) return; const c = candidates(i).find((x) => x.fit && !s.xi.includes(x.c.key)); if (c) s.xi[i] = c.c.key; }); Store.save(); }
+    const list = xi().map((p, i) => p || { name: CUBS[i], r: 60, st: Array(6).fill(60), pos: [F.slots[i].pos], club: '', lg: '', nat: 'cub' + i });
+    return { form: s.form, sys: CTX.sys(), xi: Match11.pack(list), r: XD.teamRating(list), cubs: s.xi.filter((k) => !k).length };
+  }
+  return { open, play, team, obj, loadPos, bind, render, S, CTX, auto, candidates, put, info };
 })();

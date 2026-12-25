@@ -1,6 +1,6 @@
 // Первый выход в игру (29.10): короткий путь новичка, один шаг за другим, всё в стиле логотипа канала.
 //   1 тренировка (урок «Основы») → 2 испытание «Кто сильнее в FC 27?» → 3 «Моменты» (3 атаки) →
-//   4 матч с 75-й минуты при 0:1 → выбор сборной → стартовый пак (4 золотых, 6 серебряных, 8 бронзовых;
+//   4 матч 11 на 11 с 60-й минуты при 0:1 (js/match11.js) → выбор сборной → стартовый пак (4 золотых, 6 серебряных, 8 бронзовых;
 //   часть — игроки выбранной сборной) → короткий показ главной: дивизионы, мяч-дроп, карьера, мини-игры, прокачка, магазин.
 // Состояние: Store.d.ob = { step, nat, res: {…}, done }. Только для новых игроков (нет карточек и трофеев);
 // старые игроки его не видят. ?ob=1 — пройти заново (проверка). Каждый шаг можно пропустить.
@@ -46,7 +46,7 @@ const Onboard = (() => {
     else if (step === 'train') L.innerHTML = card(1, 'Разминка', 'Попробуй бег, пас и удар. Это минута.', 'На тренировку', { img: 'img/fcm/poster-train.webp', face: 'jac', extra: PAD });
     else if (step === 'quiz') { quiz(); return; }
     else if (step === 'mom') L.innerHTML = card(3, 'Три атаки', 'Выход один на один, двое против одного и атака с фланга. Забей хотя бы раз.', 'В атаку', { img: 'img/fcm/poster-mom.webp', face: 'mba' });
-    else if (step === 'match') L.innerHTML = card(4, 'Спаси матч', 'Осталось 15 минут, мы проигрываем. Переверни игру.', 'На поле', { img: 'img/story/ch4.webp', face: 'ram', extra: `<div class="ob-score"><span>Джексоны</span><em>0 : 1</em><span>Гости</span><i>75'</i></div>` });
+    else if (step === 'match') L.innerHTML = card(4, 'Спаси матч', 'Осталось полчаса, мы проигрываем. В опасный момент решаешь ты.', 'На поле', { img: 'img/story/ch4.webp', face: 'ram', extra: `<div class="ob-score"><span>Джексоны</span><em>0 : 1</em><span>Гости</span><i>60'</i></div>` });
     else if (step === 'nation') nation();
     else if (step === 'pack') pack();
     else if (step === 'tour') tour(0);
@@ -112,8 +112,11 @@ const Onboard = (() => {
   }
   // показ разделов: подсветка элемента меню и короткая подпись
   const TOUR = [ // 22.12: три режима своими вкладками
-    ['.hs', 'История', 'Главный сюжет: от двора до финала. Рисуй пасы и удары пальцем, собирай звёзды.'],
-    ['.fm-nav [data-fm-tab="team"]', 'Клуб', 'Твой состав, матчи в дивизионах, и коллекция.'],
+    ['.hmp', 'Матч', 'Играй своим составом против других игроков и поднимайся в дивизионах.'],
+    ['.hnx', 'Что дальше', 'Здесь всегда написано, что сделать сейчас.'],
+    ['.ht.story', 'История', 'Главный сюжет: от двора до финала. Рисуй пасы и удары пальцем, собирай звёзды.'],
+    ['.ht.car', 'Карьера', 'Стань тренером клуба: состав, трансферы, кубки.'],
+    ['.fm-nav [data-fm-tab="team"]', 'Клуб', 'Твой состав, матчи и коллекция карточек.'],
     ['.fm-nav [data-fm-tab="modes"]', 'Мини-игры', 'Угадайки, викторины, головоломки и дуэли с другом.'],
     ['.fm-nav [data-fm-tab="store"]', 'Магазин', 'Паки с игроками. Один пак в день бесплатно.'],
     ['.h3-side', 'Задания и события', 'Красная точка значит, что награду можно забрать.'],
@@ -159,9 +162,16 @@ const Onboard = (() => {
       waiting = step; close();
       if (step === 'train') App.openFootball('fk', 'basics');
       else if (step === 'mom') App.openFootball('moments', null, { mode: 'moments', n: '3', ep: '1v1,2v1,flank' });
-      else if (step === 'match') App.openFootball('match', null, { mode: 'match', n: '3', mt: '120', min: '75', sc: '0-1' });
+      else if (step === 'match') rescue();
       else next();
     }
+  }
+  // «Спаси матч»: 60-я минута, 0:1; одна наша атака и одна чужая
+  async function rescue() {
+    try { await Squad.loadPos(); } catch (e) { return back(); }
+    const R = XD.rng((Math.random() * 1e9) >>> 0), A = XD.botTeam('hard', XDraft.pool(), 'new', R), B = XD.botTeam('easy', XDraft.pool(), 'new', R);
+    const ok = Match11.open({ me: 0, T: [{ ...A, sys: 'new', name: 'Джексоны', emo: '⚽' }, { ...B, sys: 'new', name: 'Гости', emo: '🧤' }], seed: (Math.random() * 1e9) >>> 0, level: 'easy', from: { min: 60, sc: [0, 1], duel: [[64, 0, 'atk'], [74, 1, 'atk'], [84, 0, 'atk']] }, leave: back, end: (r) => { result({ jg: 'football-result', mode: 'match', score: r.score }); back(); } });
+    if (!ok) back();
   }
   // из футбола: результат шага и возвращение в меню — следующий шаг
   function result(d) { if (!waiting) return; const s = S(); s.res = s.res || {}; s.res[waiting] = d; save(); }
