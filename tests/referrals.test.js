@@ -32,7 +32,7 @@ const F = (id, body) => referrals(env, { id }, body);
   assert.equal((await F(1001, { act: 'claim', id: 1002 })).ok, false, 'до 100 трофеев награды нет');
   sql.prepare('INSERT INTO ustats (id, trophies, updated) VALUES (1002, 150, 0)').run();
   assert.equal((await F(1001, {})).friends[0].ready, true);
-  const c1 = await F(1001, { act: 'claim', id: 1002 }); assert.equal(c1.ok, true); assert.equal(JSON.stringify(c1.reward), JSON.stringify({ coins: 500, pack: 1 }));
+  const c1 = await F(1001, { act: 'claim', id: 1002 }); assert.equal(c1.ok, true); assert.equal(JSON.stringify(c1.reward), JSON.stringify({ coins: 1000, lime: 1000, pack: 4 }));
   assert.equal((await F(1001, { act: 'claim', id: 1002 })).ok, false, 'за друга — один раз');
   assert.equal((await F(1005, { act: 'claim', id: 1002 })).ok, false, 'чужого друга не забрать');
   assert.equal((await F(1001, { act: 'mile', n: 3 })).ok, false, 'ступень 3 — только с тремя друзьями');

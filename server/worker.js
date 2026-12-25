@@ -585,6 +585,8 @@ const ECON = {
   },
   // ---- покупки за звёзды: что выдаёт сервер (act buy) по записи об оплате: [пак, сколько], монеты; once — один раз на аккаунт ----
   shop: { legend: { pack: 'legend', n: 1 }, epic3: { pack: 'epic', n: 3 }, jack: { pack: 'jack', n: 1 }, coins: { coins: 20000 }, start: { pack: 'legend', n: 1, coins: 3000, once: true } },
+  // ---- пригласил друга (25.12, по слову пользователя): лучший пак, монеты и лаймовые очки — и пригласившему, и новичку ----
+  ref: { pack: 'jack', coins: 10000, lime: 1000 },
   // награды, которые выдаёт игра (пропуск, события, испытания): паков-наград в день по уровню 0…4 и карточек в день
   rewardPacks: [10, 6, 4, 2, 1],
   rewardCards: { low: 40, gold: 8 },
@@ -908,6 +910,37 @@ async function ecoBuy(db, uid, body, admin) {
     ]);
   } catch (e) { return { ok: false, dup: true, ...(await ecoState(db, uid, true)) }; }
   return { ok: true, keys: cards.map((c) => c.key), got: X.coins || 0, ...(await ecoState(db, uid, true)) };
+}
+// ---- награда за друга: { id } — пригласившему, когда друг набрал REF_TRO трофеев; { gift: 1 } — новичку, который пришёл по ссылке.
+// Один раз, без дневных потолков; карточки непередаваемые (lk), чтобы с лишних аккаунтов их нельзя было продать на рынке ----
+async function refGiftReady(db, uid) {
+  return !!(await db.prepare("SELECT 1 FROM refs WHERE invitee = ?1 AND NOT EXISTS (SELECT 1 FROM eco_once WHERE uid = ?1 AND k = 'refgift')").bind(uid).first());
+}
+async function ecoRef(db, uid, body) {
+  const friend = Number(body.id) || 0, gift = !!body.gift, now = Date.now(), R = ECON.ref, P = ECON.packs.find((x) => x.id === R.pack);
+  if (gift) { if (!(await refGiftReady(db, uid))) return { ok: false, error: 'claimed' }; }
+  else {
+    const f = await db.prepare('SELECT r.claimed, COALESCE(u.trophies, 0) AS tro FROM refs r LEFT JOIN ustats u ON u.id = r.invitee WHERE r.invitee = ? AND r.inviter = ?').bind(friend, uid).first();
+    if (!f || f.tro < REF_TRO) return { ok: false, error: 'not ready' };
+    if (f.claimed) return { ok: false, error: 'claimed' };
+  }
+  const cat = await ecoCat(db); if (!cat.n) return { ok: false, error: 'no catalog' };
+  const cards = ecoRoll(cat, P);
+  await ecoWallet(db, uid);
+  try {
+    await db.batch([
+      db.prepare('INSERT INTO eco_once (uid, k, ts) VALUES (?, ?, ?)').bind(uid, gift ? 'refgift' : 'ref:' + friend, now),
+      ...(gift ? [] : [db.prepare('UPDATE refs SET claimed = ? WHERE invitee = ? AND inviter = ?').bind(now, friend, uid)]),
+      db.prepare('UPDATE eco_wallet SET coins = coins + ?, ts = ? WHERE uid = ?').bind(R.coins, now, uid),
+      db.prepare("INSERT INTO eco_led (uid, ts, kind, src, coins, ref) VALUES (?, ?, 'earn', 'ref', ?, ?)").bind(uid, now, R.coins, gift ? 'подарок от друга' : 'друг ' + friend),
+      db.prepare('INSERT INTO eco_lime (uid, n) VALUES (?1, ?2) ON CONFLICT(uid) DO UPDATE SET n = n + ?2').bind(uid, R.lime),
+      ...cards.flatMap((c) => [
+        db.prepare('INSERT INTO eco_cards (uid, key, n, lk) VALUES (?, ?, 1, 1) ON CONFLICT(uid, key) DO UPDATE SET n = n + 1, lk = lk + 1').bind(uid, c.key),
+        db.prepare("INSERT INTO eco_led (uid, ts, kind, src, card, ref) VALUES (?, ?, 'card', 'ref', ?, ?)").bind(uid, now, c.key, P.name + ' (награда)'),
+      ]),
+    ]);
+  } catch (e) { return { ok: false, dup: true, error: 'claimed', ...(await ecoState(db, uid, true)) }; }
+  return { ok: true, keys: cards.map((c) => c.key), ...(await ecoState(db, uid, true)) };
 }
 // ---- быстрая продажа: фиксированная цена Price.qs, всегда ниже низа рамки рынка ----
 async function ecoQuick(db, uid, body) {
@@ -1251,7 +1284,7 @@ async function eco(env, user, body) {
     if (act === 'state' || act === 'm_mine') await mkSettle(db);
   } else if (/^m_/.test(act)) { await mkSettle(db); await mkBots(db).catch(() => 0); }
   switch (act) {
-    case 'state': { const ids = await adminIds(env); return { ok: true, cfg: { v: ECON.v }, catalog: Math.max(0, (await ecoCat(db)).n - PASS_CAT.length), catv: await ecoSetting(db, 'catv', ''), admin: ids.includes(Number(uid)), noAdmin: !ids.length, ...(await ecoState(db, uid)) }; }
+    case 'state': { const ids = await adminIds(env); return { ok: true, cfg: { v: ECON.v }, catalog: Math.max(0, (await ecoCat(db)).n - PASS_CAT.length), catv: await ecoSetting(db, 'catv', ''), admin: ids.includes(Number(uid)), noAdmin: !ids.length, refgift: await refGiftReady(db, uid), ...(await ecoState(db, uid)) }; }
     // ---- админка проверочного сервера (5.11): /eco работает только на staging ----
     case 'a_claim': { // первый, кто нажмёт, пока админов нет, становится админом (рабочий сервер сюда не ходит — там /eco выключен)
       const ids = await adminIds(env); if (ids.length) return { ok: false, error: 'admin exists', admin: ids.includes(Number(uid)) };
@@ -1272,6 +1305,7 @@ async function eco(env, user, body) {
     case 'rpack': return ecoRewardPack(db, uid, body);
     case 'consume': return ecoConsume(db, uid, body);
     case 'pack': return ecoPack(db, uid, body);
+    case 'ref': return ecoRef(db, uid, body);
     case 'buy': return ecoBuy(db, uid, body, await admin());
     case 'quick': return ecoQuick(db, uid, body);
     case 'lime': return ecoLime(db, uid, body);
@@ -1375,7 +1409,8 @@ async function hello(env, user, body) {
 // Друг засчитывается, когда наберёт REF_TRO трофеев (по таблице трофеев сервера). Награды задаёт сервер, выдаёт один раз:
 // за каждого друга (refs.claimed) и за ступени 3 и 10 друзей (ref_miles). Клиент только показывает и открывает награду.
 const REF_TRO = 100, REF_MAX = 30;
-const REF_REWARD = { coins: 500, pack: 1 }, REF_MILES = { 3: { pack: 2 }, 10: { pack: 3 } };
+const REF_REWARD = { coins: ECON.ref.coins / ECON.earn.k, lime: ECON.ref.lime, pack: 4 }, // монеты — в прежней шкале, игра умножает на earn.k
+  REF_MILES = { 3: { pack: 2 }, 10: { pack: 3 } };
 async function referrals(env, user, body) {
   const db = env.DB, uid = user.id, now = Date.now();
   await schema(db);

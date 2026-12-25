@@ -722,6 +722,7 @@ const FCM = (() => {
       <button class="sh-day ${day ? 'hot' : ''}" data-act="wheel"><img src="img/packs/fp0-360.webp?v=f1" alt=""><span><b>Пак дня</b><small>${day ? 'Бесплатно, раз в день' : 'Новый пак завтра'}</small></span><em>${day ? 'Забрать' : 'Завтра'}</em></button>
       ${jack ? `<button class="sh-top" data-fm-pk="jack"><i class="fm-st-rays"></i><img src="img/packs/fp4-360.webp?v=f1" alt="" draggable="false"><span><b>${esc(jack.name)}</b><small>${esc(own(jack)[0])} карт: ${esc(own(jack)[1].replace(/^минимум /, 'точно '))}</small><span class="fm-pk-p">${price(jack)}</span></span></button>` : ''}
       ${StarShop.has('start') ? '' : `<button class="sh-day hot st" data-ss="start"><img src="img/packs/fp3-360.webp?v=f1" alt=""><span><b>Набор новичка</b><small>Легендарный пак и 3000 монет. Только один раз</small></span><em>${StarShop.free() ? 0 : 29} ⭐</em></button>`}
+      <button class="sh-day hot fr" data-act="refs"><img src="img/packs/fp4-360.webp?v=f1" alt=""><span><b>Пригласи друга</b><small>Пак «Джексон!!», монеты и лаймы вам обоим</small></span><em>Позвать</em></button>
       <div class="sh-g">${list.filter((x) => x.id !== 'jack').map(tile).join('')}
         ${coins ? `<button class="sh-p cset" data-ss="coins"><span class="sh-im">${coins.art()}</span><b>${esc(coins.name)}</b><small>Сразу на счёт</small><span class="fm-pk-p"><span class="fm-pr s">${coins.stars} ⭐</span></span></button>` : ''}</div></div>`;
   }
@@ -755,6 +756,7 @@ const FCM = (() => {
       sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
       coll: '<rect x="3" y="5" width="11" height="15" rx="2"/><path d="M16 4.5l4.2 1.4-3.6 13.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
       board: '<rect x="3" y="12" width="4.5" height="8" rx="1"/><rect x="9.75" y="6" width="4.5" height="14" rx="1"/><rect x="16.5" y="9" width="4.5" height="11" rx="1"/>',
+      refs: '<circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5z"/><path d="M19 7v6M16 10h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
       report: '<path d="M12 3a6 6 0 0 1 6 6v4.5l1.8 3.5H4.2L6 13.5V9a6 6 0 0 1 6-6z"/><path d="M9.5 19.5a2.5 2.5 0 0 0 5 0" fill="none" stroke="currentColor" stroke-width="2"/>',
       admin: '<path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/>',
       wipe: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' };
@@ -766,6 +768,7 @@ const FCM = (() => {
         <div class="fm-pf-tgs">${tg('music', 'Музыка', Store.d.music !== false)}${tg('sound', 'Звуки', !!Store.d.sound)}</div>
         <div class="fm-pf-list">
           ${row('data-fmp="coll"', 'coll', 'Коллекция')}
+          ${row('data-act="refs"', 'refs', 'Пригласи друга')}
           ${row('data-act="board"', 'board', 'Таблица канала')}
           ${row('data-act="report"', 'report', 'Нашёл ошибку')}
           ${Store.d.admin ? row('data-fmp="admin"', 'admin', 'Админка').replace('fm-pf-row', 'fm-pf-row adm') : Store.d.ecoNoAdmin && typeof Eco !== 'undefined' && Eco.on() ? row('data-fmp="claim"', 'admin', 'Стать админом (тест)').replace('fm-pf-row', 'fm-pf-row adm') : ''}

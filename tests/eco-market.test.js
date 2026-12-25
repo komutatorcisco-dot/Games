@@ -215,5 +215,17 @@ const total = () => sql.prepare('SELECT SUM(coins) AS s FROM eco_wallet').get().
   rec(97, 'start', 5003); rec(97, 'start', 5004); const kit = await buy(97, 'start', 5003); assert.ok(kit.ok); assert.equal(kit.keys.length, 15); assert.equal(kit.got, 3000);
   assert.equal((await buy(97, 'start', 5004)).dup, true, 'набор новичка — один раз'); assert.equal((await buy(97, 'toString', 1)).error, 'bad purchase');
   rec(97, 'epic3', 5005); assert.equal((await buy(97, 'epic3', 5005)).keys.length, 24); assert.ok((await buy(95, 'jack', 'adm7')).ok, 'админ теста — бесплатно');
+  {
+  // ---- приглашение: новичку сразу, пригласившему — после 100 трофеев друга; по одному разу, даже при двойном нажатии ----
+  const tot = (u) => sql.prepare('SELECT SUM(n) AS n, SUM(lk) AS lk FROM eco_cards WHERE uid = ?').get(u), lim = (u) => (sql.prepare('SELECT n FROM eco_lime WHERE uid = ?').get(u) || { n: 0 }).n;
+  for (const u of [301, 302, 303]) await call(u, { act: 'state' }); const b1 = coins(301), b2 = coins(302), k1 = tot(301).n || 0;
+  sql.prepare('INSERT INTO refs (invitee, inviter, ts) VALUES (302, 301, 1)').run();
+  assert.equal((await call(303, { act: 'ref', gift: 1 })).error, 'claimed', 'пришёл сам — подарка нет'); assert.equal((await call(302, { act: 'state' })).refgift, true);
+  const g2 = await Promise.all([call(302, { act: 'ref', gift: 1 }), call(302, { act: 'ref', gift: 1 })]); assert.equal(g2.filter((x) => x.ok).length, 1, 'подарок новичку один');
+  assert.equal(coins(302), b2 + T.ECON.ref.coins); assert.equal(lim(302), T.ECON.ref.lime); assert.ok(tot(302).lk >= 30, 'карточки непередаваемые'); assert.equal((await call(302, { act: 'state' })).refgift, false);
+  assert.equal((await call(301, { act: 'ref', id: 302 })).error, 'not ready'); sql.prepare('INSERT INTO ustats (id, trophies, updated) VALUES (302, 100, 0) ON CONFLICT(id) DO UPDATE SET trophies = 100').run();
+  assert.equal((await call(303, { act: 'ref', id: 302 })).error, 'not ready', 'чужой друг'); const i1 = await call(301, { act: 'ref', id: 302 }); assert.ok(i1.ok); assert.equal(i1.keys.length, 30);
+  assert.equal((await call(301, { act: 'ref', id: 302 })).error, 'claimed'); assert.equal(coins(301), b1 + T.ECON.ref.coins); assert.equal(lim(301), T.ECON.ref.lime); assert.equal(tot(301).n, k1 + 30);
+  }
   console.log('Экономика и рынок: паки, быстрая продажа, рамки цен, ставки, выкуп, гонка, налог, возвраты, аукцион, боты, вайп — ок');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

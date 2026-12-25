@@ -468,11 +468,11 @@ const App = (() => {
     squad: () => Squad.open(),
     angry: () => Rewards.openAngry(),
     'rw-buy': () => Rewards.buyPass(),
-    // позвать друга: ссылка с твоим id — кто откроет игры по ней, попадёт к тебе в «Друзья» в таблице
+    // позвать друга (ссылка всегда ведёт в основную игру, поэтому с проверочной новые награды не обещаем): ссылка с твоим id — кто откроет игры по ней, попадёт к тебе в «Друзья» в таблице
     invite: () => {
       const u = TG && TG.initDataUnsafe && TG.initDataUnsafe.user;
       if (!u) { toast('Открой игры через бота @JacksonGamesbot, чтобы позвать друга'); return; }
-      Duel.share(`ref_${u.id}`, `${Store.d.user.emoji || '⚽'} ${Store.d.user.nick || 'Я'} зовёт тебя в футбольные игры «Стариков Джексонов» — посмотрим, кто выше в таблице!`);
+      Duel.share(`ref_${u.id}`, `${Store.d.user.emoji || '⚽'} ${Store.d.user.nick || 'Я'} зовёт тебя в футбольные игры «Стариков Джексонов» — ${CONFIG.stage ? 'посмотрим, кто выше в таблице!' : 'заходи по ссылке и забирай пак «Джексон!!», монеты и лаймовые очки!'}`);
     },
     achievements: () => { Modal.close(); renderProfile(); Screens.show('achievements'); window.scrollTo(0, 0); },
     report: () => Track.report(),
