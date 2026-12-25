@@ -183,3 +183,6 @@ console.log('career: схемы ok');
   const p = s.sq.find((q) => q.k && !q.ln && E.canSell(s, q)); if (p) { p.r = Math.min(97, p.r + 4); p.pt = Math.max(p.pt, p.r); const r = p.r; E.gone(s, p, 'Реал Мадрид'); assert.strictEqual(E.nowR(s, W.P.get(p.k)), r); } }
 { const s = E.create('Барселона'), p = s.sq.find((q) => q.p !== 'GK' && E.ageOf(s, q) < 30 && q.r < 88), N = E.tours(s); p.pt = p.r; p.gm = N; p.rs = 7.8 * N; const [x] = E.seasonR(s).filter((y) => y[0] === p); assert.ok(x[2] > x[1] && x[3] === 1); p.rs = 6 * N; const y = E.seasonR(s).find((q) => q[0] === p); assert.ok(E.ageOf(s, p) < 23 ? !y : y[2] < y[1]); }
 console.log('career: рейтинги растут и падают ok');
+// тренеры: у каждого клуба есть имя, после увольнения приходит другой и остаётся
+{ const s = E.create('Барселона'); W.A.forEach((c) => assert.ok(E.coachOf(s, c).length > 2, c)); Object.keys(D.COACH).forEach((c) => assert.ok(D.COACH[c] && !/undefined/.test(D.COACH[c]))); assert.strictEqual(E.coachOf(s, 'Арсенал'), 'Микель Артета'); const a = E.hire(s, 'Арсенал'); assert.ok(a !== 'Микель Артета' && E.coachOf(s, 'Арсенал') === a && s.cf.includes('Микель Артета')); const N = []; for (let i = 0; i < 40; i++) { s.step = i; N.push(E.hire(s, W.A[i * 3])); } assert.ok(N.includes('Микель Артета'), 'свободный тренер находит работу'); assert.ok(s.cf.length <= 12); }
+console.log('career: тренеры ok');
