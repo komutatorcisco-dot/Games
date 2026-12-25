@@ -37,6 +37,7 @@
 .ht > img.bl { inset: 6px auto auto 50%; width: 62px; height: 62px; transform: translateX(-50%); border-radius: 50%; object-position: 50% 76%; }
 .ht > span { display: flex; justify-content: center; padding-top: 14px; box-sizing: border-box; } .ht > span img { width: 40px; height: 40px; border-radius: 10px; margin: 0 -4px; box-shadow: 0 3px 8px rgba(0,0,0,.5); } .ht > span img:nth-child(1) { transform: rotate(-9deg); } .ht > span img:nth-child(2) { z-index: 1; } .ht > span img:nth-child(3) { transform: rotate(9deg); }
 .ht > b { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 4px 9px; border-radius: 0 0 16px 16px; text-align: center; font: 900 15px/1 "Inter Tight", sans-serif; background: linear-gradient(180deg, transparent, rgba(4,10,24,.85) 55%); text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+.ht.car > span { align-items: center; padding: 0 0 26px; } .ht.car > span .cm-cr { border-radius: 0; margin: 0 -3px; box-shadow: none; object-fit: contain; transform: none; filter: drop-shadow(0 3px 5px rgba(0,0,0,.5)); }
 .ht .hm-n { top: -5px; right: -3px; z-index: 2; }
 
 /* ---------- Мини-игры ---------- */

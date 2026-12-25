@@ -73,9 +73,11 @@ const FCM = (() => {
   const dvPrize = () => { try { return !!Division.S().prize; } catch (e) { return false; } };
   function clubNav() { if (GROUP[tab] !== 'team' || HOST[tab] || focusI >= 0 || swapI >= 0) return ''; const on = tab === 'div' ? 'match' : tab; if (tab === 'career') return '';
     return `<div class="fm-clubnav">${CLUB.map(([id, t]) => `<button class="${id === on ? 'on' : ''}" data-fm-tab="${id}">${t}${id === 'match' && dvPrize() ? '<em class="fm-dot"></em>' : ''}</button>`).join('')}</div>`; }
+  // подарки, которые ждут открытия: злые мячи и мяч-дропы
+  const balls = () => { const R = typeof Rewards !== 'undefined' ? Rewards : null; return [['angry', 'Злой мяч', R && R.angryN ? R.angryN() : 0, 'angry-360.webp?v=a2'], ['balls', 'Мяч-дроп', (R && R.S && R.S().pending) || 0, 'pk0-360.webp?v=b5']]; };
   function nav() {
     const L = [['team', 'Клуб'], ['story', 'История'], ['play', 'Главная'], ['modes', 'Мини-игры'], ['store', 'Магазин']], g = GROUP[tab] || 'play';
-    const dot = { team: dvPrize, play: () => questsReady() || claimAny() || (typeof ClubPath !== 'undefined' && ClubPath.ready()), store: () => typeof Wheel !== 'undefined' && Wheel.ready() };
+    const dot = { team: dvPrize, play: () => questsReady() || claimAny() || (typeof ClubPath !== 'undefined' && ClubPath.ready()), store: () => (typeof Wheel !== 'undefined' && Wheel.ready()) || balls().some((x) => x[2]) };
     return `${clubNav()}<nav class="fm-nav">${L.map(([id, t]) => `<button class="fm-tab ${id === g ? 'on' : ''} ${id === 'store' ? 'shop' : ''} ${id === 'play' ? 'home' : ''}" data-fm-tab="${id}">${ico(id === 'play' ? 'home' : id, 'fm-ti')}<b>${t}</b>${dot[id] && dot[id]() ? '<em class="fm-dot"></em>' : ''}</button>`).join('')}</nav>`;
   }
 
@@ -191,19 +193,14 @@ const FCM = (() => {
       </div></div>`;
   }
   // ---- главная (21.11, проще): слева крупный 3D-значок дивизиона, название, полоса очков и одна большая «Играть»;
-  // справа две плитки: «что открыть сейчас» (злой мяч → мяч-дроп → пак дня → паки) и «Мини-игры».
-  // Рынок, пак дня — в «Магазине», игрок дня и карьера — в «Событиях», пропуск и путь трофеев — в «Заданиях»
+  // снизу три плитки: «Матч», «Карьера», «Мини-игры».
+  // Рынок, пак дня, злой мяч и мяч-дроп — в «Магазине», игрок дня и карьера — в «Событиях», пропуск и путь трофеев — в «Заданиях»
   // (на вкладках внизу точка, когда там есть что забрать) ----
   function play() {
     const jg = Cards.get('JG:nicolas-jackson');
-    const day = typeof Wheel !== 'undefined' && Wheel.ready();
-    const A = typeof Rewards !== 'undefined' && Rewards.angryN ? Rewards.angryN() : 0, P = (Rewards.S && Rewards.S().pending) || 0;
     let D = null; try { D = dvBar(); } catch (e) { D = null; }
-    // одна плитка «открыть сейчас»: самое ценное из того, что ждёт
-    const T = A ? { a: 'data-act="angry"', img: 'img/packs/angry-360.webp?v=a2', s: 'Злой мяч', t: 'Открыть', n: A, c: 'angry' }
-      : P ? { a: 'data-act="balls"', img: 'img/packs/pk0-360.webp?v=b5', s: 'Мяч-дроп', t: 'Открыть', n: P, c: 'balls' }
-      : day ? { a: 'data-act="wheel"', img: 'img/packs/fp0-360.webp?v=f1', s: 'Бесплатно', t: 'Пак дня', n: '!', c: 'balls' }
-      : { a: 'data-fm-tab="store"', img: 'img/packs/fp3-360.webp?v=f1', s: 'Магазин', t: 'Паки', n: 0, c: 'packs' };
+    // карьера (25.12, вместо «Пака дня»): эмблема своего клуба, до начала — три клуба на выбор
+    const cc = Store.d.cc && Store.d.cc.v === 2 ? Store.d.cc.club : '', cr = (t, w) => (typeof CMode !== 'undefined' ? CMode.crest(t, w) : '');
     const GM = ['career', 'ng-wordle', 'hl'].map((k) => `img/games/${k}.webp`);
     // лига канала: место недели (последнее известное) и «награда ждёт»
     if (typeof League !== 'undefined') League.load(false, () => { if (tab === 'play') render(); });
@@ -219,7 +216,7 @@ const FCM = (() => {
       ${typeof Story !== 'undefined' ? Story.homeCard() : ''}
       <div class="h3-t">
         <button class="ht match" data-fm-tab="match"><img src="img/fcm/poster-three.webp?v=1" alt=""><b>Матч</b>${D && D.s.prize ? '<em class="hm-n">!</em>' : ''}</button>
-        <button class="ht open ${T.c}" ${T.a}><img class="bl" src="${T.img}" alt=""><b>${T.c === 'packs' ? 'Паки' : T.s === 'Бесплатно' ? 'Пак дня' : T.s}</b>${T.n ? `<em class="hm-n">${T.n}</em>` : ''}</button>
+        <button class="ht car" data-fm-tab="career"><span>${cc ? cr(cc, 50) : cr('Барселона', 34) + cr('Черноморец', 44) + cr('Реал Мадрид', 34)}</span><b>Карьера</b></button>
         <button class="ht games" data-fm-tab="modes"><span>${GM.map((g) => `<img src="${g}" alt="">`).join('')}</span><b>Мини-игры</b></button>
       </div></div>`;
   }
@@ -715,6 +712,7 @@ const FCM = (() => {
     const tile = (x) => { const [n, best] = own(x); return `<button class="sh-p lv${x.level}" data-fm-pk="${x.id}"><span class="sh-im"><img src="img/packs/fp${x.level}-360.webp?v=f1" alt="" loading="lazy" draggable="false">${n ? `<em>${n}</em>` : ''}</span><b>${esc(x.name)}</b><small>${esc(best ? best.replace(/^минимум /, 'Точно ') : 'Случайные карты')}</small><span class="fm-pk-p">${price(x)}</span></button>`; };
     const coins = StarShop.ITEMS.find((x) => x.id === 'coins');
     return `<div class="sh">
+      ${balls().filter((x) => x[2]).map(([a, t, n, im]) => `<button class="sh-day hot" data-act="${a}"><img src="img/packs/${im}" alt=""><span><b>${t}</b><small>${n > 1 ? `Ждут открытия: ${n}` : 'Ждёт открытия'}</small></span><em>Открыть</em></button>`).join('')}
       <button class="sh-day ${day ? 'hot' : ''}" data-act="wheel"><img src="img/packs/fp0-360.webp?v=f1" alt=""><span><b>Пак дня</b><small>${day ? 'Бесплатно, раз в день' : 'Новый пак завтра'}</small></span><em>${day ? 'Забрать' : 'Завтра'}</em></button>
       ${jack ? `<button class="sh-top" data-fm-pk="jack"><i class="fm-st-rays"></i><img src="img/packs/fp4-360.webp?v=f1" alt="" draggable="false"><span><b>${esc(jack.name)}</b><small>${esc(own(jack)[0])} карт: ${esc(own(jack)[1].replace(/^минимум /, 'точно '))}</small><span class="fm-pk-p">${price(jack)}</span></span></button>` : ''}
       <div class="sh-g">${list.filter((x) => x.id !== 'jack').map(tile).join('')}
@@ -1021,7 +1019,7 @@ const FCM = (() => {
       if (tab === 'market' && Market.click(e)) return;
       if (tab === 'events' && sub.events === 'car' && typeof ClubPath !== 'undefined' && ClubPath.click(e, carGo, render)) return;
       if (e.target.closest('[data-fm-hback]')) { Sound.play('tap'); if (tab === 'sbc') { const b = document.getElementById('sbc-back'); if (b) b.click(); return; } tab = tab === 'myclub' ? 'play' : 'play'; Screens.current = 'hub'; return render(); }
-      const t = e.target.closest('[data-fm-tab]'); if (t) { Sound.play('tap'); if (HOST[Screens.current]) Screens.current = 'hub'; tab = t.dataset.fmTab; swapI = -1; if (focusI >= 0) { focusI = -1; if (bg3) bg3.unfocus(); } render(); root.querySelector('.fm-main').scrollTop = 0; return; }
+      const t = e.target.closest('[data-fm-tab]'); if (t) { Sound.play('tap'); if (t.dataset.fmTab === 'career' && tab === 'play' && typeof CMode !== 'undefined') return CMode.open(); if (HOST[Screens.current]) Screens.current = 'hub'; tab = t.dataset.fmTab; swapI = -1; if (focusI >= 0) { focusI = -1; if (bg3) bg3.unfocus(); } render(); root.querySelector('.fm-main').scrollTop = 0; return; }
       const s = e.target.closest('[data-fm-sub]'); if (s) { Sound.play('tap'); const [k, v] = s.dataset.fmSub.split(':'); sub[k] = v; render(); return; }
       if (e.target.closest('[data-fm-auto]')) { Sound.play('whistle'); haptic('ok'); Squad.auto(); return render(); }
       if (e.target.closest('[data-fm-swap]')) { Sound.play('tap'); return openSwap(focusI); }
