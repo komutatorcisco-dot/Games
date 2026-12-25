@@ -174,7 +174,8 @@ const CareerEng = ((D) => {
     s.no = {}; say(s, 'board', 'Большое обновление карьеры: второй круг, группы в кубках, молодёжь у всех клубов, аренда, торг и навыки тренера.'); return s;
   }
   // ---------- новости: { t вид, s сезон, n тур, x текст, i игрок } ----------
-  function say(s, t, x, i, d) { s.msg = s.msg || []; s.msg.unshift(Object.assign({ t, s: s.season, n: s.step, x, u: 1 }, i ? { i } : {}, d ? { d } : {})); if (s.msg.length > 34) { const w = isW(s.msg[0]), n = s.msg.filter((m) => isW(m) === w).length, cut = n > 17 ? w : !w; for (let i = s.msg.length - 1; i >= 0; i--) if (isW(s.msg[i]) === cut) { s.msg.splice(i, 1); break; } } }
+  function say(s, t, x, i, d) { put9(s, Object.assign({ t, s: s.season, n: s.step, x, u: 1 }, i ? { i } : {}, d ? { d } : {})); }
+  function put9(s, m) { s.msg = s.msg || []; s.msg.unshift(m); if (s.msg.length > 34) { const w = isW(s.msg[0]), n = s.msg.filter((m) => isW(m) === w).length, cut = n > 17 ? w : !w; for (let i = s.msg.length - 1; i >= 0; i--) if (isW(s.msg[i]) === cut) { s.msg.splice(i, 1); break; } } }
   // новость о других клубах, а не о нас; место в ленте у своих и чужих раздельное
   const isW = (m) => m.t === 'news' || (m.t === 'market' && !!m.d && m.d.length > 3 && / перешёл из /.test(m.x)) || (m.t === 'cup' && / выиграл Лигу /.test(m.x));
   function enter(s, club) { s.club = club; s.up = up0(); s.bud = startBud(club, s); s.tru = 60; s.mor = 62; squadFrom(s, club); fresh(s); s.goal = goalOf(club, s); }
@@ -301,6 +302,65 @@ const CareerEng = ((D) => {
     if (s.lc && !s.lc.out && !s.lc.won) { const c = s.lc, e = c.stage; if (!e && due(s, LC_F[c.n])) { const p = gPair(c, c.n); return { k: 'lc', e: 0, gr: c.n, id: p.id, home: p.home }; } if (e && due(s, LC_K[e])) return { k: 'lc', e, id: c.ids[e], home: e === 2 || rnd(s.seed, s.season, 'lh', e) < 0.5, final: e === 2 }; }
     return lgNext(s);
   }
+  // ---------- дни между матчами ----------
+  // Матч и неделя после него считаются сразу (finish), а доходит всё по дням: s.d — сегодня (нет — уже день матча), s.d0 — день прошлого матча,
+  // s.dq — что придёт [{ d, m новость | b заявка | ev | pv }], s.tg — переходы в пути: { p игрок, d день, md медосмотр } к нам, { o:1, i, c, $, d } от нас
+  const day = (s) => (!s.nat && s.d ? Math.min(s.d, now(s)) : now(s)), daysLeft = (s) => (!s.nat && s.d ? Math.max(0, Math.round((now(s) - s.d) / DAY)) : 0);
+  const LATE = { market: 1, news: 1, mood: 1, contract: 1, scout: 1, kid: 1 };
+  const mark9 = (s) => ({ t: s.nat ? 0 : now(s), st: s.step, m: new Set(s.msg || []), b: bids(s).slice(), ev: s.ev, pv: s.pv });
+  function spread(s, k, r = R) {
+    if (s.nat || !k.t || !next(s)) return; const t1 = now(s), n = Math.round((t1 - k.t) / DAY); s.d0 = k.t; if (n < 2) return; s.d = k.t; const q = [], jan = s.step >= mid(s) && k.st < mid(s) ? Math.min(n - 1, Math.max(1, Math.ceil((windows(s)[1][0] - k.t) / DAY))) : 1, at = (a = 1, b = n - 1) => k.t + Math.min(n - 1, a + Math.floor(r() * Math.max(1, b - a + 1))) * DAY;
+    s.msg = (s.msg || []).filter((m) => { if (k.m.has(m) || !(LATE[m.t] || isW(m))) return true; const op = m.x.startsWith('Открылось зимнее'); q.push({ d: op ? k.t + jan * DAY : at(m.t === 'market' ? jan : 1), m }); return false; });
+    const B = bids(s), nb = B.filter((b) => !k.b.includes(b)); setBids(s, B.filter((b) => k.b.includes(b))); nb.forEach((b) => q.push({ d: at(jan), b }));
+    if (s.ev !== null && s.ev !== undefined && s.ev !== k.ev) { q.push({ d: at(1, 3), ev: s.ev }); s.ev = null; } if (s.pv && s.pv !== k.pv) { q.push({ d: at(1, 3), pv: s.pv }); s.pv = null; }
+    if (n > 3 && k.st > -1 && r() < 0.5) { const L = s.sq.filter((p) => !out(p) && !p.lo && !s.xi.includes(p.i)).concat(s.sq.filter((p) => !out(p) && ageOf(s, p) < 23)); if (L.length) { const p = L[Math.floor(r() * L.length)]; q.push({ d: at(2), tr: p.i }); } }
+    s.dq = q.sort((a, b) => a.d - b.d);
+  }
+  // перед сезоном десять дней сборов
+  const camp = (s) => { if (s.nat || s.step || (s.cal || []).length || !next(s)) return; spread(s, { t: now(s) - 10 * DAY, st: -1, m: new Set((s.msg || []).slice(1).filter((m) => m.s !== s.season)), b: [], ev: s.ev, pv: s.pv }); };
+  // что пришло к этому дню; возвращает важное: ради него промотка останавливается
+  function deliver(s, t, r) {
+    const L = []; while (s.dq && s.dq.length && s.dq[0].d <= t) { const x = s.dq.shift();
+      if (x.m) { x.m.at = x.d; put9(s, x.m); if (x.m.t === 'market' && !isW(x.m) && (x.m.d || x.m.x.startsWith('Открылось'))) L.push('news'); }
+      else if (x.b) { if (by(s, x.b.i) && !leaving(s, x.b.i)) { setBids(s, [...bids(s), x.b]); L.push('bid'); } }
+      else if (x.tr) { const p = by(s, x.tr); if (p) { p.h = cl(p.h + 4, 0, 100); p.x += 0.5; note(s, x.d, 'fit', `Лучший на тренировке: ${sn(p.t)}.`, p.i); } }
+      else if (x.ev !== undefined) { s.ev = x.ev; L.push('ev'); } else if (x.pv && by(s, x.pv.i)) { s.pv = x.pv; L.push('ev'); } }
+    (s.tg || []).slice().forEach((x) => {
+      if (x.p && !x.md && x.d - DAY <= t) { x.md = 1; if (!x.p.ln && x.$ > 0 && r() < 0.07) { x.md = 2; x.cut = nice(x.$ * 0.25); L.push('med'); } }
+      if (x.d > t || x.md === 2) return; if (x.p) { land(s, x, t); L.push(['in', x.p.i]); } else { const p = by(s, x.i); if (!p) { s.tg = s.tg.filter((y) => y !== x); return; } L.push(['out', { t: p.t, p: p.p, k: p.k, fc: p.fc, r: p.r, g: p.g, gm: p.gm }, x.c, x.$]); off9(s, x, p, t); } });
+    return L;
+  }
+  const note = (s, t, k, x, i, d) => put9(s, Object.assign({ t: k, s: s.season, n: s.step, x, u: 1, at: t }, i ? { i } : {}, d ? { d } : {}));
+  function land(s, x, t) { s.tg = s.tg.filter((y) => y !== x); s.sq.push(x.p); (x.m || []).forEach((m) => { m.at = t; put9(s, m); }); if (s.au) auto(s); }
+  function off9(s, x, p, t) { s.tg = s.tg.filter((y) => y !== x); s.bud += x.$; paid(s, x.c, x.$); s.cnt.sold = Math.max(s.cnt.sold || 0, x.$); gone(s, p, x.c); earn(s, x.$); note(s, t, 'market', `${p.t} уехал в ${x.c}: +${mon(x.$)}.`, 0, p.k ? [p.k] : 0); }
+  // договорились с новичком: сначала медосмотр, потом приезд. fn — обычная покупка или аренда
+  function sign9(s, k, fn) {
+    const xi = s.xi.slice(), M = new Set(s.msg || []), b = s.bud, from = k && clubOf(s, k), x = fn(); if (!x || !x.p) return x; const p = x.p, m = (s.msg || []).filter((q) => !M.has(q)); s.msg = s.msg.filter((q) => M.has(q)); s.sq = s.sq.filter((q) => q !== p); s.xi = xi; if (s.au) auto(s);
+    const y = { p, $: b - s.bud, d: day(s) + 2 * DAY, m, from }; s.tg = [...(s.tg || []), y]; return { ...x, way: y };
+  }
+  // продажа: ударили по рукам, игрок прощается и уезжает через два дня, деньги приходят с отъездом
+  function sold9(s, id, c, $) { const p = by(s, id); if (!p || !mayGo(s, p)) return null; setBids(s, bids(s).filter((b) => b.i !== id)); p.tl = 0; const x = { o: 1, i: id, c, $, d: day(s) + 2 * DAY }; s.tg = [...(s.tg || []), x]; return x; }
+  // врачи нашли старую травму: взять со скидкой или отказаться
+  function medic(s, i, yes) { const x = (s.tg || []).find((y) => y.p && y.p.i === i && y.md === 2); if (!x) return null; if (yes) { x.md = 1; s.bud += x.cut; x.$ -= x.cut; x.p.inj = 2; x.d = Math.max(x.d, day(s)); return x; } s.tg = s.tg.filter((y) => y !== x); s.bud += x.$; if (s.sg) s.sg[1] = Math.max(0, s.sg[1] - 1); if (x.p.k) { const c = (W.P.get(x.p.k) || {}).c; const f = x.from; if (f === c) delete s.mv[x.p.k]; else s.mv[x.p.k] = f || ''; } return x; }
+  // рынок живёт каждый день: скауты возвращаются, клубы перебивают друг друга или передумывают
+  function trade(s, r) {
+    const L = []; if ((s.eye || []).length) { s.eyd = (s.eyd || 0) + 1; if (s.eyd > 1) { const E0 = s.eye.filter((k) => W.P.has(k)); s.eye = []; s.eyd = 0; E0.forEach((k) => learnt(s, k)); if (E0.length) { note(s, s.d, 'scout', `Скауты посмотрели: ${E0.map((k) => sn(W.P.get(k).t)).join(', ')}. Отчёт готов.`, 0, E0.length === 1 ? [E0[0]] : 0); L.push('scout'); } } } else s.eyd = 0;
+    const B = bids(s); if (B.length && open(s)) { const b = B[Math.floor(r() * B.length)], p = by(s, b.i), u = r(); if (p && u < 0.13 && B.length < 4 && !b.up) { const C = W.A.filter((c) => c !== s.club && Math.abs(W.C.get(c).s0 - p.r) < 7 && !B.some((q) => q.c === c)), v = nice(Math.max(...B.filter((q) => q.i === p.i).map((q) => q.$)) * (1.04 + r() * 0.08)), D9 = C.filter((c) => purse(s, c) > v); if (D9.length) { const c = D9[Math.floor(r() * D9.length)]; B.forEach((q) => { if (q.i === p.i) q.up = 1; }); setBids(s, [...B, { i: p.i, c, $: v, n: s.step, up: 1 }]); note(s, s.d, 'market', `${c} перебил цену: ${sn(p.t)}, теперь ${mon(v)}.`, p.i); L.push('bid'); } }
+      else if (p && u > 0.95 && !b.ok) { setBids(s, B.filter((q) => q !== b)); note(s, s.d, 'market', `${b.c} передумал. ${sn(p.t)} больше не нужен.`, p.i); L.push('news'); } }
+    return L;
+  }
+  function dayOn(s, r = R) { if (!s.d || s.nat) return null; s.d += DAY; const t = Math.min(s.d, now(s)), L = [...deliver(s, t, r), ...trade(s, r)]; if (s.d >= now(s)) { L.push(...deliver(s, now(s), r)); delete s.d; delete s.dq; } return L; }
+  function arrive(s, r = R, all) { const L = []; let g = 0; while (s.d && g++ < 90) L.push(...(dayOn(s, r) || [])); if ((s.tg || []).length || (s.dq || []).length) { if (all) (s.tg || []).forEach((x) => { if (x.p) x.md = 1; }); L.push(...deliver(s, all ? Infinity : now(s), r)); } return L; }
+  // чем занята команда: восстановление после матча, выходной, подготовка, зимние каникулы
+  function dayKind(s, t) {
+    const t1 = now(s), a = s.d0 ? Math.round((t - s.d0) / DAY) : -1, b = Math.round((t1 - t) / DAY), w = new Date(t).getUTCDay(), M = new Date(t).getUTCMonth(), D0 = new Date(t).getUTCDate(); if (b === 0) return 'match'; if (b === 1) return 'pre'; if (a === 1) return 'rec'; if ((M === 11 && D0 > 23) || (M === 0 && D0 < 2)) return 'hol'; if ((a === 2 && b > 3) || (a > 2 && w === 0)) return 'off'; return 'tr';
+  }
+  // чем жил футбол в этот день: по воскресеньям главный матч большой лиги, в среду вечером еврокубок
+  function dayWorld(s, t) {
+    if (s.nat || !s.step) return null; const w = new Date(t).getUTCDay(), top = (R0) => R0 && R0.slice().sort((x, y) => strength(s, y[0]) + strength(s, y[1]) - strength(s, x[0]) - strength(s, x[1]))[0];
+    if (w === 0) { const L = ['epl', 'lal', 'ser', 'bun', 'li1'].filter((l) => D.LEAGUES[l] && l !== lgOf(s)), l = L[Math.floor(t / DAY / 7) % L.length], V = l && wleague(s, l), m = V && top(V.r[V.r.length - 1]); return m ? { l, m } : null; }
+    if (w === 3 && !(s.euro && s.euro.cup === 'lch')) { const V = euView(s, 'lch'); if (V.n && V.n < V.N && Math.ceil(LF[V.N][V.n - 1] * tours(s)) === s.step) return { l: 'lch', m: top(V.r[V.n - 1]) }; } return null;
+  }
   // весь сезон списком: сыгранное (s.cal) и то, что впереди
   // ---------- даты: туры по субботам с августа по май, кубки посреди недели; дальше всё считается от номера тура ----------
   const DAY = 864e5, sat = (y, m, d) => { const t = Date.UTC(y, m, d); return t + ((6 - new Date(t).getUTCDay() + 7) % 7) * DAY; };
@@ -375,7 +435,7 @@ const CareerEng = ((D) => {
   // помощник ведёт матч, когда его не смотрят: меняет уставших и слабо сыгравших, как в жизни — трое-пятеро за матч
   function helper(s, L, r = R) { if (L.min < 58 || (L.subs | 0) >= 5 || r() > (L.min < 76 ? 0.13 : 0.2)) return; const sl = slots(s), cd = codes(s), gone_ = L.off || [], big = Math.abs(L.sc[0] - L.sc[1]) > 1; let best = null; s.xi.forEach((id, i) => { if (!i) return; const p = by(s, id); if (!p || (L.mi || {})[id] || offL(L).includes(id)) return; const q = s.sq.filter((x) => bnL(s, L).includes(x.i) && !s.xi.includes(x.i) && !gone_.includes(x.i) && !out(x) && x.p !== 'GK' && fits(x, sl[i])).sort((a, b) => eff(b) - off(b, cd[i]) + (big && ageOf(s, b) < 22 ? 5 : 0) - eff(a) + off(a, cd[i]) - (big && ageOf(s, a) < 22 ? 5 : 0))[0]; if (!q) return; const v = (100 - p.f) * 0.22 + eff(q) - eff(p) + (big ? 5 : 0) + r() * 4; if (v > 2 && (!best || v > best[0])) best = [v, id, q.i]; }); if (best) sub(s, L, best[1], best[2]); }
   // весь матч без экрана: быстрый счёт и промотка
-  function fast(s, r = R) { const m = next(s); if (!m) return null; const o = opp(s, m), L = live(s, m); while (L.min < 90) { helper(s, L, r); tick(s, L, o, r); } return finish(s, m, o, L.sc, L.ev.filter((x) => x.k === 'goal' && !x.side).map((x) => x.who), 'sim', r, L); }
+  function fast(s, r = R) { if (!s.nat) arrive(s, r); const m = next(s); if (!m) return null; const o = opp(s, m), L = live(s, m); while (L.min < 90) { helper(s, L, r); tick(s, L, o, r); } return finish(s, m, o, L.sc, L.ev.filter((x) => x.k === 'goal' && !x.side).map((x) => x.who), 'sim', r, L); }
   // сколько матча провёл игрок: 1 — все девяносто минут
   const share = (L0, id, r) => { if (!L0) return 1; const i = (L0.mi || {})[id], o = (L0.mo2 || {})[id]; return cl(((o === undefined ? 90 : o) - (i || 0)) / 90, 0.05, 1); };
   // перерыв: слова работают, только если подходят к счёту. d — сила соперника минус наша
@@ -385,7 +445,7 @@ const CareerEng = ((D) => {
   const pois = (l, r) => { let k = 0, p = Math.exp(-l), q = p; const u = r(); while (u > q && k < 8) { k++; p *= l / k; q += p; } return k; };
 
   function finish(s, m, o, sc, goals = [], how = 'sim', r = R, L0 = null) {
-    if (s.nat) return natFin(s, m, o, sc, goals, r, L0);
+    if (s.nat) return natFin(s, m, o, sc, goals, r, L0); if (s.d) arrive(s, r);
     const st0 = s.step; let res = sc[0] > sc[1] ? 'w' : sc[0] === sc[1] ? 'd' : 'l', pen = null; const eu = m.k === 'eu', cu = m.k === 'cu', lc = m.k === 'lc', E2 = eu && s.euro.v === 2, gr = m.gr !== undefined, G = gr && (eu ? s.euro : s.lc), slow = s.dr ? 0.6 : 1, E = eu && EURO[s.euro.cup], played = new Set(s.xi.concat((L0 && L0.off) || [])), XI = s.xi.slice(); if (L0 && L0.xi0) s.xi = L0.xi0.slice(); const my = power(s).all;
     if ((eu || cu || lc) && !gr && !E2 && res === 'd') { const win = r() < cl(0.5 + (my - o.r) * 0.01, 0.35, 0.65); pen = win ? [5, 4] : [4, 5]; res = win ? 'w' : 'l'; }
     const p0 = place(s), per = inc(s) / tours(s), L = []; let sum = 0; const pay = (t, n) => { n = nice(n); if (n > 0) { sum += n; L.push([t, n]); } };
@@ -602,7 +662,7 @@ const CareerEng = ((D) => {
   const pts = (t) => t[1] * 3 + t[2] - (t[6] || 0), table = (s) => Object.entries(s.tbl).sort(([a, x], [b, y]) => pts(y) - pts(x) || (y[4] - y[5]) - (x[4] - x[5]) || y[4] - x[4] || W.C.get(b).s0 - W.C.get(a).s0), place = (s) => table(s).findIndex(([id]) => id === s.club) + 1;
 
   // ---------- переходы ----------
-  const W1 = (s) => (s.dr ? 4 : 3), W2 = (s) => (s.dr ? 3 : 2), open = (s) => s.step < W1(s) || (s.step >= mid(s) && s.step < mid(s) + W2(s)), left_ = (s) => (s.step < W1(s) ? W1(s) - s.step : mid(s) + W2(s) - s.step), wid = (s) => s.season * 2 + (s.step >= mid(s) ? 1 : 0);
+  const W1 = (s) => (s.dr ? 4 : 3), W2 = (s) => (s.dr ? 3 : 2), open = (s) => s.step < W1(s) || (s.step >= mid(s) && s.step < mid(s) + W2(s) && !(s.d && s.step === mid(s) && s.d < windows(s)[1][0])), left_ = (s) => (s.step < W1(s) ? W1(s) - s.step : mid(s) + W2(s) - s.step), wid = (s) => s.season * 2 + (s.step >= mid(s) ? 1 : 0);
   const MAX = 32;
   function ask(s, k) { const p = W.P.get(k), c = clubOf(s, k), top = c ? tops(s, c) : [], kid = c && ageOf(s, p) <= 23 && potW(p) >= W.C.get(c).s0 + 5, key = kid ? 1.7 : p.r >= (top[2] || 0) ? 1.35 : p.r >= (top[10] || 0) ? 1.12 : 1; const v = valW(s, p), hope = ageOf(s, p) <= 23 && potW(p) > nowR(s, p) + 3 ? base(nowR(s, p), ageOf(s, p), potW(p)) * 0.75 : 0; /* за талант просят и за будущее */ if (!c) return nice(v * 0.2 + 5); return nice(Math.max(v, hope) * key * (1 - sk(s, 'ne') * 0.03 - bLv(s, 'sc') * 0.015)); }
   const reach = (s) => power(s).all + 3 + cl(Math.round((s.rep - W.C.get(s.club).s0) / 3), 0, 3) + (s.euro ? 1 : 0);
@@ -618,7 +678,7 @@ const CareerEng = ((D) => {
   function advise(s) { const cur = (l) => { const a = s.sq.filter((p) => p.p === l).map((p) => p.r).sort((x, y) => y - x), n = l === 'GK' ? 1 : FORMS[s.fm][ORDER.indexOf(l) - 1]; return a[n - 1] || 45; }, w = `${s.season}.${s.step > 4 ? 2 : 1}`, out = []; ORDER.map((l) => [l, cur(l)]).sort((a, b) => a[1] - b[1]).forEach(([l, c], i) => { const L = search(s, { p: l }, 250).filter((x) => nowR(s, x.p) > c - 1).map((x) => [nowR(s, x.p) + (ageOf(s, x.p) < 24 ? 2.5 : -Math.max(0, ageOf(s, x.p) - 29) * 0.8) - 3 * x.$ / Math.max(1, s.bud) + rnd(s.seed, w, x.p.k) * 3, x]).sort((a, b) => b[0] - a[0]); out.push(...L.slice(0, i < 2 ? 3 : 2).map((x) => x[1])); }); return out; }
   // торг: у клуба есть скрытый минимум; на предложение ниже он отвечает своей ценой, после трёх отказов до конца окна не разговаривает
   const floor_ = (s, k) => ask(s, k) * (0.82 + rnd(s.seed, wid(s), 'fl', k) * 0.15);
-  const room = (s) => s.sq.length < MAX;
+  const room = (s) => s.sq.length + (s.tg || []).filter((x) => x.p).length < MAX;
   function offer(s, k, $) { const p = W.P.get(k); if (!p || !room(s) || !free(s, p) || !wants(s, p) || !(open(s) || agent(s, p)) || s.bud < $) return null; const n = s.no[k] = s.no[k] && s.no[k].n ? s.no[k] : { n: s.no[k] ? 3 : 0 }; if ($ >= ask(s, k)) return buy(s, k); if (n.n >= 3) return 'no'; const f = floor_(s, k); if ($ >= Math.min(f, n.c || f)) return buy(s, k, $); n.n++; n.c = nice(Math.max(f, (f + (n.c || ask(s, k))) / 2)); return n.n >= 3 ? 'no' : n.c; }
   function buy(s, k, sum) {
     const p = W.P.get(k); if (!p || !(open(s) || agent(s, p)) || !room(s) || !free(s, p) || !wants(s, p)) return null; const $ = sum || ask(s, k); if (s.bud < $ || spots(s) < 1) return null; sign(s); const was = clubOf(s, k); s.bud -= $; s.mv[k] = s.club; s.cnt.max = Math.max(s.cnt.max || 0, $); s.cnt.buy = (s.cnt.buy || 0) + 1; const R0 = nowR(s, p), q = add(s, { k, t: p.t, p: p.p, r: R0, pt: Math.max(R0, potW(p)), y: p.y || 2001, c: s.season + 3 }); q.h = 80; q.nw = wid(s); s.fav = s.fav.filter((x) => x !== k); delete s.no[k];
@@ -674,7 +734,7 @@ const CareerEng = ((D) => {
   const buyoutCost = (s, p) => nice(valM(s, p) * 1.15);
   function buyout(s, id) { const p = by(s, id), $ = p && p.ln && buyoutCost(s, p); if (!$ || s.bud < $) return null; s.bud -= $; p.ln = 0; delete p.from; p.c = s.season + 3; p.nw = wid(s); p.h = cl(p.h + 10, 0, 100); if (p.k) s.mv[p.k] = s.club; say(s, 'market', `${sn(p.t)} остаётся насовсем: выкуплен за ${mon($)}.`, p.i); return $; }
   // отдать своего молодого в аренду: растёт там быстрее, вернуть можно в любое окно
-  const canLend = (s, p) => open(s) && !p.ln && !p.lo && ageOf(s, p) <= 23 && s.sq.filter((q) => !q.lo).length > 18 && s.sq.filter((q) => q.p === p.p && !q.lo).length > minL[p.p];
+  const canLend = (s, p) => open(s) && !leaving(s, p.i) && !p.ln && !p.lo && ageOf(s, p) <= 23 && s.sq.filter((q) => !q.lo).length > 18 && s.sq.filter((q) => q.p === p.p && !q.lo).length > minL[p.p];
   function lend(s, id) { const p = by(s, id); if (!p || !canLend(s, p)) return null; const L = W.A.filter((c) => c !== s.club).sort((a, b) => Math.abs(W.C.get(a).s0 - p.r - 1) - Math.abs(W.C.get(b).s0 - p.r - 1)); p.lo = L[Math.floor(R() * 5)]; p.lf = p.r; if (s.foc) s.foc = s.foc.filter((i) => i !== p.i); if (s.duo) s.duo = s.duo.filter((i) => i !== p.i); if (s.au) auto(s); else heal(s); say(s, 'market', `${sn(p.t)} уходит в аренду за практикой. Клуб: ${p.lo}.`, p.i); return p.lo; }
   function recall(s, id) { const p = by(s, id); if (!p || !p.lo || !open(s)) return false; p.lo = 0; if (s.au) auto(s); return true; }
   // свободные игроки: каждое лето десять опытных без клуба, подписать можно в любой день
@@ -684,7 +744,7 @@ const CareerEng = ((D) => {
     const fv = N < 4 && R() < 0.12 && s.fav.map((k) => W.P.get(k)).find((p) => p && s.mv[p.k] === undefined && !p.ln); if (fv) { const v = nowR(s, fv), L = all.filter((c) => c !== s.club && c !== fv.c && Math.abs(W.C.get(c).s0 - v) < 5); if (L.length) { const to = L[Math.floor(R() * L.length)]; s.tf.unshift([fv.k, fv.c, to, valW(s, fv), s.season]); s.mv[fv.k] = to; say(s, 'market', `Опередили! ${fv.t} из твоего избранного перешёл в ${to}.`, 0, [fv.k, fv.c, to, valW(s, fv)]); } }
     for (let n = 0; n < N; n++) { const to = n < 2 ? clubs(s)[Math.floor(R() * clubs(s).length)] : all[Math.floor(R() * all.length)]; if (to === s.club) continue; const S0 = W.C.get(to).s0; let best = null; for (let q = 0; q < 400; q++) { const p = K[Math.floor(R() * K.length)]; if (p.ln || s.mv[p.k] !== undefined || p.c === to || p.c === s.club || ageOf(s, p) > 31) continue; const d = Math.abs(nowR(s, p) - S0 - 1); if (d < 3 && valW(s, p) < Math.max(400, W.C.get(to).w * 0.14) && (!best || d < best[0])) best = [d, p]; } if (!best) continue; const p = best[1]; s.tf.unshift([p.k, p.c, to, valW(s, p), s.season]); s.mv[p.k] = to; if (N > 3 && n < 1) say(s, 'market', `${p.t} перешёл из ${p.c} в ${to} за ${mon(valW(s, p))}.`, 0, [p.k, p.c, to, valW(s, p)]); } s.tf.length = Math.min(s.tf.length, 14); }
   const minL = { GK: 1, DF: 5, MF: 5, FW: 3 };
-  const mayGo = (s, p) => !p.ln && !p.lo && p.nw !== wid(s) && s.sq.length > 17 && s.sq.filter((q) => q.p === p.p).length > minL[p.p], canSell = (s, p) => open(s) && mayGo(s, p);
+  const leaving = (s, i) => (s.tg || []).some((x) => x.o && x.i === i), mayGo = (s, p) => !p.ln && !p.lo && p.nw !== wid(s) && !leaving(s, p.i) && s.sq.filter((q) => !leaving(s, q.i)).length > 17 && s.sq.filter((q) => q.p === p.p && !leaving(s, q.i)).length > minL[p.p], canSell = (s, p) => open(s) && mayGo(s, p);
   // кто готов купить прямо сейчас: три клуба с разной ценой
   // у клуба на переходы есть около десятой части стоимости его состава за сезон: s.sp помнит, сколько уже потрачено на наших
   const purse = (s, c) => Math.max(60, W.C.get(c).w * 0.11 - ((s.sp && s.sp[c]) || 0)), paid = (s, c, $) => { s.sp = s.sp || {}; s.sp[c] = (s.sp[c] || 0) + $; };
@@ -752,6 +812,7 @@ const CareerEng = ((D) => {
     s.sw = { ...(s.sw || {}) }; ch.forEach((c) => { if (s.sw[c]) delete s.sw[c]; else s.sw[c] = 1; });
   }
   function nextSeason(s, job) {
+    arrive(s, R, 1); delete s.d0;
     const m = summary(s); if (m.champ) s.cups.push(['ch', s.season, s.club]); if (m.first) s.cups.push(['c2', s.season, s.club]); if (m.up) s.cnt.pr = (s.cnt.pr || 0) + 1; s.rep = Math.round(m.rep * 10) / 10; s.tru = Math.max(m.tru, m.fired ? 60 : 1); const G = gala(s), ach = check(s), born = []; if (G.top[0] && G.top[0][5]) award(s, 'ps', 0, G.top[0][3]); if (G.sc && G.sc.me) { award(s, 'gb', G.sc.g, G.sc.t); } G.xi.flat().forEach((x) => { if (x[5]) { award(s, 'ts', 0, x[3]); const p = by(s, x[5]); if (p) p.h = cl(p.h + 8, 0, 100); } }); s.rec = s.rec || {}; if (m.top && m.top.g > ((s.rec.top || [0, 0])[1])) s.rec.top = [m.top.t, m.top.g, s.season];
     s.hist.push([s.season, m.p, s.club, s.euro ? s.euro.cup : 0, s.euro ? (s.euro.won ? 5 : (s.euro.v === 2 ? !s.euro.ko : s.euro.g && !s.euro.stage) ? 8 : s.euro.stage) : 0, dv(s), m.up ? 1 : m.down ? -1 : 0]); if (s.hist.length > 15) s.hist.shift();
     s.bud += m.prize; const left = [], ren = [];
@@ -859,6 +920,6 @@ const CareerEng = ((D) => {
     const n = s.nt; if (!n) return null; const T = n.T, won = T.champ === n.club, ok = !quit && natOk(n), nl = T.k === 'nl'; s.nt = null; s.ntd = s.season; s.ntl = ok ? n.club : ''; s.rep = Math.round((s.rep + (won ? (nl ? 1.5 : 4) : ok ? 1.2 : quit ? -1 : -0.6)) * 10) / 10; if (n.step) coachXp(s, n.step * 2 + (won ? (nl ? 12 : 30) : ok ? 8 : 0));
     if (won) s.cups.push(['n' + T.k, s.season, n.club]); s.nth = [[s.season, T.k, n.club, won ? 1 : T.best, ok ? 1 : 0]].concat(s.nth || []).slice(0, 10); const ks = new Set(n.sq.map((p) => p.k)); if (n.step) s.sq.forEach((p) => { if (p.k && ks.has(p.k)) p.h = cl(p.h + (won ? 15 : 6), 0, 100); }); return { won, ok };
   }
-  return { bench, reserve, bnL, bSwap, bMate, BN, offL, book, minT, barred, chOf, chOn, chGoals, chCheck, challenge, foeMiss, isW, foeAt, moved, repS, repV, wtable, wleague, clubLife, euView, euIds, euOf, euPlan, EN, KF, LF, prog, spotsV, det, off, codes, L9, foeXI, star, foeGoal, DRL, DMAX, DSL, drillOf, drill, drillAuto, NK, RND, natKind, natOffers, natPick, natPow, natStart, natNext, natG, natOk, natEnd, BET, betOpen, bet, betOf, gala, legends, tip, monOf, helper, fast, fore, derby, duel, mark, share, restIn, sub1, tired, rest, FRESH, TIRED, NEWS, UPX, signs, spots, eyes, known, spying, fork, spy, deal, deals, busy, clubAsk, clubTalk, WISH, wish, extra, words, persuade, shortlist, needs, upTell, date, windows, now, agenda, pieceK, takers, scorer, bLv, dvOf, dv, tier, league, own, pw, TRY, tryCost, canTry, tryout, kidsAt, CRS, crsLeft, canCrs, crsCost, course, dream, shine, bids, front, mayGo, kids, potW, fits, lcDraw, gTable, gPlace, LCST, BRK, LINE, answerP, SK, sk, coachNeed, learn, train2, left: left_, agent, offer, loan, loanFee, canLoan, loaned, buyout, buyoutCost, canLend, lend, recall, sellTo, haggle, UPM, room, wid, fix, say, sub, talk, TALKS, chat, renew, renewCost, renewYears, takeYouth, youthCost, scorers, calendar, AIMS, AIMSH, CUPST, fav, out, sn, potOf, usual, W, setWorld, create, next, opp, live, tick, finish, power, auto, heal, swap, setForm, slots, by, eff, table, place, pts, open, mid, tours, clubs, lgOf, rank, search, scout, ask, wants, reach, buy, sell, sellPrice, canSell, valM, valW, nowR, ageOf, clubOf, keysOf, reply, UP, upCost, upgrade, answer, evMoney, done, summary, offers, nextSeason, tacK, BEATS, TAC, FORMS, EURO, STAGES, euroFor, goalOf, startBud, income, inc, strength, pairs, ACH, nice, model, MAX, hash };
+  return { day, daysLeft, mark9, spread, camp, dayOn, arrive, sign9, sold9, medic, leaving, dayKind, dayWorld, bench, reserve, bnL, bSwap, bMate, BN, offL, book, minT, barred, chOf, chOn, chGoals, chCheck, challenge, foeMiss, isW, foeAt, moved, repS, repV, wtable, wleague, clubLife, euView, euIds, euOf, euPlan, EN, KF, LF, prog, spotsV, det, off, codes, L9, foeXI, star, foeGoal, DRL, DMAX, DSL, drillOf, drill, drillAuto, NK, RND, natKind, natOffers, natPick, natPow, natStart, natNext, natG, natOk, natEnd, BET, betOpen, bet, betOf, gala, legends, tip, monOf, helper, fast, fore, derby, duel, mark, share, restIn, sub1, tired, rest, FRESH, TIRED, NEWS, UPX, signs, spots, eyes, known, spying, fork, spy, deal, deals, busy, clubAsk, clubTalk, WISH, wish, extra, words, persuade, shortlist, needs, upTell, date, windows, now, agenda, pieceK, takers, scorer, bLv, dvOf, dv, tier, league, own, pw, TRY, tryCost, canTry, tryout, kidsAt, CRS, crsLeft, canCrs, crsCost, course, dream, shine, bids, front, mayGo, kids, potW, fits, lcDraw, gTable, gPlace, LCST, BRK, LINE, answerP, SK, sk, coachNeed, learn, train2, left: left_, agent, offer, loan, loanFee, canLoan, loaned, buyout, buyoutCost, canLend, lend, recall, sellTo, haggle, UPM, room, wid, fix, say, sub, talk, TALKS, chat, renew, renewCost, renewYears, takeYouth, youthCost, scorers, calendar, AIMS, AIMSH, CUPST, fav, out, sn, potOf, usual, W, setWorld, create, next, opp, live, tick, finish, power, auto, heal, swap, setForm, slots, by, eff, table, place, pts, open, mid, tours, clubs, lgOf, rank, search, scout, ask, wants, reach, buy, sell, sellPrice, canSell, valM, valW, nowR, ageOf, clubOf, keysOf, reply, UP, upCost, upgrade, answer, evMoney, done, summary, offers, nextSeason, tacK, BEATS, TAC, FORMS, EURO, STAGES, euroFor, goalOf, startBud, income, inc, strength, pairs, ACH, nice, model, MAX, hash };
 })(typeof CAREER !== 'undefined' ? CAREER : require('./careerdata.js'));
 if (typeof module !== 'undefined') module.exports = CareerEng;
