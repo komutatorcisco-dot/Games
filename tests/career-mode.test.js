@@ -87,6 +87,10 @@ const N = +process.env.N || 1, Y = +process.env.Y || 3, ONLY = process.env.ONLY;
 { // новости: свои и чужие не вытесняют друг друга
   const s = E.create('Барселона'); s.nf = 1; while (E.next(s)) E.fast(s); const w = s.msg.filter(E.isW).length; assert.ok(s.msg.length <= 34 && w >= 10 && s.msg.length - w >= 10, `${w} из ${s.msg.length}`); assert.ok(E.isW({ t: 'news', x: '' }) && !E.isW({ t: 'market', x: 'Футболки', d: undefined }));
 }
+{ // потери соперника и «Сложно»
+  const s = E.create('Барселона'), ids = [...W.C.keys()].filter((c) => c !== s.club), M = ids.map((c) => [c, E.foeMiss(s, c)]).filter((x) => x[1]); assert.ok(M.length > 5 && M.length < ids.length * 0.4); M.forEach(([c, x]) => { assert.ok(!E.foeXI(s, c).some((q) => q[0] === x.k)); assert.deepStrictEqual(E.foeMiss(s, c), x); }); assert.strictEqual(E.foeMiss(s, s.club), null);
+  const m = E.next(s), a = E.opp(s, m), pts_ = (hd) => { let p = 0; for (let n = 0; n < 12; n++) { const q = E.create('Эвертон'); q.nf = 1; q.hd = hd; while (E.next(q)) { E.fast(q); p += q.last.res === 'w' ? 3 : q.last.res === 'd' ? 1 : 0; } } return p; }; s.hd = 1; const b = E.opp(s, m); assert.strictEqual(b.r, a.r); assert.ok(Math.abs(a.dy - b.dy - 3.5) < 1e-9); assert.ok(pts_(0) > pts_(1));
+}
 { // бьющие: трое разных, шансы в разумных пределах
   const s = E.create('Черноморец'), o = E.opp(s, E.next(s)); [0, 1].forEach((pen) => { const L = { pen }, T = E.takers(s, L, o); assert.strictEqual(new Set(T.map((p) => p.i)).size, 3); T.forEach((p) => { const k = E.pieceK(L, o, p); assert.ok(p.p !== 'GK' && (pen ? k >= 0.45 && k <= 0.88 : k >= 0.04 && k <= 0.42)); }); }); }
 { // сделка в три шага, перехват, лимит новичков, оценки соперника, отдых
