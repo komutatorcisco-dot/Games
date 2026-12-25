@@ -127,3 +127,12 @@ console.log('career: сборные ok');
     E.finish(s, m, o, L.sc, L.ev.filter((e) => e.k === 'goal' && !e.side).map((e) => e.who), 'live', Math.random, L); assert.strictEqual(s.mkr, 0); assert.strictEqual(s.last.op.reduce((q, y) => q + y[4], 0), L.sc[1]); G.forEach((e) => assert.ok(s.last.op[e.f][4] > 0)); s.last.mins.filter((y) => y[1]).forEach((y) => assert.ok(y[2] === 0 || s.last.op.some((q) => q[1] === y[2] && q[4]))); }
   assert.ok(b < a, 'опека режет голы звезды: ' + a + ' и ' + b); }
 console.log('career: опасный игрок ok');
+
+// испытания: условия держатся, цели считаются, итог один раз, после него карьера обычная
+{ const D = require('../js/careerdata.js'); assert.strictEqual(new Set(D.CHAL.map((c) => c.id)).size, D.CHAL.length);
+  D.CHAL.filter((c) => E.W.C.get(c.club)).forEach((c) => { const s = E.challenge(c.id); assert.ok(s.nf && s.ch.st === 0 && E.chGoals(s).length === c.g.length && E.chGoals(s).every((g) => !g[3]), c.id);
+    if (c.minus) assert.strictEqual(E.pts(s.tbl[s.club]), -c.minus); if (c.late) assert.ok(s.step === E.mid(s) && E.place(s) > 10, 'внизу: ' + E.place(s));
+    const P = [...E.W.P.values()].filter((p) => p.c !== s.club); if (c.nobuy) assert.ok(P.every((p) => E.barred(s, p)) && !E.search(s, { all: 1 }).length); if (c.young) { const old = P.find((p) => E.ageOf(s, p) > c.young); s.bud = 1e9; assert.ok(E.barred(s, old) && !E.buy(s, old.k)); }
+    let g = 0; while (!s.ch.st && ++g < 200) { if (E.next(s)) { E.fast(s); s.ev = null; s.pv = null; } else { assert.ok(s.season < c.n); E.nextSeason(s); } } assert.ok(Math.abs(s.ch.st) === 1, c.id); if (s.ch.st > 0) assert.ok(E.chGoals(s).every((x) => x[3] > 0)); assert.ok(!E.barred(s, P[0])); while (E.next(s)) { E.fast(s); s.ev = null; s.pv = null; } const st = s.ch.st; E.nextSeason(s); E.fast(s); assert.strictEqual(s.ch.st, st); assert.ok(JSON.stringify(s).length < 45000); });
+  const s = E.challenge('shop') , p = s.sq.find((q) => E.canSell(s, q)); if (p) { const x = E.sell(s, p.i); assert.strictEqual(s.ch.m, x.$); } }
+console.log('career: испытания ok');
