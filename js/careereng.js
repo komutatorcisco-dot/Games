@@ -9,7 +9,7 @@
 // в основную игру карьера ничего не даёт (решение пользователя 24.12).
 'use strict';
 const CareerEng = ((D) => {
-  const ORDER = ['GK', 'DF', 'MF', 'FW'], FORMS = { '4-3-3': [4, 3, 3], '4-4-2': [4, 4, 2], '3-5-2': [3, 5, 2], '5-3-2': [5, 3, 2] };
+  const ORDER = ['GK', 'DF', 'MF', 'FW'], FORMS = {}; // схема: сколько защитников, полузащитников и нападающих; считается по местам в FM9
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), R = Math.random, avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
   const hash = (t) => { let h = 2166136261; t = String(t); for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; };
   const rnd = (...a) => hash(a.join('|')) / 4294967296; // постоянная случайность: одно и то же для одного зерна
@@ -47,7 +47,25 @@ const CareerEng = ((D) => {
   const model = (r, a) => { a = cl(a, 16, 40); return 1000 * Math.exp(-10.55027 + 0.05564 * r + 0.0011831 * r * r + 0.23251 * a - 0.00672 * a * a); };
   const year = (s) => 2025 + s.season, ageOf = (s, p) => year(s) - (p.y || 2001);
   const potOf = (k, r, a) => { const b = a <= 18 ? 10 : a <= 20 ? 8 : a === 21 ? 6 : a <= 23 ? 4 : a === 24 ? 2 : 0; return b ? Math.min(95, r + Math.max(1, b + Math.floor(rnd('pot', k) * 5) - 2)) : r; };
-  function nowR(s, p) { let r = p.r; const a0 = 2026 - (p.y || 2001), pt = potW(p); for (let n = p.sn || 1; n < s.season; n++) { const a = a0 + n; if (a <= 21) r = Math.min(pt, r + (pt - r > 8 ? 3 : 2)); else if (a <= 24) r = Math.min(pt, r + (pt - r > 5 ? 2 : 1)); else if (a <= 27) r = Math.min(pt, r + 1); else if (a > 33) r -= 2; else if (a > 30) r -= 1; } return Math.max(45, r); } // мир стареет и растёт сам
+// Рейтинги мира. У каждого игрока каждый сезон свой: -2 провал … 2 сезон жизни. Растут и падают поровну, выше потолка пускает только сильный сезон.
+  // Меняются по ходу сезона, четвертями. В сохранение не пишутся: всё задаёт зерно карьеры; s.rd — поправка тем, кто играл у нас и ушёл другим
+  const SZ = (s, k, n) => { const c = (W.P.get(k) || {}).c, u = rnd(s.seed, n, 'sz', k) - (c ? (rnd(s.seed, c, n) - 0.5) * 0.1 : 0); /* у клуба удачный сезон — и игроки прибавляют чаще */ return u < 0.05 ? 2 : u < 0.18 ? 1 : u < 0.82 ? 0 : u < 0.95 ? -1 : -2; };
+  function year9(st, a, pt, q) {
+    let { r, up } = st; const cap = () => Math.min(97, pt + up), g = a <= 21 ? (pt - r > 8 ? 3 : 2) : a <= 24 ? (pt - r > 5 ? 2 : 1) : a <= 29 ? 1 : 0;
+    if (q > 0) { r = Math.min(cap(), r + g); if (r >= cap() && a <= 33) { up = Math.min(4, up + (q > 1 && pt + up < 88 ? 2 : 1)); r = cap(); } else r = Math.min(cap(), r + q); }
+    else if (q < 0) { if (a >= 25) up = Math.max(-3, up + q); r = a <= 24 ? (q < -1 ? r - 1 : r) : Math.min(r + q, cap()); }
+    else r = Math.min(Math.max(r, cap()), r + g);
+    if (a > 33) r -= 2; else if (a > 30) r -= 1; return { r, up };
+  }
+  let ratS = -1, ratN = -1, qtS = -1, qtC = '', qtV = 0; const ratC = new Map(), qt = (s) => { if (qtS !== s.step || qtC !== s.club) { qtS = s.step; qtC = s.club; qtV = Math.floor(Math.min(1, s.step / tours(s)) * 4) / 4; } return qtV; };
+  function rat(s, p) { if (s.seed !== ratS || s.season !== ratN) { ratS = s.seed; ratN = s.season; qtS = -1; ratC.clear(); } let x = ratC.get(p.k); if (x) return x; const a0 = 2026 - (p.y || 2001), pt = potW(p); let st = { r: p.r, up: 0 }, was = st; for (let n = p.sn || 1; n <= s.season; n++) { was = st; st = year9(st, a0 + n, pt, SZ(s, p.k, n)); } x = [was.r, st.r]; ratC.set(p.k, x); return x; }
+  function nowR(s, p) { if (!p.k || s.nat) return p.r; const [a, b] = rat(s, p); return cl(Math.round(a + (b - a) * qt(s)) + ((s.rd || {})[p.k] || 0), 45, 97); }
+  // насколько игрок прибавил или сдал с начала сезона
+  const trend = (s, p) => (p.k && !s.nat ? nowR(s, p) - cl(rat(s, p)[0] + ((s.rd || {})[p.k] || 0), 45, 97) : 0);
+  // кто сильнее всех вырос и упал: d — 1 рост, -1 падение
+  function movers(s, d, n = 5) { const L = []; W.P.forEach((p) => { if (p.ln || clubOf(s, p.k) === s.club || !clubOf(s, p.k)) return; const t = trend(s, p) * d; if (t < 1) return; const v = nowR(s, p); if (v < 72) return; L.push([v + t * 6 + rnd(s.seed, s.season, 'mv', p.k) * 6, p, v - t * d, v]); }); return L.sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x.slice(1)); }
+  // ушёл от нас другим, чем был: клуб получает игрока таким, каким мы его вырастили
+  function keep9(s, p) { const w = p.k && W.P.get(p.k); if (!w) return; const rd = s.rd = s.rd || {}; delete rd[p.k]; const d = p.r - nowR(s, w); if (Math.abs(d) > 0) rd[p.k] = d; const K = Object.keys(rd); if (K.length > 60) delete rd[K[0]]; }
   // выше 100 млн цена растёт медленнее, иначе звёзды стоят миллиарды
   const soft = (m) => (m > 1e5 ? 1e5 * Math.pow(m / 1e5, 0.4) : m);
   // цена = сила и возраст; молодому доплачивают за потолок: чем он ближе, тем дороже
@@ -70,11 +88,27 @@ const CareerEng = ((D) => {
   }
 
   // ---------- состав ----------
-  const slots = (s) => ['GK', ...FORMS[s.fm].flatMap((n, i) => Array(n).fill(ORDER[i + 1]))];
+  const slots = (s) => SL9[s.fm];
   // ---------- точные позиции ----------
   // L9: позиция → линия; FM9: места схемы слева направо, от вратаря к атаке; NR — насколько позиции близки (сколько рейтинга теряется)
   const L9 = { ВРТ: 'GK', ЛЗ: 'DF', ЦЗ: 'DF', ПЗ: 'DF', ЛП: 'MF', ЦОП: 'MF', ЦП: 'MF', ЦАП: 'MF', ПП: 'MF', ЛФА: 'FW', ФРВ: 'FW', ПФА: 'FW' }, lineOf = (x) => L9[x] || x;
-  const FM9 = { '4-3-3': 'ВРТ ЛЗ ЦЗ ЦЗ ПЗ ЦП ЦОП ЦП ЛФА ФРВ ПФА', '4-4-2': 'ВРТ ЛЗ ЦЗ ЦЗ ПЗ ЛП ЦП ЦП ПП ФРВ ФРВ', '3-5-2': 'ВРТ ЦЗ ЦЗ ЦЗ ЛП ЦП ЦАП ЦП ПП ФРВ ФРВ', '5-3-2': 'ВРТ ЛЗ ЦЗ ЦЗ ЦЗ ПЗ ЦП ЦОП ЦП ФРВ ФРВ' };
+const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ ЦЗ ПЗ' }, FM9 = Object.fromEntries(Object.entries({
+    '4-3-3': 'ЦП ЦОП ЦП ЛФА ФРВ ПФА', '4-2-3-1': 'ЦОП ЦП ЛФА ЦАП ПФА ФРВ', '4-4-2': 'ЛП ЦП ЦП ПП ФРВ ФРВ', '4-1-4-1': 'ЦОП ЛП ЦП ЦП ПП ФРВ', '4-3-1-2': 'ЦП ЦОП ЦП ЦАП ФРВ ФРВ', '4-2-2-2': 'ЦОП ЦОП ЦАП ЦАП ФРВ ФРВ', '4-2-4': 'ЦП ЦОП ЛФА ФРВ ФРВ ПФА',
+    '3-5-2': 'ЛП ЦП ЦАП ЦП ПП ФРВ ФРВ', '3-4-3': 'ЛП ЦП ЦОП ПП ЛФА ФРВ ПФА', '3-4-2-1': 'ЛП ЦП ЦОП ПП ЦАП ЦАП ФРВ', '5-3-2': 'ЦП ЦОП ЦП ФРВ ФРВ', '5-4-1': 'ЛП ЦП ЦОП ПП ФРВ' }).map(([f, t]) => [f, `ВРТ ${BK[f[0]]} ${t}`]));
+  const SL9 = {}; Object.keys(FM9).forEach((f) => { SL9[f] = FM9[f].split(' ').map((c) => L9[c]); FORMS[f] = ['DF', 'MF', 'FW'].map((l) => SL9[f].filter((x) => x === l).length); });
+  // ряды схемы от вратаря к атаке: [с какого места, сколько]
+  const rows9 = (f) => { let k = 1; return [[0, 1], ...f.split('-').map((n) => { const q = [k, +n]; k += +n; return q; })]; };
+  // какие схемы любят команды каждого стиля; если на неё не хватает людей — следующая
+  const FS9 = { p: ['4-3-3', '4-2-3-1', '3-4-3', '4-2-2-2', '4-2-4'], k: ['4-3-3', '4-2-3-1', '4-1-4-1', '3-4-2-1', '4-3-1-2'], c: ['4-4-2', '5-3-2', '3-5-2', '5-4-1', '4-2-3-1'] }, fmC = new Map();
+  function fmOf(s, id) {
+    if (id === s.club) return s.fm; if (s.nat || !W.C.has(id)) return '4-3-3'; const ck = `${s.seed}.${s.season}.${id}.${Object.keys(s.mv).length}.${(s.sack || {})[id]}`; if (fmC.has(ck)) return fmC.get(ck); if (fmC.size > 900) fmC.clear();
+    // тренер берёт из любимых схем ту, где его лучшие игроки стоят на своих местах; при равных решает вкус клуба
+    const L = keysOf(s, id).map((k) => W.P.get(k)).filter((p) => p && !p.ln).map((p) => [nowR(s, p), p]).sort((a, b) => b[0] - a[0]), five = W.L[W.C.get(id).lg] && rank(id, s) <= 6;
+    const fit = (x) => { const u = new Set(); return FM9[x].split(' ').reduce((a, c) => { let m = null, v = 0; for (const q of L) { if (m && q[0] <= v) break; if (q[1].p === L9[c] && !u.has(q)) { const w = q[0] - off(q[1], c); if (!m || w > v) { m = q; v = w; } } } if (!m) return a - 60; u.add(m); return a + v; }, 0) + hash(`${id}:${x}:${(s.sack || {})[id] || ''}`) % 14; };
+    const best = (A) => A.map((x) => [fit(x), x]).sort((a, b) => b[0] - a[0])[0], ok = (x) => FORMS[x].every((n, i) => L.filter((q) => q[1].p === ORDER[i + 1]).length > n), A = FS9[usual(id)].filter((x) => (x[0] !== '5' || !five) && ok(x)), B = A.length ? A : Object.keys(FM9).filter(ok), f = best(B.length ? B : Object.keys(FM9))[1]; fmC.set(ck, f); return f;
+  }
+  // какая схема сильнее всего подходит нашим игрокам
+  function formFit(s) { return Object.keys(FM9).map((f) => { const c = { ...s, fm: f, xi: [] }; auto(c); const cd = codes(c); return [f, c.xi.reduce((a, id, i) => { const p = by(c, id); return a + (p ? p.r - off(p, cd[i]) : 40); }, 0) / 11]; }).sort((a, b) => b[1] - a[1]); }
   const NR = {}; [[1, 'ЛП ЛФА|ПП ПФА|ЦП ЦОП|ЦП ЦАП|ЛФА ПФА|ЛП ПП'], [2, 'ЛЗ ПЗ|ЛЗ ЛП|ПЗ ПП|ЦОП ЦАП|ФРВ ЛФА|ФРВ ПФА|ЦОП ЦЗ|ЦП ЛП|ЦП ПП|ЦАП ЛФА|ЦАП ПФА'], [3, 'ЦАП ФРВ']].forEach(([n, t]) => t.split('|').forEach((x) => { const [a, b] = x.split(' '); NR[a + b] = NR[b + a] = n; }));
   // у воспитанников и тех, кого нет в источниках, позиция постоянная, по имени и линии
   const GEN = { GK: ['ВРТ'], DF: ['ЦЗ', 'ЛЗ', 'ЦЗ', 'ПЗ'], MF: ['ЦП', 'ЦОП', 'ЦАП', 'ЦП', 'ЛП', 'ПП', 'ЦОП'], FW: ['ФРВ', 'ЛФА', 'ФРВ', 'ПФА'] };
@@ -284,6 +318,7 @@ const CareerEng = ((D) => {
   }
   // новости мира: раз в несколько туров, только громкое
   function worldNews(s, r) {
+    const T9 = tours(s); if (T9 > 7 && [0.5, 0.75].some((x) => s.step === Math.ceil(T9 * x) + 1)) { const u = movers(s, 1, 1)[0], d = movers(s, -1, 1)[0]; if (u) say(s, 'news', `${sn(u[0].t)} на подъёме: +${u[2] - u[1]} к рейтингу с начала сезона.`, 0, [u[0].k]); if (d) say(s, 'news', `${sn(d[0].t)} сдаёт: −${d[1] - d[2]} к рейтингу с начала сезона.`, 0, [d[0].k]); }
     if (s.step === Math.ceil(0.96 * tours(s))) { const V = euView(s, 'lch'), F = V.ko[4] && V.ko[4][0]; if (F && F.w && F.w !== s.club) { say(s, 'cup', `${F.w} выиграл Лигу чемпионов!`); return; } } if (s.step % 5 !== 2) return;
     const L = Object.keys(D.LEAGUES).filter((l) => l !== lgOf(s) && ['epl', 'lal', 'ser', 'bun', 'li1', 'por', 'ned'].includes(l)).map((l) => { const T = wtable(s, l, 1); if (!T.length || !T[0][1][0]) return null; const ex = T.map(([c]) => c).sort((a, b) => W.C.get(b).s0 - W.C.get(a).s0), up = ex.indexOf(T[0][0]), g = pts(T[0][1]) - pts(T[1][1]); if ((s.msg || []).some((m) => m.t === 'news' && m.s === s.season && m.x.includes(T[0][0] + (up > 2 ? ' на первом' : ' лидирует')))) return null; return [up * 2 + g * 0.4 + r() * 4, up > 2 ? `Сюрприз в Европе: ${T[0][0]} на первом месте, ${D.LEAGUES[l].full}.` : `${T[0][0]} лидирует: ${D.LEAGUES[l].full}${g > 1 ? `, отрыв ${g} ${g % 10 === 1 && g % 100 !== 11 ? 'очко' : g % 10 > 1 && g % 10 < 5 && (g % 100 < 12 || g % 100 > 14) ? 'очка' : 'очков'}` : ''}.`]; }).filter(Boolean).sort((a, b) => b[0] - a[0]); if (L[0]) say(s, 'news', L[0][1]);
   }
@@ -481,7 +516,7 @@ const CareerEng = ((D) => {
     const bk_ = betEnd(s, betOf(s, m), sc, res); if (o.db) { s.mor = cl(s.mor + (res === 'w' ? 6 : res === 'l' ? -4 : 0), 10, 100); s.tru = cl(s.tru + (res === 'w' ? 3 : res === 'l' ? -2 : 0), 1, 100); if (res === 'w') { s.cnt.db = (s.cnt.db || 0) + 1; say(s, 'cup', `${derby(s.club, m.id)} за нами, ${sc.join(':')}! Город празднует.`); } }
     const asT = ((L0 && L0.ev) || []).filter((x) => x.k === 'goal' && x.as).map((x) => x.as); goals.forEach((id) => { const p = by(s, id); if (p) p.g++; }); asT.forEach((id) => { const p = by(s, id); if (p) p.a++; });
     const st = stats(L0, sc, my - o.r, s.tac, r), rt = marks(s, played, XI, sc, goals, asT, res, r, L0, st); s.cnt.gm = (s.cnt.gm || 0) + 1; if (res === 'w') { s.cnt.w = (s.cnt.w || 0) + 1; s.cnt.run = (s.cnt.run || 0) + 1; } else s.cnt.run = 0; records(s, sc, m.id, res);
-    const op = foes(s, o, sc, res, r, L0), fx = { x: XI, f: s.fm }, grew = week(s, r, played, L0); s.cal.push({ n: st0, k: m.k, e: m.e, gr: m.gr, leg: m.leg, r: m.r, id: o.id, home: m.home ? 1 : 0, sc: sc.slice(), res, pen, c: eu ? s.euro.cup : undefined, ...(L0 && L0.bn && L0.bn.length ? { red: 1 } : {}), ...(res === 'w' && sc[0] - sc[1] === 1 && L0 && (L0.ev || []).filter((x) => x.k === 'goal').slice(-1).some((x) => !x.side && x.min >= 85) ? { late: 1 } : {}) });
+    const op = foes(s, o, sc, res, r, L0), fx = { x: XI, f: s.fm, o: fmOf(s, o.id) }, grew = week(s, r, played, L0); s.cal.push({ n: st0, k: m.k, e: m.e, gr: m.gr, leg: m.leg, r: m.r, id: o.id, home: m.home ? 1 : 0, sc: sc.slice(), res, pen, c: eu ? s.euro.cup : undefined, ...(L0 && L0.bn && L0.bn.length ? { red: 1 } : {}), ...(res === 'w' && sc[0] - sc[1] === 1 && L0 && (L0.ev || []).filter((x) => x.k === 'goal').slice(-1).some((x) => !x.side && x.min >= 85) ? { late: 1 } : {}) });
     if (!eu && !cu && !lc) {
       s.form.push(res); if (s.form.length > 5) s.form.shift(); const put = (id, x, y) => { const t = s.tbl[id]; t[0]++; t[x > y ? 1 : x === y ? 2 : 3]++; t[4] += x; t[5] += y; }, all = [];
       pairs(s, m.r).forEach(([h, a]) => { let x, y; if (h === s.club || a === s.club) [x, y] = h === s.club ? sc : [sc[1], sc[0]]; else [x, y] = duel(strength(s, h) - strength(s, a), r); const put2 = (c, n) => (c === s.club ? 0 : h === s.club || a === s.club ? op.forEach((q) => { if (q[0] && q[4]) s.ls[q[0]] = (s.ls[q[0]] || 0) + q[4]; }) : lgGoals(s, c, n, r)); put2(h, x); put2(a, y); put(h, x, y); put(a, y, x); all.push([h, a, x, y]); });
@@ -491,16 +526,16 @@ const CareerEng = ((D) => {
     marketDay(s, r); s.live = 0; s.lv = null; s.mkr = 0; hurt(s, played, r, L0); ((L0 && L0.bn) || []).forEach((i) => { const p = by(s, i); if (p) p.ban = Math.max(p.ban | 0, 1); }); if (s.au) auto(s); else { const ch = heal(s); if (ch && ch.length) say(s, 'team', `Состав поменялся: вместо выбывших вышли ${ch.map((i) => sn(by(s, i).t)).join(', ')}.`); } return s.last;
   }
   const sn = (t) => { const a = String(t).split(' '); return a.length > 1 ? a.slice(1).join(' ') : a[0]; };
-  // одиннадцать соперника 4-3-3 с оценками: [ключ, имя, линия, оценка, голы, рейтинг]
+  // одиннадцать соперника по его схеме с оценками: [ключ, имя, линия, оценка, голы, рейтинг]
   // у соперника тоже бывают потери: иногда к матчу не готов кто-то из лидеров
   function foeMiss(s, id, L0) {
     if (s.nat || id === s.club || rnd(s.seed, s.season, s.step, id, 'mis') > 0.22) return null; const L = L0 || keysOf(s, id).map((k) => W.P.get(k)).filter((p) => p && !p.ln).map((p) => [nowR(s, p), p]).sort((a, b) => b[0] - a[0]), C = L.length > 14 ? L.filter((x) => x[1].p !== 'GK').slice(0, 7) : []; if (!C.length) return null;
     const x = C[Math.floor(rnd(s.seed, s.season, s.step, id, 'mi2') * C.length)]; return { k: x[1].k, r: x[0], why: rnd(s.seed, s.season, s.step, id, 'mi3') < 0.7 ? 'травма' : 'дисквалификация' };
   }
   function foeXI(s, id, q = 65) {
-    const L = keysOf(s, id).map((k) => W.P.get(k)).filter((p) => p && (s.nat || !p.ln)).map((p) => [nowR(s, p), p]).sort((a, b) => b[0] - a[0]), out_ = [], ms = foeMiss(s, id, L); if (ms) L.splice(L.findIndex((x) => x[1].k === ms.k), 1); [['GK', 1], ['DF', 4], ['MF', 3], ['FW', 3]].forEach(([l, n]) => { const A = L.filter((x) => x[1].p === l).slice(0, n); for (let i = 0; i < n; i++) out_.push(A[i] ? [A[i][1].k, sn(A[i][1].t), l, 0, 0, A[i][0]] : ['', '', l, 0, 0, q]); });
+    const L = keysOf(s, id).map((k) => W.P.get(k)).filter((p) => p && (s.nat || !p.ln)).map((p) => [nowR(s, p), p]).sort((a, b) => b[0] - a[0]), out_ = [], ms = foeMiss(s, id, L); if (ms) L.splice(L.findIndex((x) => x[1].k === ms.k), 1); const fm = fmOf(s, id), sl = SL9[fm], G9 = {}; sl.forEach((l) => { const A = G9[l] || (G9[l] = L.filter((x) => x[1].p === l)), x = A.shift(); out_.push(x ? [x[1].k, sn(x[1].t), l, 0, 0, x[0]] : ['', '', l, 0, 0, q]); });
     // внутри линии каждый на своём месте: левый слева, опорник в центре
-    const cd = FM9['4-3-3'].split(' '), mis = (x, i) => (x[0] ? off(W.P.get(x[0]), cd[i]) : 1); [[1, 5], [5, 8], [8, 11]].forEach(([a, b]) => { for (let ok = true, n = 0; ok && n < 6; n++) { ok = false; for (let i = a; i < b; i++) for (let j = i + 1; j < b; j++) if (mis(out_[i], j) + mis(out_[j], i) < mis(out_[i], i) + mis(out_[j], j)) { [out_[i], out_[j]] = [out_[j], out_[i]]; ok = true; } } });
+    const cd = FM9[fm].split(' '), mis = (x, i) => (x[0] ? off(W.P.get(x[0]), cd[i]) : 1); for (let ok = true, n = 0; ok && n < 6; n++) { ok = false; for (let i = 1; i < 11; i++) for (let j = i + 1; j < 11; j++) if (sl[i] === sl[j] && mis(out_[i], j) + mis(out_[j], i) < mis(out_[i], i) + mis(out_[j], j)) { [out_[i], out_[j]] = [out_[j], out_[i]]; ok = true; } }
     return out_;
   }
   // самый опасный у соперника: сильный и ближе к нашим воротам. Опека режет его удары, но один наш занят только им
@@ -540,7 +575,7 @@ const CareerEng = ((D) => {
     s.sq.forEach((p) => { if (!played.has(p.i)) return; if (n < 4 && r() < 0.0085 * (p.f < 60 ? 2.6 : p.f < 72 ? 1.5 : 1) * (1 - bLv(s, 'me') * 0.11)) { n++; p.inj = Math.max(1, 1 + Math.floor(r() * r() * 7) - Math.floor(bLv(s, 'me') / 2)); say(s, 'inj', `${sn(p.t)} травмирован: пропустит ${p.inj} ${p.inj === 1 ? 'матч' : p.inj < 5 ? 'матча' : 'матчей'}.`, p.i); } else if (p.p !== 'GK' && r() < 0.005) { p.ban = 1; say(s, 'ban', `${sn(p.t)} удалён и пропустит следующий матч.`, p.i); } });
   }
   // голы других клубов — настоящим игрокам: таблица бомбардиров лиги
-  function lgGoals(s, club, n, r) { if (!n) return; const id = club + Object.keys(s.mv).length; const L = topCache[id] || (topCache[id] = keysOf(s, club).map((k) => W.P.get(k)).filter((p) => p.p !== 'GK').sort((a, b) => b.r - a.r).slice(0, 11).map((p) => [p.k, { DF: 1, MF: 3, FW: 8 }[p.p] * (1 + Math.max(0, p.r - 70) * 0.03)])); const sum = L.reduce((a, x) => a + x[1], 0); for (let q = 0; q < n && L.length; q++) { let u = r() * sum, k = L[0][0]; for (const [kk, w] of L) { u -= w; if (u <= 0) { k = kk; break; } } s.ls[k] = (s.ls[k] || 0) + 1; } const K = Object.keys(s.ls); if (K.length > 140) K.filter((k) => s.ls[k] < 2).slice(0, 40).forEach((k) => delete s.ls[k]); }
+  function lgGoals(s, club, n, r) { if (!n) return; const id = club + Object.keys(s.mv).length; const L = topCache[id] || (topCache[id] = keysOf(s, club).map((k) => W.P.get(k)).filter((p) => p.p !== 'GK').sort((a, b) => b.r - a.r).slice(0, 11).map((p) => [p.k, { DF: 1, MF: 3, FW: 8 }[p.p] * (1 + Math.max(0, nowR(s, p) - 70) * 0.03) * (1 + SZ(s, p.k, s.season) * 0.25)])); const sum = L.reduce((a, x) => a + x[1], 0); for (let q = 0; q < n && L.length; q++) { let u = r() * sum, k = L[0][0]; for (const [kk, w] of L) { u -= w; if (u <= 0) { k = kk; break; } } s.ls[k] = (s.ls[k] || 0) + 1; } const K = Object.keys(s.ls); if (K.length > 140) K.filter((k) => s.ls[k] < 2).slice(0, 40).forEach((k) => delete s.ls[k]); }
   function scorers(s, n = 15) { return Object.entries(s.ls || {}).map(([k, g]) => { const p = W.P.get(k); return p && { k, t: p.t, c: clubOf(s, k) || p.c, g }; }).filter(Boolean).concat(s.sq.filter((p) => p.g).map((p) => ({ k: p.k, i: p.i, t: p.t, c: s.club, g: p.g, me: 1 }))).sort((a, b) => b.g - a.g).slice(0, n); }
   function roundNews(s, all, r) { if (s.step % 5 === 3) { const L = D.FUN.map((_, i) => i).filter((i) => !(s.fn || []).includes(i)), i = L[Math.floor(r() * L.length)]; s.fn = [i].concat(s.fn || []).slice(0, D.FUN.length - 2); say(s, 'news', D.FUN[i]); return; } const up = all.filter(([h, a, x, y]) => h !== s.club && a !== s.club && x !== y).map(([h, a, x, y]) => [strength(s, x > y ? a : h) - strength(s, x > y ? h : a), x > y ? h : a, x > y ? a : h, `${Math.max(x, y)}:${Math.min(x, y)}`]).sort((a, b) => b[0] - a[0])[0]; if (up && up[0] >= 5) say(s, 'news', `Сенсация тура: ${up[1]} обыграл ${up[2]}, ${up[3]}.`); else if (s.step % 4 === 0) { const T = table(s); say(s, 'news', `Лидер чемпионата: ${T[0][0]}, ${pts(T[0][1])} очк. Второй: ${T[1][0]}, ${pts(T[1][1])}.`); } }
   // ---------- задачи правления: две на сезон, премия и доверие ----------
@@ -661,9 +696,17 @@ const CareerEng = ((D) => {
   function gala(s) {
     const T = table(s).map((x) => x[0]), N = tours(s), bon = (c) => Math.max(0, 0.32 - T.indexOf(c) * 0.05), top = avg(T.slice(0, 6).map((c) => W.C.get(c).s0)), K = { GK: 0, DF: 0.018, MF: 0.016, FW: 0.013 }, L = [];
     s.sq.forEach((p) => { if (p.gm >= N * 0.5 && !p.lo) L.push([p.rs / p.gm + p.g * K[p.p] + bon(s.club), p.p, s.club, p.t, p.k || '', p.i, p.g]); });
-    T.forEach((c) => { if (c === s.club) return; const Q = keysOf(s, c).map((k) => W.P.get(k)).map((p) => [nowR(s, p), p]).sort((a, b) => b[0] - a[0]).slice(0, 14); Q.forEach(([v, p]) => { const g = s.ls[p.k] || 0; L.push([6.98 + cl((v - top) * 0.045, -0.5, 0.45) + g * (K[p.p] + 0.011) + bon(c) + rnd(s.seed, s.season, 'gala', p.k) * 0.4, p.p, c, p.t, p.k, 0, g]); }); });
+    T.forEach((c) => { if (c === s.club) return; const Q = keysOf(s, c).map((k) => W.P.get(k)).map((p) => [nowR(s, p), p]).sort((a, b) => b[0] - a[0]).slice(0, 14); Q.forEach(([v, p]) => { const g = s.ls[p.k] || 0; L.push([6.98 + cl((v - top) * 0.045, -0.5, 0.45) + g * (K[p.p] + 0.011) + bon(c) + rnd(s.seed, s.season, 'gala', p.k) * 0.4 + SZ(s, p.k, s.season) * 0.12, p.p, c, p.t, p.k, 0, g]); }); });
     L.sort((a, b) => b[0] - a[0]); const xi = [['GK', 1], ['DF', 4], ['MF', 3], ['FW', 3]].map(([l, n]) => L.filter((x) => x[1] === l).slice(0, n)), sc = scorers(s, 1)[0]; return { xi, top: L.slice(0, 3), sc: sc || null, mine: xi.flat().filter((x) => x[5]).length };
   }
+  // ---------- сезон меняет игроков ----------
+  // Провёл сильный сезон — прибавил, даже если упёрся в потолок. Играл слабо — сдал. [игрок, был, стал, потолок пробит]
+  function seasonR(s) {
+    const N = tours(s); return s.sq.map((p) => { if (p.ln || p.lo || p.gm < N * 0.45) return null; const a = ageOf(s, p), v = p.rs / p.gm + (p.p === 'GK' || p.p === 'DF' ? 0.1 : 0), hi = p.r >= p.pt - 1, top = Math.max(p.r, p.pt);
+      if (a <= 33 && v >= (top >= 92 ? 7.6 : top >= 88 ? 7.45 : 7.25)) { const n = v >= 7.75 && top < 90 ? 2 : 1, to = Math.min(97, p.r + n); return to > p.r ? [p, p.r, to, hi && to > p.pt ? 1 : 0] : null; }
+      return a >= 23 && v < 6.35 ? [p, p.r, Math.max(45, p.r - (v < 6.1 ? 2 : 1)), 0] : null; }).filter(Boolean).sort((x, y) => (y[2] - y[1]) - (x[2] - x[1]) || y[2] - x[2]);
+  }
+  const seasonDo = (s) => seasonR(s).map(([p, a, b, w]) => { p.r = b; if (b > a) p.pt = Math.max(p.pt, b); return [p.t, a, b, w]; });
   // ---------- рекорды и легенды клуба ----------
   function records(s, sc, id, res) { const R0 = s.rec = s.rec || {}, d = sc[0] - sc[1]; if (d > 0 && (!R0.big || d > R0.big[0][0] - R0.big[0][1])) R0.big = [sc.slice(), id, s.season]; if (d < 0 && (!R0.bad || d < R0.bad[0][0] - R0.bad[0][1])) R0.bad = [sc.slice(), id, s.season]; s.cnt.unb = res === 'l' ? 0 : (s.cnt.unb || 0) + 1; R0.run = Math.max(R0.run || 0, s.cnt.run || 0); R0.unb = Math.max(R0.unb || 0, s.cnt.unb); }
   const lgd = (s, p) => ({ t: p.t, p: p.p, tm: p.tm || 0, tg: p.tg || 0, k: p.k || '', fc: p.fc || '', c: s.club, i: p.i, n: p.n }), LV0 = (x) => x.tm + x.tg * 2.5;
@@ -772,7 +815,7 @@ const CareerEng = ((D) => {
   // у клуба на переходы есть около десятой части стоимости его состава за сезон: s.sp помнит, сколько уже потрачено на наших
   const purse = (s, c) => Math.max(60, W.C.get(c).w * 0.11 - ((s.sp && s.sp[c]) || 0)), paid = (s, c, $) => { s.sp = s.sp || {}; s.sp[c] = (s.sp[c] || 0) + $; };
   const sellTo = (s, p) => { const L = W.A.filter((c) => c !== s.club).sort((a, b) => Math.abs(W.C.get(a).s0 - p.r) - Math.abs(W.C.get(b).s0 - p.r)).slice(0, 9), q = (x) => rnd(s.seed, s.season, s.step, p.i, x); return L.sort((a, b) => q(a) - q(b)).slice(0, 3).map((c) => [c, nice(Math.min(purse(s, c), valM(s, p) * (0.76 + q(c + 1) * 0.14 + sk(s, 'ne') * 0.02)))]).sort((a, b) => b[1] - a[1]); }, sellPrice = (s, p) => sellTo(s, p)[0][1];
-  function gone(s, p, to) { arch(s, p); s.sq = s.sq.filter((q) => q !== p); setBids(s, bids(s).filter((b) => b.i !== p.i)); if (p.k) s.mv[p.k] = to || ''; if (s.duo) s.duo = s.duo.filter((i) => i !== p.i); if (s.foc) s.foc = s.foc.filter((i) => i !== p.i); if (s.cap === p.i) s.cap = (s.sq.slice().sort((a, b) => b.r - a.r)[0] || {}).i || 0; if (s.au) auto(s); else heal(s); }
+  function gone(s, p, to) { arch(s, p); keep9(s, p); s.sq = s.sq.filter((q) => q !== p); setBids(s, bids(s).filter((b) => b.i !== p.i)); if (p.k) s.mv[p.k] = to || ''; if (s.duo) s.duo = s.duo.filter((i) => i !== p.i); if (s.foc) s.foc = s.foc.filter((i) => i !== p.i); if (s.cap === p.i) s.cap = (s.sq.slice().sort((a, b) => b.r - a.r)[0] || {}).i || 0; if (s.au) auto(s); else heal(s); }
   function sell(s, id, n = 0) { const p = by(s, id); if (!p || !canSell(s, p)) return null; const [to, v] = sellTo(s, p)[n]; s.bud += v; paid(s, to, v); gone(s, p, to); earn(s, v); return { $: v, to }; }
   // заявки на наших игроков: s.bid — первая, s.bq — остальные (всего до четырёх); живут пять туров
   const bids = (s) => (s.bid ? [s.bid, ...(s.bq || [])] : []), setBids = (s, L) => { s.bid = L[0] || null; s.bq = L.slice(1); }, tidy = (s) => setBids(s, bids(s).filter((b) => by(s, b.i) && !(s.step - b.n >= 5)));
@@ -838,9 +881,9 @@ const CareerEng = ((D) => {
     arrive(s, R, 1); delete s.d0;
     const m = summary(s); if (m.champ) s.cups.push(['ch', s.season, s.club]); if (m.first) s.cups.push(['c2', s.season, s.club]); if (m.up) s.cnt.pr = (s.cnt.pr || 0) + 1; s.rep = Math.round(m.rep * 10) / 10; s.tru = Math.max(m.tru, m.fired ? 60 : 1); const G = gala(s), ach = check(s), born = []; if (G.top[0] && G.top[0][5]) award(s, 'ps', 0, G.top[0][3]); if (G.sc && G.sc.me) { award(s, 'gb', G.sc.g, G.sc.t); } G.xi.flat().forEach((x) => { if (x[5]) { award(s, 'ts', 0, x[3]); const p = by(s, x[5]); if (p) p.h = cl(p.h + 8, 0, 100); } }); s.rec = s.rec || {}; if (m.top && m.top.g > ((s.rec.top || [0, 0])[1])) s.rec.top = [m.top.t, m.top.g, s.season];
     s.hist.push([s.season, m.p, s.club, s.euro ? s.euro.cup : 0, s.euro ? (s.euro.won ? 5 : (s.euro.v === 2 ? !s.euro.ko : s.euro.g && !s.euro.stage) ? 8 : s.euro.stage) : 0, dv(s), m.up ? 1 : m.down ? -1 : 0]); if (s.hist.length > 15) s.hist.shift();
-    s.bud += m.prize; const left = [], ren = [];
+    if (!job) seasonDo(s); s.bud += m.prize; const left = [], ren = [];
     // контракты: помощник сам продлевает нужных, если хватает денег и игрок не против; остальные уходят бесплатно
-    if (!job) m.exp.sort((a, b) => b.r - a.r).forEach((p) => { if (s.ac !== 0 && s.bud * 0.7 > renewCost(s, p) && renew(s, p.i) > 0) ren.push(p.t); else { left.push(p.t); arch(s, p); if (p.k) s.mv[p.k] = ''; s.sq = s.sq.filter((q) => q !== p); } });
+    if (!job) m.exp.sort((a, b) => b.r - a.r).forEach((p) => { if (s.ac !== 0 && s.bud * 0.7 > renewCost(s, p) && renew(s, p.i) > 0) ren.push(p.t); else { left.push(p.t); arch(s, p); keep9(s, p); if (p.k) s.mv[p.k] = ''; s.sq = s.sq.filter((q) => q !== p); } });
     const TB = yearEnd(s); shuffle(s); s.season++; s.eq = euBuild(s, TB); s.sack = {}; s.wp = null; s.nt = null; s.sp = {}; if (job) s.foc = []; kids(s);
     if (job) s.tg = []; (s.tg || []).forEach((x) => { x.hold = 1; x.md = 0; });
     if (job) { s.sq.forEach((p) => arch(s, p)); enter(s, job); draw(s); check(s); aims(s); s.msg = []; say(s, 'board', `Добро пожаловать в ${job}! Цель на сезон: ${s.goal}-е место или выше.`); return { born, ach, prize: 0, left: [], ren: [] }; }
@@ -935,7 +978,7 @@ const CareerEng = ((D) => {
       if (++T.rd > 2) { natBr(T); if (T.br.includes(s.club)) T.best = 16; else T.out = 1; }
     }
     if (T.out) while (!T.over) natKO(s, null, r);
-    s.step++; s.last = { k: 'nt', gr: m.gr, e: m.e, id: o.id, home: 1, sc: sc.slice(), res, pen, inc: 0, L: [], grew: [], how: 'sim', goals: goals.slice(0, 8), rt, op, fx: { x: XI, f: s.fm }, st, mins: goalMins(L0, op), dm: (L0 && L0.dm) || null, obj: [], ach: [], up: T.best === 16 && T.rd === 3 && m.gr === 2 ? 1 : 0 };
+    s.step++; s.last = { k: 'nt', gr: m.gr, e: m.e, id: o.id, home: 1, sc: sc.slice(), res, pen, inc: 0, L: [], grew: [], how: 'sim', goals: goals.slice(0, 8), rt, op, fx: { x: XI, f: s.fm, o: fmOf(s, o.id) }, st, mins: goalMins(L0, op), dm: (L0 && L0.dm) || null, obj: [], ach: [], up: T.best === 16 && T.rd === 3 && m.gr === 2 ? 1 : 0 };
     s.live = 0; s.lv = null; if (s.au) auto(s); else heal(s); return s.last;
   }
   const natOk = (n) => (n.T.goal ? n.T.best <= n.T.goal : (n.cnt.w || 0) > 0);
@@ -944,6 +987,6 @@ const CareerEng = ((D) => {
     const n = s.nt; if (!n) return null; const T = n.T, won = T.champ === n.club, ok = !quit && natOk(n), nl = T.k === 'nl'; s.nt = null; s.ntd = s.season; s.ntl = ok ? n.club : ''; s.rep = Math.round((s.rep + (won ? (nl ? 1.5 : 4) : ok ? 1.2 : quit ? -1 : -0.6)) * 10) / 10; if (n.step) coachXp(s, n.step * 2 + (won ? (nl ? 12 : 30) : ok ? 8 : 0));
     if (won) s.cups.push(['n' + T.k, s.season, n.club]); s.nth = [[s.season, T.k, n.club, won ? 1 : T.best, ok ? 1 : 0]].concat(s.nth || []).slice(0, 10); const ks = new Set(n.sq.map((p) => p.k)); if (n.step) s.sq.forEach((p) => { if (p.k && ks.has(p.k)) p.h = cl(p.h + (won ? 15 : 6), 0, 100); }); return { won, ok };
   }
-  return { day, daysLeft, mark9, spread, camp, dayOn, arrive, scene, scene9, sign9, sold9, shut, wayAt, canDeal, held, medic, leaving, dayKind, dayWorld, bench, reserve, bnL, bSwap, bMate, BN, offL, book, minT, barred, chOf, chOn, chGoals, chCheck, challenge, foeMiss, isW, foeAt, moved, repS, repV, wtable, wleague, clubLife, euView, euIds, euOf, euPlan, EN, KF, LF, prog, spotsV, det, off, codes, L9, foeXI, star, foeGoal, DRL, DMAX, DSL, drillOf, drill, drillAuto, NK, RND, natKind, natOffers, natPick, natPow, natStart, natNext, natG, natOk, natEnd, BET, betOpen, bet, betOf, gala, legends, tip, monOf, helper, fast, fore, derby, duel, mark, share, restIn, sub1, tired, rest, FRESH, TIRED, NEWS, UPX, signs, spots, eyes, known, spying, fork, spy, deal, deals, busy, clubAsk, clubTalk, WISH, wish, extra, words, persuade, shortlist, needs, upTell, date, windows, now, agenda, pieceK, takers, scorer, bLv, dvOf, dv, tier, league, own, pw, TRY, tryCost, canTry, tryout, kidsAt, CRS, crsLeft, canCrs, crsCost, course, dream, shine, bids, front, mayGo, kids, potW, fits, lcDraw, gTable, gPlace, LCST, BRK, LINE, answerP, SK, sk, coachNeed, learn, train2, left: left_, agent, offer, loan, loanFee, canLoan, loaned, buyout, buyoutCost, canLend, lend, recall, sellTo, haggle, UPM, room, wid, fix, say, sub, talk, TALKS, chat, renew, renewCost, renewYears, takeYouth, youthCost, scorers, calendar, AIMS, AIMSH, CUPST, fav, out, sn, potOf, usual, W, setWorld, create, next, opp, live, tick, finish, power, auto, heal, swap, setForm, slots, by, eff, table, place, pts, open, mid, tours, clubs, lgOf, rank, search, scout, ask, wants, reach, buy, sell, sellPrice, canSell, valM, valW, nowR, ageOf, clubOf, keysOf, reply, UP, upCost, upgrade, answer, evMoney, done, summary, offers, nextSeason, tacK, BEATS, TAC, FORMS, EURO, STAGES, euroFor, goalOf, startBud, income, inc, strength, pairs, ACH, nice, model, MAX, hash };
+  return { fmOf, formFit, gone, rows9, codesF: (f) => FM9[f].split(' '), trend, movers, seasonR, day, daysLeft, mark9, spread, camp, dayOn, arrive, scene, scene9, sign9, sold9, shut, wayAt, canDeal, held, medic, leaving, dayKind, dayWorld, bench, reserve, bnL, bSwap, bMate, BN, offL, book, minT, barred, chOf, chOn, chGoals, chCheck, challenge, foeMiss, isW, foeAt, moved, repS, repV, wtable, wleague, clubLife, euView, euIds, euOf, euPlan, EN, KF, LF, prog, spotsV, det, off, codes, L9, foeXI, star, foeGoal, DRL, DMAX, DSL, drillOf, drill, drillAuto, NK, RND, natKind, natOffers, natPick, natPow, natStart, natNext, natG, natOk, natEnd, BET, betOpen, bet, betOf, gala, legends, tip, monOf, helper, fast, fore, derby, duel, mark, share, restIn, sub1, tired, rest, FRESH, TIRED, NEWS, UPX, signs, spots, eyes, known, spying, fork, spy, deal, deals, busy, clubAsk, clubTalk, WISH, wish, extra, words, persuade, shortlist, needs, upTell, date, windows, now, agenda, pieceK, takers, scorer, bLv, dvOf, dv, tier, league, own, pw, TRY, tryCost, canTry, tryout, kidsAt, CRS, crsLeft, canCrs, crsCost, course, dream, shine, bids, front, mayGo, kids, potW, fits, lcDraw, gTable, gPlace, LCST, BRK, LINE, answerP, SK, sk, coachNeed, learn, train2, left: left_, agent, offer, loan, loanFee, canLoan, loaned, buyout, buyoutCost, canLend, lend, recall, sellTo, haggle, UPM, room, wid, fix, say, sub, talk, TALKS, chat, renew, renewCost, renewYears, takeYouth, youthCost, scorers, calendar, AIMS, AIMSH, CUPST, fav, out, sn, potOf, usual, W, setWorld, create, next, opp, live, tick, finish, power, auto, heal, swap, setForm, slots, by, eff, table, place, pts, open, mid, tours, clubs, lgOf, rank, search, scout, ask, wants, reach, buy, sell, sellPrice, canSell, valM, valW, nowR, ageOf, clubOf, keysOf, reply, UP, upCost, upgrade, answer, evMoney, done, summary, offers, nextSeason, tacK, BEATS, TAC, FORMS, EURO, STAGES, euroFor, goalOf, startBud, income, inc, strength, pairs, ACH, nice, model, MAX, hash };
 })(typeof CAREER !== 'undefined' ? CAREER : require('./careerdata.js'));
 if (typeof module !== 'undefined') module.exports = CareerEng;
