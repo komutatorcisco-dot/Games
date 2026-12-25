@@ -310,10 +310,10 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
     const eu = ['lch', 'le', 'lk'].map((k) => { if (s.euro && s.euro.v !== 2 && s.euro.cup === k) return s.euro.won ? s.club : ''; const V = euView(s, k), F = V.ko[4] && V.ko[4][0]; (V.ko[3] || []).forEach((x) => [x.a, x.b].forEach((c) => { if (c !== s.club) fam(s, c, 2); })); if (F && F.w && F.w !== s.club) fam(s, F.w, k === 'lch' ? 10 : 6); return (F && F.w) || ''; });
     s.wh = [[s.season, ch, eu]].concat(s.wh || []).slice(0, 8); return tb;
   }
-  // тренеры клубов: на старте настоящие (CAREER.COACH), после увольнения приходит свободный или новый. s.cs — кто где теперь, s.cf — кто без работы
+  // тренеры клубов: на старте настоящие (CAREER.COACH), после увольнения приходит свободный или новый. s.coN — кто где теперь, s.cf — кто без работы
   const newCo = (s, c, n) => { const [A, B] = D.NAMES[(W.C.get(c) || {}).lg] || D.NAMES.epl, h = (x) => hash(`${s.seed}:${c}:${n}:${x}`); return `${A[h('т1') % A.length]} ${B[h('т2') % B.length]}`; };
-  const coachOf = (s, c) => (s.cs && s.cs[c]) || (D.COACH || {})[c] || newCo(s, c, 0);
-  function hire(s, c, fire = 1) { const was = coachOf(s, c), F = s.cf = s.cf || []; let to = ''; if (F.length && rnd(s.seed, s.season, s.step, c, 'co') < 0.6) to = F.splice(hash(c + s.season) % F.length, 1)[0]; if (!to) to = newCo(s, c, `${s.season}.${s.step}`); s.cs = s.cs || {}; s.cs[c] = to; if (fire) { F.push(was); if (F.length > 12) F.shift(); } return to; }
+  const coachOf = (s, c) => (s.coN && s.coN[c]) || (D.COACH || {})[c] || newCo(s, c, 0);
+  function hire(s, c, fire = 1) { const was = coachOf(s, c), F = s.cf = s.cf || []; let to = ''; if (F.length && rnd(s.seed, s.season, s.step, c, 'co') < 0.6) to = F.splice(hash(c + s.season) % F.length, 1)[0]; if (!to) to = newCo(s, c, `${s.season}.${s.step}`); s.coN = s.coN || {}; s.coN[c] = to; if (fire) { F.push(was); if (F.length > 12) F.shift(); } return to; }
   // увольнения: клуб играет хуже, чем должен, — приходит новый тренер
   const SACK = [0.3, 0.5, 0.7];
   function sacks(s, r) {
@@ -890,7 +890,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
     if (!job) m.exp.sort((a, b) => b.r - a.r).forEach((p) => { if (s.ac !== 0 && s.bud * 0.7 > renewCost(s, p) && renew(s, p.i) > 0) ren.push(p.t); else { left.push(p.t); arch(s, p); keep9(s, p); if (p.k) s.mv[p.k] = ''; s.sq = s.sq.filter((q) => q !== p); } });
     const TB = yearEnd(s); shuffle(s); s.season++; s.eq = euBuild(s, TB); s.sack = {}; s.wp = null; s.nt = null; s.sp = {}; if (job) s.foc = []; kids(s);
     if (job) s.tg = []; (s.tg || []).forEach((x) => { x.hold = 1; x.md = 0; });
-    if (job) { s.sq.forEach((p) => arch(s, p)); hire(s, s.club, 0); if (s.cs) delete s.cs[job]; enter(s, job); draw(s); check(s); aims(s); s.msg = []; say(s, 'board', `Добро пожаловать в ${job}! Цель на сезон: ${s.goal}-е место или выше.`); return { born, ach, prize: 0, left: [], ren: [] }; }
+    if (job) { s.sq.forEach((p) => arch(s, p)); hire(s, s.club, 0); if (s.coN) delete s.coN[job]; enter(s, job); draw(s); check(s); aims(s); s.msg = []; say(s, 'board', `Добро пожаловать в ${job}! Цель на сезон: ${s.goal}-е место или выше.`); return { born, ach, prize: 0, left: [], ren: [] }; }
     s.sq.filter((p) => p.ln).forEach((p) => { if (p.k) { if (p.from && (W.P.get(p.k) || {}).c === p.from) delete s.mv[p.k]; else s.mv[p.k] = p.from || ''; } }); s.sq.filter((p) => p.lo).forEach((p) => { p.lo = 0; say(s, 'kid', `${sn(p.t)} вернулся из аренды${p.r > p.lf ? ` и вырос с ${p.lf} до ${p.r}` : ''}.`, p.i); }); s.sq = s.sq.filter((p) => { const off = p.ln || year(s) - p.y > (p.p === 'GK' ? 40 : 37); if (off) arch(s, p); return !off; });
     s.sq.forEach((p) => { const a = year(s) - p.y - (p.p === 'GK' ? 3 : 0); p.vf = Math.round((1 + (shine(p) - 1) * 0.6) * 100) / 100; p.f = 100; p.g = 0; p.a = 0; p.gm = 0; p.rs = 0; p.lr = 0; p.h = cl(Math.round((p.h + 70) / 2), 0, 100); if (a > 33) p.r -= 2; else if (a > 30) p.r -= 1; if (a > 24) p.pt = Math.min(p.pt, Math.max(p.r, p.pt - 1)); });
     const weak = () => ORDER.map((l) => [l, s.sq.filter((q) => q.p === l).length / need[l]]).sort((x, y) => x[1] - y[1])[0][0];
