@@ -33,7 +33,7 @@ const Eco = (() => {
   async function sync() {
     const r = await post('state');
     if (!r || !r.ok) { srv = false; return false; }
-    srv = true; apply(r);
+    srv = true; apply(r); if (typeof StarShop !== 'undefined') StarShop.flush();
     if ((Store.d.admin || !r.catalog) && typeof Cards !== 'undefined') uploadCatalog(r).catch(() => {}); // пустой каталог может залить любой (первый вход)
     if (typeof App !== 'undefined') App.refresh();
     if (typeof FCM !== 'undefined' && FCM.refresh) FCM.refresh();
@@ -85,6 +85,7 @@ const Eco = (() => {
       apply(r && r.ok ? r : await post('state')); }); return ok; };
     // цены и состав паков — из ECON
     if (typeof StarShop !== 'undefined') [...StarShop.COIN_PACKS, ...StarShop.ITEMS].forEach((x) => { const P = ECON.packs.find((p) => p.lv === x.level); if (P && x.coins) x.coins = P.price * (x.count || 1); });
+    if (typeof StarShop !== 'undefined') StarShop.setCoins(ECON.shop.coins.coins);
     // в сезоне 1 легенды и «Джексон» из паков не выпадают — их слоты дают золото; описание без обещаний легенд
     if (typeof StarShop !== 'undefined') { const SUB = { legend: '15 карт · минимум 4 золотых', jack: '30 карт · минимум 9 золотых' }; StarShop.ITEMS.forEach((x) => { if (SUB[x.id]) x.sub = SUB[x.id]; }); }
   }

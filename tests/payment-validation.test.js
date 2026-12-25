@@ -13,4 +13,6 @@ assert.equal(ctx.validate(payment({item:'pass',uid:42,season:1},100),42),true);
 assert.equal(ctx.validate(payment({stars:50},50),42),true);
 assert.equal(ctx.validate(payment({stars:1},1),42),false);
 assert.equal(ctx.validate({invoice_payload:'invalid'},42),false);
+assert.equal(ctx.validate(payment({...payload,item:'start'},29),42),true);
+assert.equal(ctx.validate(payment({...payload,item:'start'},1),42),false);
 console.log('Payment validation: owner, price, currency, item and purchase id checked');

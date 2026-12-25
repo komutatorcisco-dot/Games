@@ -205,5 +205,15 @@ const total = () => sql.prepare('SELECT SUM(coins) AS s FROM eco_wallet').get().
   assert.equal((await call(95, { act: 'a_tro', tro: 99999 })).tro, 15000, 'трофеи — до 15 000');
   assert.equal((await call(96, { act: 'a_tro', tro: 500 })).ok, false);
   assert.equal((await call(95, { act: 'state' })).admin, true);
+  // ---- покупки за звёзды: только оплаченные, один раз, без дневных потолков ----
+  const buy = (u, item, n) => call(u, { act: 'buy', item, n: String(n) }), rec = (u, item, n) => sql.prepare('INSERT INTO purchases (id, item, season, stars, ts) VALUES (?, ?, ?, 1, 1)').run(u, item, n);
+  await call(97, { act: 'state' }); const c97 = coins(97);
+  assert.equal((await buy(97, 'coins', 5001)).error, 'not paid', 'без оплаты — ничего'); assert.equal((await buy(97, 'coins', 'adm5')).error, 'not paid', 'не админ бесплатно не берёт');
+  rec(97, 'coins', 5001); rec(97, 'coins', 5002); assert.equal((await buy(98, 'coins', 5001)).error, 'not paid', 'чужая оплата не подходит');
+  await buy(97, 'coins', 5001); assert.equal((await buy(97, 'coins', 5001)).dup, true); await buy(97, 'coins', 5002);
+  assert.equal(coins(97), c97 + 2 * T.ECON.shop.coins.coins, 'две покупки целиком, повтор не начисляется');
+  rec(97, 'start', 5003); rec(97, 'start', 5004); const kit = await buy(97, 'start', 5003); assert.ok(kit.ok); assert.equal(kit.keys.length, 15); assert.equal(kit.got, 3000);
+  assert.equal((await buy(97, 'start', 5004)).dup, true, 'набор новичка — один раз'); assert.equal((await buy(97, 'toString', 1)).error, 'bad purchase');
+  rec(97, 'epic3', 5005); assert.equal((await buy(97, 'epic3', 5005)).keys.length, 24); assert.ok((await buy(95, 'jack', 'adm7')).ok, 'админ теста — бесплатно');
   console.log('Экономика и рынок: паки, быстрая продажа, рамки цен, ставки, выкуп, гонка, налог, возвраты, аукцион, боты, вайп — ок');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

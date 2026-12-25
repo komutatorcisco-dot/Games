@@ -3,11 +3,15 @@
 'use strict';
 
 const StarShop = (() => {
+  // новая экономика (проверочный сервер) — из ECON.shop, прежняя — 7000 (по слову пользователя, 25.12)
+  let COINS = 7000;
+  const setCoins = (n) => { COINS = n; ITEMS.find((x) => x.id === 'coins').name = `${n / 1000} 000 монет`; }; // зовёт Eco.hook
   const ITEMS = [
     { id: 'legend', stars: 39, coins: 7500, level: 3, count: 1, name: 'Легендарный пак', sub: '15 карт · минимум 1 легенда и 3 золотых', art: () => PackOpen.art(3, 'rs') },
     { id: 'epic3', stars: 49, coins: 6000, level: 2, count: 3, name: '3 эпических пака', sub: '24 карты · минимум 6 золотых', art: () => PackOpen.art(2, 'rs') },
     { id: 'jack', stars: 99, coins: 20000, level: 4, count: 1, name: 'Пак «ДЖЕКСОН!!»', sub: '30 карт · минимум 1 «Джексон», 2 легенды и 6 золотых', art: () => PackOpen.art(4, 'rs') },
-    { id: 'coins', stars: 49, name: '2000 монет', sub: 'Сразу на счёт', art: () => '<span class="rs-coins"><i class="coin"></i><i class="coin"></i><i class="coin"></i></span>' },
+    { id: 'start', stars: 29, level: 3, count: 1, once: true, bonus: 3000, name: 'Набор новичка', sub: 'Легендарный пак и 3000 монет, один раз', art: () => PackOpen.art(3, 'rs') },
+    { id: 'coins', stars: 49, name: '7 000 монет', sub: 'Сразу на счёт', art: () => '<span class="rs-coins"><i class="coin"></i><i class="coin"></i><i class="coin"></i></span>' },
   ];
   const COIN_PACKS = [
     { id: 'basic', coins: 400, level: 0, count: 1, name: 'Обычный пак', sub: '3 случайные карты', art: () => PackOpen.art(0, 'rs') },
@@ -60,12 +64,26 @@ const StarShop = (() => {
   }
   const SKINS = ['brawl', 'ut', 'fcm', 'ef', 'kit', 'cyber'];
   const paid = () => Store.d.paid || (Store.d.paid = []);
+  const has = (item) => paid().some((k) => k.startsWith(item + ':'));
+  // новая экономика: покупку выдаёт сервер (проверяет оплату, без дневных потолков); сервер ещё не ответил — выдадим после входа
+  const busy = new Set(), later = [];
+  async function serverGrant(item, n, key) {
+    if (busy.has(key)) return; busy.add(key);
+    const r = await Eco.post('buy', { item, n: String(n) }); busy.delete(key);
+    if (!r || (!r.ok && !r.dup)) { toast(r && r.error === 'not paid' ? 'Платёж ещё обрабатывается' : 'Нет связи. Покупка придёт при следующем входе'); return; }
+    paid().push(key); if (typeof r.coins === 'number') Eco.apply(r); Store.save(); if (!r.ok) return;
+    const x = ITEMS.find((y) => y.id === item), done = () => { Coins.render(); Rewards.refresh(); if (typeof FCM !== 'undefined') FCM.refresh(); if (r.got) toast(`+${Eco.fmt(r.got)} монет`); };
+    if (r.keys && r.keys.length) { const res = Cards.add(r.keys, { server: true }); PackOpen.reveal(res, done, { pack: x.level, name: x.name }); } else { Sound.play('coin'); done(); }
+  }
+  function flush() { later.splice(0).forEach(([i, n]) => grant(i, n)); }
   // выдать покупку (один раз на номер n)
   function grant(item, n) {
     const key = `${item}:${n}`; if (paid().includes(key)) return false;
+    if (!item.startsWith('skin:') && ITEMS.some((x) => x.id === item) && typeof Eco !== 'undefined' && Eco.stage() && Board.ready()) { if (Eco.on()) serverGrant(item, n, key); else later.push([item, n]); return true; }
     const pack = ITEMS.find(x => x.id === item && x.level !== undefined);
-    if (pack) showCards(keysFor(pack), () => paid().push(key), pack);
-    else if (item === 'coins') { paid().push(key); Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(2000); }
+    if (pack && pack.once && has(item)) return false;
+    if (pack) showCards(keysFor(pack), () => { paid().push(key); if (pack.bonus) Store.d.coins += pack.bonus; }, pack);
+    else if (item === 'coins') { paid().push(key); Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(COINS / Eco.K()); }
     else if (item.startsWith('skin:') && SKINS.includes(item.slice(5))) { paid().push(key); Skins.grant(item.slice(5)); Store.save(); toast('Скин включён — сменить можно в Магазине → Скины'); }
     else return false;
     return true;
@@ -81,6 +99,7 @@ const StarShop = (() => {
     if (!(base && TG && TG.openInvoice && TG.initData)) { toast('Покупки работают в Telegram через бота @JacksonGamesbot'); return; }
     try {
       const r = await fetch(`${base}/invoice?item=${encodeURIComponent(item)}&initData=${encodeURIComponent(TG.initData)}`).then((x) => x.json());
+      if (r.error === 'already') { toast('Этот набор уже куплен'); return; }
       if (!r.ok) throw new Error(r.error || 'invoice');
       TG.openInvoice(r.link, async (status) => {
         if (status === 'paid') {
@@ -101,7 +120,7 @@ const StarShop = (() => {
     return `<h4 class="ss-h">За монеты</h4>
       <div class="ss-grid">${COIN_PACKS.map(x => `<div class="ss-c"><span class="ss-art">${x.art()}</span><b>${x.name}</b><small>${x.sub}</small><button class="btn gold" data-coinpack="${x.id}">${x.coins} монет</button><details><summary>Шансы</summary><small>${odds(x)}</small></details></div>`).join('')}</div>
       <h4 class="ss-h">За звёзды Telegram</h4>
-      <div class="ss-grid">${ITEMS.map((x) => `<button class="ss-c" data-ss="${x.id}"><span class="ss-art">${x.art()}</span><b>${x.name}</b><small>${x.sub}</small><em>${free() ? '0 ⭐ · админ' : `${x.stars} ⭐`}</em></button>`).join('')}</div>
+      <div class="ss-grid">${ITEMS.filter((x) => !(x.once && has(x.id))).map((x) => `<button class="ss-c" data-ss="${x.id}"><span class="ss-art">${x.art()}</span><b>${x.name}</b><small>${x.sub}</small><em>${free() ? '0 ⭐ · админ' : `${x.stars} ⭐`}</em></button>`).join('')}</div>
       <p class="sk-p">Для одинаковых паков за монеты и ⭐ состав и шансы одинаковые. Повторы возможны. Шансы указаны в разделе выше.</p>`;
   }
   function skinsHtml() {
@@ -115,5 +134,5 @@ const StarShop = (() => {
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-ss]'); if (b) { Sound.play('tap'); buy(b.dataset.ss); } });
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-coinpack]'); if (b) buyCoins(b.dataset.coinpack); });
   document.addEventListener('ss-buy', (e) => buy(e.detail));
-  return { COIN_PACKS, odds, open, buyCoinsNow, free, packsHtml, skinsHtml, sync, grant, ITEMS };
+  return { COIN_PACKS, odds, open, buyCoinsNow, free, packsHtml, skinsHtml, sync, flush, setCoins, has, grant, ITEMS };
 })();

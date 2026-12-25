@@ -62,10 +62,10 @@ const Division = (() => {
     return opp || botOpp(i, me.r);
   }
   const mine = (me) => ({ form: me.form, sys: me.sys, xi: me.xi, name: (Store.d.user || {}).nick || 'Ты', emo: (Store.d.user || {}).emoji || '⚽' });
-  const done = (score) => { result(score); if (typeof FCM !== 'undefined') FCM.open('div'); };
+  const done = (score, quit) => { result(score, quit); if (typeof FCM !== 'undefined') FCM.open('div'); };
   function match(me, opp, seed, rec) { // против компьютера; можно выйти и доиграть
     const s = S(); s.live = Date.now(); s.lastOpp = opp.uid || 0; s.m11 = { me, opp, seed, rec: rec || null, i: idx() }; Store.save();
-    const ok = Match11.open({ me: 0, T: [me, { ...opp.team, name: opp.nick, emo: opp.emo }], seed, level: LV[diff(idx())], rec, save: (r) => { if (s.m11) { s.m11.rec = r; s.live = Date.now(); Store.save(true); } }, leave: () => { Store.save(); }, end: (r) => { s.m11 = null; done(r.score); } });
+    const ok = Match11.open({ me: 0, T: [me, { ...opp.team, name: opp.nick, emo: opp.emo }], seed, level: LV[diff(idx())], rec, save: (r) => { if (s.m11) { s.m11.rec = r; s.live = Date.now(); Store.save(true); } }, leave: () => { Store.save(); }, note, end: (r) => { s.m11 = null; done(r.score); } });
     if (!ok) { s.m11 = null; s.live = 0; Store.save(); }
   }
   let vs = null;
@@ -84,7 +84,7 @@ const Division = (() => {
       hello: () => ({ v: M11.V, form: me.form, sys: me.sys, xi: me.xi }),
       onReady: (L) => { const d = L.op.data || {}; if (d.v !== M11.V || !Match11.valid(d)) { L.close(); return offline(V, me, T); }
         const s = S(), op = { form: d.form, sys: d.sys === 'classic' ? 'classic' : 'new', xi: d.xi, name: L.op.nick, emo: L.op.emo }; s.live = Date.now(); Store.save(); vs = null; V.remove();
-        const ok = Match11.open({ me: L.host ? 0 : 1, T: L.host ? [T, op] : [op, T], seed: L.seed, level: LV[diff(idx())], link: L, leave: () => { s.live = Date.now(); done([0, 3]); }, end: (r) => { s.live = Date.now(); done(r.score); } }); if (!ok) { s.live = 0; L.close(); } } });
+        const ok = Match11.open({ me: L.host ? 0 : 1, T: L.host ? [T, op] : [op, T], seed: L.seed, level: LV[diff(idx())], link: L, leave: () => { s.live = Date.now(); done([0, 3], true); }, note, end: (r) => { s.live = Date.now(); done(r.score); } }); if (!ok) { s.live = 0; L.close(); } } });
   }
   // экран «Соперник найден»: по три лучших карточки, отсчёт — и матч
   async function offline(V, me, T) {
@@ -99,17 +99,23 @@ const Division = (() => {
     V.tm = setInterval(() => { n--; const el = V.querySelector('.dvs-cd'); if (el) { el.textContent = n > 0 ? n : '⚽'; el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); } if (n <= 0) go(); }, 1000);
     V.onclick = (e) => { const b = e.target.closest('[data-dvs]'); if (!b) return; Sound.play('tap'); if (b.dataset.dvs === 'go') go(); else if (b.dataset.dvs === 'x') shut(); else { S().lastOpp = opp.uid || 0; clearInterval(V.tm); V.onclick = null; offline(V, me, T); } };
   }
+  // монеты за матч (25.12): победа, ничья, поражение — в ECON.earn.match; первые perDay матчей в день, за сдачу онлайн — ничего
+  const today = () => { const s = S(), d = Day.key(); if (!s.cn || s.cn.d !== d) s.cn = { d, n: 0 }; return s.cn; };
+  const outcome = (score) => (score[0] > score[1] ? 'win' : score[0] === score[1] ? 'draw' : 'loss');
+  const pay = (score) => (today().n < ECON.earn.match.perDay ? ECON.earn.match[outcome(score)] / ECON.earn.k * Eco.K() : 0);
+  const note = (score) => { const c = pay(score), M = ECON.earn.match.perDay; return c ? `+${Eco.fmt(c)} монет · матч ${today().n + 1} из ${M} сегодня` : `Монеты за ${M} матчей сегодня уже получены`; };
   // результат матча дивизиона
-  function result(score) {
+  function result(score, quit) {
     const s = S(); if (!s.live || Date.now() - s.live > 30 * 60e3) { s.live = 0; return false; }
     s.live = 0;
-    const res = score[0] > score[1] ? 'win' : score[0] === score[1] ? 'draw' : 'loss';
+    const res = outcome(score), got = quit ? 0 : pay(score);
     const i0 = idx(), p0 = s.pts, floor = START[i0];
     s.pts = Math.max(floor, s.pts + PTS[res]);
     if (res === 'win') s.w++; else if (res === 'draw') s.dr++; else s.l++;
     const i1 = idx(); s.best = Math.max(s.best, i1); week(); s.wbest = Math.max(s.wbest, i1);
     const t = tro(res, i0);
-    s.last = { res, score, dp: s.pts - p0, tro: t, up: i1 > i0, i: i1, at: Date.now() };
+    if (got) { today().n++; Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(Math.round(got / Eco.K()), 'match'); }
+    s.last = { res, score, coins: got, dp: s.pts - p0, tro: t, up: i1 > i0, i: i1, at: Date.now() };
     if (i1 > i0 && typeof Notify !== 'undefined') setTimeout(() => Notify.division(name(i1)), 1500);
     Store.save();
     if (typeof Rewards !== 'undefined') safe('rewards', () => Rewards.onEnd(res === 'win', 'div:match', t));

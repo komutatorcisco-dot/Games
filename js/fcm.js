@@ -180,7 +180,7 @@ const FCM = (() => {
         ${k === i ? `<span class="dr-b">${dvBadge(k, true)}</span>` : `<img class="dr-i" src="${dvImg(k)}" alt="" loading="lazy">`}
         <b>${k >= 9 ? 'Элита' : 'Дивизион ' + D.num(k)}</b><em><img src="img/packs/angry-160.webp?v=a2" alt="">×${w[0]}</em></div>`; }).join('');
     return `<div class="dv2">
-      ${L ? `<div class="dv-res ${L.res}"><b>${L.res === 'win' ? 'Победа' : L.res === 'draw' ? 'Ничья' : 'Поражение'} ${L.score[0]}:${L.score[1]}</b><span>${L.dp >= 0 ? '+' : ''}${L.dp} очков${L.tro ? ` · +${L.tro} ${cup}` : ''}${L.up ? ' · <u>Новый дивизион!</u>' : ''}</span></div>` : ''}
+      ${L ? `<div class="dv-res ${L.res}"><b>${L.res === 'win' ? 'Победа' : L.res === 'draw' ? 'Ничья' : 'Поражение'} ${L.score[0]}:${L.score[1]}</b><span>${L.dp >= 0 ? '+' : ''}${L.dp} очков${L.coins ? ` · +${L.coins} монет` : ''}${L.tro ? ` · +${L.tro} ${cup}` : ''}${L.up ? ' · <u>Новый дивизион!</u>' : ''}</span></div>` : ''}
       <div class="dr-road"><i class="dr-line"><u style="width:${Math.round(100 * i / 9)}%"></u></i>${road}</div>
       <div class="dv2-b">
         <div class="dv2-p"><b>${esc(D.name(i))}</b><span class="fm-bar"><i style="width:${pct}%"></i></span><em>${nx ? `${s.pts} / ${nx}` : `${s.pts}`}</em></div>
@@ -693,7 +693,7 @@ const FCM = (() => {
   function packList() {
     const out = [], by = {};
     StarShop.COIN_PACKS.forEach((x) => { by[x.id] = { ...x }; out.push(by[x.id]); });
-    StarShop.ITEMS.filter((x) => x.level !== undefined).forEach((x) => { if (by[x.id]) by[x.id].stars = x.stars; else { by[x.id] = { ...x }; out.push(by[x.id]); } });
+    StarShop.ITEMS.filter((x) => x.level !== undefined && !x.once).forEach((x) => { if (by[x.id]) by[x.id].stars = x.stars; else { by[x.id] = { ...x }; out.push(by[x.id]); } });
     return out;
   }
   // легенды и «Джексон» в сезоне 1 из паков не выпадают — их слот даёт золото (как Cards.draw)
@@ -721,8 +721,9 @@ const FCM = (() => {
       ${balls().filter((x) => x[2]).map(([a, t, n, im]) => `<button class="sh-day hot" data-act="${a}"><img src="img/packs/${im}" alt=""><span><b>${t}</b><small>${n > 1 ? `Ждут открытия: ${n}` : 'Ждёт открытия'}</small></span><em>Открыть</em></button>`).join('')}
       <button class="sh-day ${day ? 'hot' : ''}" data-act="wheel"><img src="img/packs/fp0-360.webp?v=f1" alt=""><span><b>Пак дня</b><small>${day ? 'Бесплатно, раз в день' : 'Новый пак завтра'}</small></span><em>${day ? 'Забрать' : 'Завтра'}</em></button>
       ${jack ? `<button class="sh-top" data-fm-pk="jack"><i class="fm-st-rays"></i><img src="img/packs/fp4-360.webp?v=f1" alt="" draggable="false"><span><b>${esc(jack.name)}</b><small>${esc(own(jack)[0])} карт: ${esc(own(jack)[1].replace(/^минимум /, 'точно '))}</small><span class="fm-pk-p">${price(jack)}</span></span></button>` : ''}
+      ${StarShop.has('start') ? '' : `<button class="sh-day hot st" data-ss="start"><img src="img/packs/fp3-360.webp?v=f1" alt=""><span><b>Набор новичка</b><small>Легендарный пак и 3000 монет. Только один раз</small></span><em>${StarShop.free() ? 0 : 29} ⭐</em></button>`}
       <div class="sh-g">${list.filter((x) => x.id !== 'jack').map(tile).join('')}
-        ${coins ? `<button class="sh-p coins" data-ss="coins"><span class="sh-im">${coins.art()}</span><b>${esc(coins.name)}</b><small>Сразу на счёт</small><span class="fm-pk-p"><span class="fm-pr s">${coins.stars} ⭐</span></span></button>` : ''}</div></div>`;
+        ${coins ? `<button class="sh-p cset" data-ss="coins"><span class="sh-im">${coins.art()}</span><b>${esc(coins.name)}</b><small>Сразу на счёт</small><span class="fm-pk-p"><span class="fm-pr s">${coins.stars} ⭐</span></span></button>` : ''}</div></div>`;
   }
   // окно пака: пак крупно, что внутри, шансы, кнопки цены
   // профиль и настройки в новом виде (вместо старого экрана «Профиль»): ник, трофеи, коллекция, звук, история, «Начать заново»

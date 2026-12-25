@@ -579,10 +579,12 @@ const ECON = {
     k: 10,                     // все прежние награды ×10 (прежняя шкала 20–100 монет за игру → 200–1000)
     full: 4000, half: 8000,    // повторяемые игры: 4000 в день полностью, до 8000 — вполовину
     // потолки по источникам (в день, после ×k): защита от накрутки одной игрой и от подделанных клиентом наград
-    cap: { game: 12000, match: 9000, daily: 6000, login: 1000, quest: 6000, pass: 15000, event: 10000, dup: 8000, club: 2000, other: 4000 },
-    // матчи и главы — серверная таблица (за один матч / главу)
-    match: { win: 900, draw: 400, loss: 200, online: 1.5 },
+    cap: { game: 12000, match: 10000, daily: 6000, login: 1000, quest: 6000, pass: 15000, event: 10000, dup: 8000, club: 2000, other: 4000 },
+    // матч дивизиона (25.12, по слову пользователя): монеты сразу после матча, первые perDay матчей в день
+    match: { win: 1000, draw: 400, loss: 200, perDay: 10 },
   },
+  // ---- покупки за звёзды: что выдаёт сервер (act buy) по записи об оплате: [пак, сколько], монеты; once — один раз на аккаунт ----
+  shop: { legend: { pack: 'legend', n: 1 }, epic3: { pack: 'epic', n: 3 }, jack: { pack: 'jack', n: 1 }, coins: { coins: 20000 }, start: { pack: 'legend', n: 1, coins: 3000, once: true } },
   // награды, которые выдаёт игра (пропуск, события, испытания): паков-наград в день по уровню 0…4 и карточек в день
   rewardPacks: [10, 6, 4, 2, 1],
   rewardCards: { low: 40, gold: 8 },
@@ -885,6 +887,27 @@ async function ecoPack(db, uid, body) {
     if (!r[1].meta.changes) return { ok: false, error: 'not enough coins', ...(await ecoState(db, uid, true)) };
   } catch (e) { return { ok: false, dup: true, ...(await ecoState(db, uid, true)) }; }
   return { ok: true, keys: cards.map((c) => c.key), ...(await ecoState(db, uid, true)) };
+}
+// ---- покупка за звёзды: выдаётся только по записи об оплате (purchases), один раз на покупку и без дневных потолков.
+// Админ проверочного сервера берёт бесплатно (без записи) — /eco на рабочем сервере выключен
+async function ecoBuy(db, uid, body, admin) {
+  const item = String(body.item || ''), n = String(body.n || ''), X = Object.prototype.hasOwnProperty.call(ECON.shop, item) ? ECON.shop[item] : null, now = Date.now();
+  if (!X || !/^(adm)?\d{1,17}$/.test(n)) return { ok: false, error: 'bad purchase' };
+  if (n.startsWith('adm') ? !admin : !(await db.prepare('SELECT 1 FROM purchases WHERE id = ? AND item = ? AND season = ?').bind(uid, item, Number(n)).first())) return { ok: false, error: 'not paid' };
+  const P = X.pack ? ECON.packs.find((x) => x.id === X.pack) : null, cat = P ? await ecoCat(db) : null; if (P && !cat.n) return { ok: false, error: 'no catalog' };
+  const cards = P ? Array.from({ length: X.n }, () => ecoRoll(cat, P)).flat() : [];
+  await ecoWallet(db, uid);
+  try {
+    await db.batch([
+      db.prepare('INSERT INTO eco_once (uid, k, ts) VALUES (?, ?, ?)').bind(uid, X.once ? 'buy:' + item : `buy:${item}:${n}`, now),
+      ...(X.coins ? [db.prepare('UPDATE eco_wallet SET coins = coins + ?, ts = ? WHERE uid = ?').bind(X.coins, now, uid), db.prepare("INSERT INTO eco_led (uid, ts, kind, src, coins, ref) VALUES (?, ?, 'buy', ?, ?, ?)").bind(uid, now, 'stars:' + item, X.coins, n)] : []),
+      ...cards.flatMap((c) => [
+        db.prepare('INSERT INTO eco_cards (uid, key, n) VALUES (?, ?, 1) ON CONFLICT(uid, key) DO UPDATE SET n = n + 1').bind(uid, c.key),
+        db.prepare("INSERT INTO eco_led (uid, ts, kind, src, card, ref) VALUES (?, ?, 'card', ?, ?, ?)").bind(uid, now, 'stars:' + item, c.key, P.name),
+      ]),
+    ]);
+  } catch (e) { return { ok: false, dup: true, ...(await ecoState(db, uid, true)) }; }
+  return { ok: true, keys: cards.map((c) => c.key), got: X.coins || 0, ...(await ecoState(db, uid, true)) };
 }
 // ---- быстрая продажа: фиксированная цена Price.qs, всегда ниже низа рамки рынка ----
 async function ecoQuick(db, uid, body) {
@@ -1249,6 +1272,7 @@ async function eco(env, user, body) {
     case 'rpack': return ecoRewardPack(db, uid, body);
     case 'consume': return ecoConsume(db, uid, body);
     case 'pack': return ecoPack(db, uid, body);
+    case 'buy': return ecoBuy(db, uid, body, await admin());
     case 'quick': return ecoQuick(db, uid, body);
     case 'lime': return ecoLime(db, uid, body);
     case 'upgrade': return ecoUpgrade(db, uid, body);
@@ -2273,7 +2297,8 @@ function validPayment(payment, uid) {
 const SHOP = {
   legend: { stars: 39, title: 'Легендарный пак', desc: 'Пак с гарантированной легендарной редкостью' },
   epic3: { stars: 49, title: '3 эпических пака', desc: 'Три пака эпической редкости' },
-  coins: { stars: 49, title: '2000 монет', desc: 'Монеты на счёт сразу' },
+  coins: { stars: 49, title: 'Набор монет', desc: 'Монеты на счёт сразу' },
+  start: { stars: 29, title: 'Набор новичка', desc: 'Легендарный пак и 3000 монет, один раз', once: true },
   jack: { stars: 99, title: 'Пак «ДЖЕКСОН!!»', desc: 'Самый редкий пак игры' },
   'skin:brawl': { stars: 29, title: 'Скин «Сочный»', desc: 'Оформление навсегда' },
   'skin:ut': { stars: 29, title: 'Скин «Ultimate»', desc: 'Оформление навсегда' },
@@ -2412,6 +2437,7 @@ async function route(request, env) {
     const user = await verifyInit(url.searchParams.get('initData'), botToken(env));
     if (!user) return json({ ok: false, error: 'unauthorized' }, 401);
     const item = url.searchParams.get('item'), it = SHOP[item], n = Date.now() * 1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 1000;
+    if (it.once && env.DB) { await schema(env.DB); if (await env.DB.prepare('SELECT 1 FROM purchases WHERE id = ? AND item = ?').bind(user.id, item).first()) return json({ ok: false, error: 'already' }); }
     const r = await tg(env, 'createInvoiceLink', {
       title: it.title, description: it.desc, payload: JSON.stringify({ item, n, uid: user.id }),
       currency: 'XTR', prices: [{ label: it.title, amount: it.stars }],
@@ -2454,7 +2480,9 @@ async function route(request, env) {
           if (!env.DB) ok = false;
           else {
             await schema(env.DB);
-            const already = await env.DB.prepare('SELECT id FROM purchases WHERE id = ? AND item = ? AND season = ?').bind(q.from.id, order.item, order.item === 'pass' ? order.season : order.n).first();
+            const once = SHOP[order.item] && SHOP[order.item].once; // «один раз»: второй счёт того же набора не оплатить
+            const already = once ? await env.DB.prepare('SELECT id FROM purchases WHERE id = ? AND item = ?').bind(q.from.id, order.item).first()
+              : await env.DB.prepare('SELECT id FROM purchases WHERE id = ? AND item = ? AND season = ?').bind(q.from.id, order.item, order.item === 'pass' ? order.season : order.n).first();
             if (already) ok = false;
           }
         }
