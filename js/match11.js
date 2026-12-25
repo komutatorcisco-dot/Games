@@ -14,7 +14,7 @@ const Match11 = (() => {
   // места схемы драфта → места поля: строки от своих ворот вперёд, в строке слева направо
   function order(form) { const L = XD.FORMATIONS[form].slots.map((s, i) => ({ i, x: s.x, y: s.y })), f = L.slice(1).sort((a, b) => b.y - a.y || a.x - b.x), r = [0]; form.split('-').map(Number).forEach((n) => f.splice(0, n).sort((a, b) => a.x - b.x).forEach((s) => r.push(s.i))); return r; }
   function nums(form) { const u = new Set(); return XD.FORMATIONS[form].slots.map((s) => { let n = (NM[s.pos] || [30]).find((k) => !u.has(k)) || 30; while (u.has(n)) n++; u.add(n); return n; }); }
-  const card = (p) => { try { return (p.key && Cards.get(p.key)) || Cards.all().find((c) => c.name === p.name) || null; } catch (e) { return null; } };
+  const card = (p) => { try { return (p.key && Cards.get(p.key)) || Cards.all().find((c) => c.name === p.name || c.n0 === p.name) || null; } catch (e) { return null; } };
   const photo = (p) => { const c = card(p); if (c && c.faceUrl) return c.faceUrl; const id = (c && c.face) || p.face; return id && /^[\w-]+$/.test(String(id)) ? faceSrc(id) : ''; };
   const face = (s, i, w) => { const p = V.T[s].xi[i]; if (p.u === undefined) p.u = photo(p); return `<span class="cm-fc" style="width:${w}px;height:${w}px">${p.u ? '' : CMode.shirt({ n: V.nm[s][i], t: p.name, p: i ? '' : 'GK' }, w - 6, V.T[s].club)}${p.u ? `<img src="${esc(p.u)}" alt="">` : ''}</span>`; };
   const btn = (a, t, c = '') => `<button class="ck-b ${c}" data-m="${a}">${t}</button>`;

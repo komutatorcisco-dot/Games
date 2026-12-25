@@ -67,6 +67,8 @@ const Cards = (() => {
       if (!c.posFix) c.pos = PlayerPositions.RU[c.positions[0]] || c.pos;
       if (c.icon && !c.st) c.st = legendStats(c.r, c.positions[0]);
     });
+    // имя на экране — по правилам; ключ карточки остаётся старым, иначе пропадут чужие коллекции
+    if (typeof RU_NAMES !== 'undefined') ALL.forEach((c) => { if (!c.icon && RU_NAMES[c.name]) { c.n0 = c.name; c.name = RU_NAMES[c.name]; } });
     BY = Object.fromEntries(ALL.map((c) => [c.key, c]));
     return ALL;
   }

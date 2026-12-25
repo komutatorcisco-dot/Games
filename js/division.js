@@ -90,7 +90,7 @@ const Division = (() => {
   async function offline(V, me, T) {
     if (vs !== V) return; V.innerHTML = '<div class="dvs-find"><i class="dvs-radar"></i><b>Ищем соперника…</b></div>';
     const t0 = Date.now(), opp = await find(me); await new Promise((ok) => setTimeout(ok, Math.max(0, 900 - (Date.now() - t0)))); if (vs !== V) return;
-    const top = (xi) => xi.slice().sort((a, b) => b.r - a.r).map((p) => (p.key && Cards.get(p.key)) || Cards.all().find((c) => c.name === p.name && !c.sbcOnly)).filter(Boolean).slice(0, 3).map((c) => Cards.html(c, { w: 58 })).join('');
+    const top = (xi) => xi.slice().sort((a, b) => b.r - a.r).map((p) => (p.key && Cards.get(p.key)) || Cards.all().find((c) => (c.name === p.name || c.n0 === p.name) && !c.sbcOnly)).filter(Boolean).slice(0, 3).map((c) => Cards.html(c, { w: 58 })).join('');
     const sd = (t, cls, r) => `<div class="dvs-side ${cls}"><span class="dvs-ava">${esc(t.emo || '⚽')}</span><b>${esc(t.name)}</b><em>${t.form} · ${r}</em><div class="dvs-cards">${top(t.xi)}</div></div>`;
     V.innerHTML = `<div class="dvs-box">${sd(T, 'me', me.r)}<div class="dvs-mid"><i>VS</i><small>${esc(name(idx()))}</small><b class="dvs-cd">3</b></div>${sd({ ...opp.team, name: opp.nick || 'Соперник', emo: opp.emo }, 'op', XD.teamRating(opp.team.xi))}</div>
       <div class="dvs-btns"><button class="fm-btn" data-dvs="again">Другой соперник</button><button class="fm-btn gold" data-dvs="go">Играть</button><button class="dvs-x" data-dvs="x" aria-label="Закрыть">✕</button></div>`;

@@ -215,7 +215,7 @@ const XDraft = (() => {
   }
 
   // ---------- карточки ----------
-  const surname = (n) => { const w = n.split(' '); return w.length > 1 ? w.slice(1).join(' ') : n; };
+  const surname = (n0) => { const n = typeof ruName === 'function' ? ruName(n0) : n0, w = n.split(' '); return w.length > 1 ? w.slice(1).join(' ') : n; };
   const rarOf = (r) => (r >= 78 ? 'gold' : r >= 73 ? 'silver' : 'bronze');
   const colOf = (club) => (typeof CLUB_COL !== 'undefined' && CLUB_COL[club]) || ['#3b4f8f', '#141a3a'];
   function faceImg(p) { return p.face ? `<img class="xc-f" src="${(FreshFaces.on() ? FreshFaces.url(p.face, 120) : faceSrc(p.face))}" alt="">` : '<span class="xc-sil"></span>'; }
