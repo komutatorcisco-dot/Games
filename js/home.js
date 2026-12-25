@@ -52,7 +52,7 @@ const Home = (() => {
     const from = cur ? cur.at : 0, pct = nx ? Math.max(0, Math.min(100, ((t - from) / (nx.need - from)) * 100)) : 100;
     const nxIco = nx ? (FEAT[nx.keys[0]] ? Ui.get(FEAT[nx.keys[0]].ui) : icon(catalog().get(nx.keys[0]) || {})) : Ui.get('crown');
     const dly = Store.d.dly || {}, dlyDone = dly.done && dly.day === (typeof Daily !== 'undefined' && Daily.dayKey ? Daily.dayKey() : dly.day);
-    const cards = Release.feature('cards'), pend = (Rewards.S().pending || 0), packReady = cards && typeof Wheel !== 'undefined' && Wheel.ready();
+    const cards = Release.feature('cards'), packReady = cards && typeof Wheel !== 'undefined' && Wheel.ready();
     box.innerHTML = `
       <button class="h2-road" data-act="road">
         <span class="h2-tro">${Art.img('cup1', '', 96)}<b>${t}</b></span>
@@ -69,7 +69,6 @@ const Home = (() => {
         <div class="h2-side r">
           ${cards ? `<button class="h2-sb ${packReady ? 'hot' : 'done'}" data-act="wheel"><span class="h2-sbi art">${Art.img('qpack', '', 96)}</span><b>${packReady ? 'Пак дня' : 'Завтра'}</b></button>` : ''}
           ${Release.isOut('ng:duel') ? `<button class="h2-sb on" data-act="online"><span class="h2-sbi art">${Art.img('online', '', 96)}</span><b>Онлайн</b></button>` : ''}
-          ${cards && pend ? `<button class="h2-sb hot cnt" data-act="rw-packs"><span class="h2-sbi">${PackOpen.art(0, 'rs')}<em>${pend}</em></span><b>За победы</b></button>` : ''}
         </div>
         ${g ? `<button class="h2-game" data-h2="pick" style="--c1:${g.c1};--c2:${g.c2}" aria-label="Сменить игру">
           <span class="h2-stage"><span class="h2-pitch"><i></i><b class="h2-goal l"></b><b class="h2-goal r"></b><u class="h2-flag a"></u><u class="h2-flag b"></u><u class="h2-flag c"></u><u class="h2-flag d"></u></span><span class="h2-ped"></span><span class="h2-shadow"></span><span class="h2-hex"><span class="h2-hex-in">${icon(g)}</span></span></span>
@@ -78,7 +77,7 @@ const Home = (() => {
       ${g ? `<div class="h2-cta"><button class="h2-play" ${attrs(g.data)}><span>ИГРАТЬ</span></button>
         <button class="h2-all" data-h2="pick"><span>${Ui.get('gamepad')}</span><b>Игры</b></button></div>` : ''}`;
     if (typeof Icons !== 'undefined') Icons.fill(box);
-    fcHome(box, g, t, nx, pct, dlyDone, cards, pend, packReady);
+    fcHome(box, g, t, nx, pct, dlyDone, cards, packReady);
     fit();
     island(); wall();
     if (typeof Coach !== 'undefined') later(() => Coach.maybe(), 1800);
@@ -87,7 +86,7 @@ const Home = (() => {
   // Горизонтальная главная — раскладка главного экрана FC Mobile (кадр из обучающего ролика EA, 20.10): сверху профиль и
   // валюта, слева колонка плиток, в центре баннер, справа баннер события и две плитки (тёмная и салатовая), снизу —
   // панель разделов (это #tabbar, css/land.css). Видна только лёжа (CSS); в вертикальном окне — обычная главная.
-  function fcHome(box, g, t, nx, pct, dlyDone, cards, pend, packReady) {
+  function fcHome(box, g, t, nx, pct, dlyDone, cards, packReady) {
     const u = (Store.d && Store.d.user) || {}, I3 = (k) => `<img src="img/ui3d/${k}.webp" alt="" loading="lazy">`;
     const tile = (act, art, label, cls = '', badge = '') => `<button class="fc-t ${cls}" data-act="${act}"><span class="fc-ti art">${art}</span>${badge}<b>${label}</b></button>`;
     const tiles = [
@@ -95,7 +94,6 @@ const Home = (() => {
       cards ? tile('squad', I3('shield_blue'), 'Состав') : '',
       cards ? tile('wheel', I3('pack'), packReady ? 'Пак дня' : 'Завтра', packReady ? 'hot' : '', packReady ? '<em class="fc-dot">!</em>' : '') : '',
       Release.isOut('ng:duel') ? tile('online', I3('globe'), 'Онлайн') : '',
-      cards && pend ? tile('rw-packs', I3('chest'), 'За победы', 'hot', `<em class="fc-dot">${pend}</em>`) : '',
     ].join('');
     // три следующих открытия: кубки (бронза, серебро, золото), подпись — название открытия из Release.UNLOCKS и трофеи
     const nexts = Release.UNLOCKS.filter((x) => x[0] > t).slice(0, 3).map((x, i) => `<span class="fc-em"><i>${I3(['cup_bronze', 'cup_silver', 'cup_gold'][i])}<u class="fc-lock">${Ui.get('lock')}</u></i><small>${Ui.get('trophy')} ${x[0]}</small><em>${esc(x[1]).replace(/-/g, '\u2011')}</em></span>`).join('');

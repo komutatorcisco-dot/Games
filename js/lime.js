@@ -22,7 +22,7 @@ const Lime = (() => {
     Store.save(true); render();
   }
   const day = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
-  // начислить очки (мяч-дроп, злой мяч и т. п.): потолок в день — как на сервере
+  // начислить очки (злой мяч, пропуск, путь трофеев): потолок в день — как на сервере
   async function add(v, src = 'drop') {
     v = Math.max(0, Math.floor(v)); if (!v) return 0;
     const s = S(), cs = ECON.lime.capSrc || {}; if (!cs[src]) src = 'drop';
@@ -80,7 +80,7 @@ const Lime = (() => {
         ${max ? '<p class="lm-note">Карточка прокачана до предела.</p>' : `<div class="lm-cost"><span class="${okP ? '' : 'no'}">${ico('big')}<b>${F(k.pts)}</b><small>у тебя ${F(n())}</small></span><span class="${okC ? '' : 'no'}"><i class="coin"></i><b>${F(k.coins)}</b><small>у тебя ${F(Store.d.coins || 0)}</small></span></div>
         <button class="fm-btn gold lm-go" data-lm-up ${okP && okC ? '' : 'disabled'}>${okP && okC ? 'Прокачать +1' : okP ? 'Не хватает монет' : 'Не хватает лаймовых очков'}</button>
         <div class="lm-next"><small>Дальше дороже</small>${next}</div>`}
-        <p class="lm-note">Каждый уровень +1 к рейтингу и характеристикам. Прокачанную карточку нельзя продать. Лаймовые очки — из мяч-дропов.</p>
+        <p class="lm-note">Каждый уровень +1 к рейтингу и характеристикам. Прокачанную карточку нельзя продать. Лаймовые очки — из злых мячей, пропуска и пути трофеев.</p>
       </div><button class="lm-x" aria-label="Закрыть">✕</button></div>`;
     if (typeof Photos !== 'undefined' && Photos.hydrate) Photos.hydrate(el);
   }

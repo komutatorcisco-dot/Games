@@ -44,9 +44,8 @@ const Refs = (() => {
   // новичок пришёл по ссылке друга: подарок один раз (сервер отвечает refGift только при первом входе)
   function welcome() {
     Coins.add(300);
-    const s = Rewards.S(); s.pending = (s.pending || 0) + 1; Store.save(); Rewards.refresh();
     Modal.open(`<div class="rf"><div class="rf-hero">${Art.img('chest', '', 192)}</div><h3 class="sk-h">Подарок от друга!</h3>
-      <p class="sk-p">Тебя позвал друг — держи <b>300 монет</b> и <b>пак</b> с карточками. Пак ждёт тебя в «Наградах».</p></div>`, [{ label: 'Спасибо!', cls: 'gold' }]);
+      <p class="sk-p">Тебя позвал друг — держи <b>300 монет</b> и <b>пак</b> с карточками. </p></div>`, [{ label: 'Открыть пак', cls: 'gold', onClick: () => { Modal.close(); Rewards.giveReward({ pack: 0 }, 'ПОДАРОК ОТ ДРУГА'); } }]);
   }
 
   document.addEventListener('click', (e) => {

@@ -22,7 +22,7 @@ const PackOpen = (() => {
   // рисунок пака по редкости (img/packs/pk*.webp); объём нарисован на самой картинке
   const PIMG = ['pk-silver', 'pk-blue', 'pk-purple', 'pk-gold', 'pk-black'];
   // паки-мячи (4.11): 3D-рендер, tools/art/packforms.html (renderBall), node tools/art/render.js balls
-  // 22.12: пак — фольгированный пакет с футболистом (tools/art/foil.html); мяч остался только у мяч-дропа и злого мяча
+  // 22.12: пак — фольгированный пакет с футболистом (tools/art/foil.html); мяч остался только у злого мяча
   const pimg = (lv, sz, ball) => (ball ? `img/packs/pk${lv}-${sz === 'xxl' || sz === 'xl' ? 360 : 160}.webp?v=b5` : `img/packs/fp${lv}-${sz === 'xxl' ? 640 : sz === 'xl' ? 360 : 160}.webp?v=f1`);
   const art = (lv, sz = '', cap = false, ball = false) => `<span class="fpk p${lv} ${sz} pimg ${ball ? 'ball' : 'foil'}"><span class="fpk-b">
       <i class="fpk-f" style="-webkit-mask-image:url(${pimg(lv, sz, ball)});mask-image:url(${pimg(lv, sz, ball)})"><img class="fpk-img" src="${pimg(lv, sz, ball)}" alt="" decoding="async" draggable="false"><i class="fpk-sh"></i><em>${(LV[lv] || LV[0]).short}</em>${cap ? '<i class="po-cap"></i>' : ''}</i>
@@ -272,7 +272,7 @@ const PackOpen = (() => {
     if (!reduce) { const r = f.getBoundingClientRect(); [0, 120].forEach((d) => { const rg = document.createElement('i'); rg.className = 'po-ring'; rg.style.left = `${r.left + r.width / 2}px`; rg.style.top = `${r.top + r.height * 0.6}px`; rg.style.animationDelay = `${d}ms`; el.appendChild(rg); setTimeout(() => rg.remove(), 1000 + d); }); }
     if (typeof FX !== 'undefined') { const r = f.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height * 0.6, 26, true); }
   }
-  // мяч-дроп (5.11): одна награда — монеты, лаймовые очки, очки пропуска или пак — крупно, с лучами и всплеском
+  // одна награда злого мяча — монеты, лаймовые очки, очки пропуска или пак — крупно, с лучами и всплеском
   async function showPrize(el, p, onDone) {
     const stage = $('.po-stage', el), K = typeof Eco !== 'undefined' && Eco.on() ? Eco.K() : 1, F = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     el.dataset.phase = 'prize'; el.classList.add('prize');
@@ -281,7 +281,7 @@ const PackOpen = (() => {
       : p.xp ? ['<span class="pz-xp">★</span>', `+${p.xp}`, 'очков пропуска', '#7fd8ff']
       : [`<img class="pz-pk" src="img/packs/fp${p.pack}-360.webp?v=f1" alt="">`, LV[p.pack].name, 'откроется следом', LV[p.pack].css];
     setCol(el, col);
-    $('.po-k', el).textContent = 'Мяч-дроп'; const nm = $('.po-name', el); nm.textContent = sub.toUpperCase(); nm.classList.remove('long'); slam(nm);
+    $('.po-k', el).textContent = 'Злой мяч'; const nm = $('.po-name', el); nm.textContent = sub.toUpperCase(); nm.classList.remove('long'); slam(nm);
     stage.innerHTML = `<div class="po-prize"><i class="pz-rays"></i><span class="pz-art">${art}</span><b class="pz-n">${esc(big)}</b><small>${esc(sub)}</small></div>`;
     anim($('.pz-art', stage), [{ transform: 'scale(.2) rotate(-40deg)', opacity: 0 }, { transform: 'scale(1.25) rotate(8deg)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,1.3,.4,1)' });
     anim($('.pz-n', stage), [{ transform: 'translateY(30px) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 500, delay: 250, easing: 'cubic-bezier(.2,1.4,.4,1)', fill: 'backwards' });
@@ -304,7 +304,7 @@ const PackOpen = (() => {
 
   // ---------- сам пак ----------
   // contents(level) → { coins, cards:[keys] }; commit(got) записывает награду и возвращает [{c,isNew,coins}]
-  async function drop({ gift = false, title = '', minLevel = 0, contents, commit, onStart, onTake, onDone, label = '', single = false, angry = false } = {}) {
+  async function drop({ gift = false, title = '', minLevel = 0, contents, commit, onStart, onTake, onDone, label = '', angry = false } = {}) {
     const final = Math.max(minLevel, typeof window.__packLv === 'number' ? window.__packLv : rollLevel());
     PIMG.forEach((_, i) => { if (i >= minLevel && i <= final) new Image().src = pimg(i, 'xxl'); }); // смена редкости без мигания
     const got = contents ? contents(final) : { coins: 0, cards: [] };
@@ -316,8 +316,8 @@ const PackOpen = (() => {
     $('.po-name', el).textContent = LV[level].name; $('.po-ghost', el).textContent = LV[level].name; el.classList.add('meter');
     $('.po-steps', el).innerHTML = LV.map((l, i) => `<i style="--c:${l.css}" class="${i <= level ? 'on' : ''}"></i>`).join('');
     const stage = $('.po-stage', el);
-    stage.innerHTML = `<div class="po-pack" data-lv="${level}">${art(level, 'xxl', false, !!(single || angry))}</div>`;
-    const hint = $('.po-hint', el); hint.textContent = single ? 'Жми на мяч — редкость может вырасти' : 'Жми на пак — редкость может вырасти';
+    stage.innerHTML = `<div class="po-pack" data-lv="${level}">${art(level, 'xxl', false, !!angry)}</div>`;
+    const hint = $('.po-hint', el); hint.textContent = 'Жми на пак — редкость может вырасти';
     const packEl = $('.po-pack', stage);
     const AIMG = 'img/packs/angry-360.webp?v=a2';
     if (angry) { el.classList.add('angry'); const im = $('.fpk-img', packEl); im.src = AIMG; im.parentNode.style.webkitMaskImage = im.parentNode.style.maskImage = `url(${AIMG})`; }
@@ -338,14 +338,14 @@ const PackOpen = (() => {
       if (!started) { started = true; $('.po-x', el).hidden = true; onStart && onStart(); }
       Sound.play('kick'); haptic('tap');
       if (level < final) {
-        if (!single && !angry) anim($('.fpk-b', packEl), [{ transform: 'none' }, { transform: 'translateY(-26px) rotateY(180deg) scale(1.06)', offset: 0.5 }, { transform: 'rotateY(360deg)' }], { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' });
+        if (!angry) anim($('.fpk-b', packEl), [{ transform: 'none' }, { transform: 'translateY(-26px) rotateY(180deg) scale(1.06)', offset: 0.5 }, { transform: 'rotateY(360deg)' }], { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' });
         else anim($('.fpk-b', packEl), [{ transform: 'none' }, { transform: 'translateY(-34px) rotate(-200deg) scale(.9)', offset: 0.45 }, { transform: 'translateY(4px) rotate(-360deg) scale(1.08, .9)', offset: 0.8 }, { transform: 'rotate(-360deg)' }], { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' });
         await wait(300);
         setLevel(level + 1); flash(el, level >= 3);
         Sound.play(level === 4 ? 'whistle' : level >= 3 ? 'goal' : 'coin'); haptic(level >= 3 ? 'ok' : 'pop');
         if (level === 4 && typeof confetti === 'function') confetti();
         await wait(380);
-        hint.textContent = level < 4 ? (single ? 'Жми ещё — мяч может стать лучше' : 'Жми ещё — пак может стать лучше') : 'Нажми, чтобы открыть';
+        hint.textContent = level < 4 ? 'Жми ещё — пак может стать лучше' : 'Нажми, чтобы открыть';
         busy = false;
         return;
       }
@@ -355,7 +355,6 @@ const PackOpen = (() => {
       const res = commit ? commit(got) : [];
       await wait(320);
       const done = () => { onTake && onTake(got); onDone && onDone(got); };
-      if (single && !res.length && got.prize) return showPrize(el, got.prize, done);
       await showCards(el, res, { coins: got.coins, take: 'Забрать', onDone: done });
     }
     stage.addEventListener('pointerup', (e) => { if (el.dataset.phase === 'pack') tap(); });
@@ -364,7 +363,7 @@ const PackOpen = (() => {
   }
 
   // ---------- злой мяч (5.11): отдельная система, как стардропы — своя лестница редкостей, мяч и экран в цвет редкости ----------
-  // prize(lv) → награда; commit(p) → результат карточек (как у мяч-дропа)
+  // prize(lv) → награда; commit(p) → результат карточек (если внутри карточка)
   const AR = [{ n: 'Редкий', c: '#3fd94a', h: 120 }, { n: 'Сверхредкий', c: '#2f8cff', h: 215 }, { n: 'Эпический', c: '#b14bff', h: 285 },
     { n: 'Мифический', c: '#ff3b3b', h: 0 }, { n: 'Легендарный', c: '#ffd23c', h: 48 }];
   const AW = [50, 28, 14, 6, 2];

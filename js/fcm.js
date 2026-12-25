@@ -73,8 +73,8 @@ const FCM = (() => {
   const dvPrize = () => { try { return !!Division.S().prize; } catch (e) { return false; } };
   function clubNav() { if (GROUP[tab] !== 'team' || HOST[tab] || focusI >= 0 || swapI >= 0) return ''; const on = tab === 'div' ? 'match' : tab; if (tab === 'career') return '';
     return `<div class="fm-clubnav">${CLUB.map(([id, t]) => `<button class="${id === on ? 'on' : ''}" data-fm-tab="${id}">${t}${id === 'match' && dvPrize() ? '<em class="fm-dot"></em>' : ''}</button>`).join('')}</div>`; }
-  // подарки, которые ждут открытия: злые мячи и мяч-дропы
-  const balls = () => { const R = typeof Rewards !== 'undefined' ? Rewards : null; return [['angry', 'Злой мяч', R && R.angryN ? R.angryN() : 0, 'angry-360.webp?v=a2'], ['balls', 'Мяч-дроп', (R && R.S && R.S().pending) || 0, 'pk0-360.webp?v=b5']]; };
+  // подарки, которые ждут открытия: злые мячи
+  const balls = () => { const R = typeof Rewards !== 'undefined' ? Rewards : null; return [['angry', 'Злой мяч', R && R.angryN ? R.angryN() : 0, 'angry-360.webp?v=a2']]; };
   function nav() {
     const L = [['team', 'Клуб'], ['story', 'История'], ['play', 'Главная'], ['modes', 'Мини-игры'], ['store', 'Магазин']], g = GROUP[tab] || 'play';
     const dot = { team: dvPrize, play: () => questsReady() || claimAny() || (typeof ClubPath !== 'undefined' && ClubPath.ready()), store: () => (typeof Wheel !== 'undefined' && Wheel.ready()) || balls().some((x) => x[2]) };
@@ -192,7 +192,7 @@ const FCM = (() => {
   }
   // ---- главная (21.11, проще): слева крупный 3D-значок дивизиона, название, полоса очков и одна большая «Играть»;
   // снизу (25.12): подсказка «Дальше», карточка дивизиона с «Играть», плитки «История», «Карьера», «Драфт»; мини-игры — на нижней полосе.
-  // Рынок, пак дня, злой мяч и мяч-дроп — в «Магазине», игрок дня и карьера — в «Событиях», пропуск и путь трофеев — в «Заданиях»
+  // Рынок, пак дня, злой мяч — в «Магазине», игрок дня и карьера — в «Событиях», пропуск и путь трофеев — в «Заданиях»
   // (на вкладках внизу точка, когда там есть что забрать) ----
   // одна подсказка «что дальше»: сначала то, что можно забрать, потом пустые места в составе, потом задание главы
   function nextStep(D) {
@@ -791,8 +791,8 @@ const FCM = (() => {
         <div class="adm-g"><small>Трофеи</small><button class="fm-btn gold" data-adm="tro-max" style="width:100%;margin-bottom:6px">Все трофеи (15 000)</button><div class="adm-row"><button class="fm-btn" data-adm="tro:-1000">−1000</button><input id="adm-tro" type="number" min="0" max="15000" step="100" value="${R.trophies}"><button class="fm-btn" data-adm="tro:1000">+1000</button><button class="fm-btn gold" data-adm="tro-save">Сохранить</button></div></div>
         <div class="adm-g"><small>Выдать себе</small><div class="adm-row">
           <button class="fm-btn" data-adm="coins">${coin} +10 000</button><button class="fm-btn limeb" data-adm="lime">${Lime.ico()} +1 000</button>
-          <button class="fm-btn" data-adm="balls">Мяч-дроп +5</button><button class="fm-btn" data-adm="angry">Злой мяч +3</button><button class="fm-btn" data-adm="pass">Пропуск +5 ур.</button></div></div>
-        <p class="mk-note">У тебя: ${Rewards.S().pending || 0} мячей, ${Rewards.S().angry || 0} злых · пропуск ур. ${Rewards.passLevel()} · ${Lime.n()} лаймовых очков</p>
+          <button class="fm-btn" data-adm="angry">Злой мяч +3</button><button class="fm-btn" data-adm="pass">Пропуск +5 ур.</button></div></div>
+        <p class="mk-note">У тебя: ${Rewards.S().angry || 0} злых мячей · пропуск ур. ${Rewards.passLevel()} · ${Lime.n()} лаймовых очков</p>
         <button class="fm-sh-x" aria-label="Закрыть">✕</button></div>`; };
     draw(); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in'));
     const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 250); render(); };
@@ -805,7 +805,6 @@ const FCM = (() => {
         if (a === 'tro-max') { inp.value = 15000; const r = await Eco.post('a_tro', { tro: 15000 }); if (!r || !r.ok) throw new Error(r && r.error); Rewards.S().trophies = r.tro; Store.save(); toast(`Трофеи: ${r.tro}`); }
         if (a === 'tro-save') { const r = await Eco.post('a_tro', { tro: +inp.value || 0 }); if (!r || !r.ok) throw new Error(r && r.error); Rewards.S().trophies = r.tro; Store.save(); toast(`Трофеи: ${r.tro}`); }
         if (a === 'coins' || a === 'lime') { const r = await Eco.post('a_give', a === 'coins' ? { coins: 10000 } : { lime: 1000 }); if (!r || !r.ok) throw new Error(r && r.error); Eco.apply(r); toast('Готово'); }
-        if (a === 'balls') { Rewards.S().pending = (Rewards.S().pending || 0) + 5; Store.save(); toast('+5 мяч-дропов — открой на главной'); }
         if (a === 'angry') { Rewards.S().angry = (Rewards.S().angry || 0) + 3; Store.save(); toast('+3 злых мяча — открой на главной'); }
         if (a === 'pass') { Rewards.passSync().xp += 5 * Rewards.PASS_STEP; Store.save(); toast('Пропуск +5 уровней'); }
       } catch (err) { toast('Не получилось: ' + (err.message || 'нет связи')); }
@@ -974,11 +973,10 @@ const FCM = (() => {
   // 20.12: награды «Голевого момента» (prototypes/hero) — режим копит их в localStorage, игра забирает при возвращении
   function heroClaim() {
     let g = null; try { g = JSON.parse(localStorage.getItem('jg.hero.pending') || 'null'); localStorage.removeItem('jg.hero.pending'); } catch (e) { g = null; }
-    if (!g || !(g.coins || g.lime || g.balls)) return;
+    if (!g || !(g.coins || g.lime)) return;
     if (g.coins) Coins.add(g.coins / (typeof Eco !== 'undefined' && Eco.K ? Eco.K() : 1)); // Coins.add сам умножает на шкалу экономики (×10) — начисляем ровно показанное
     if (g.lime && typeof Lime !== 'undefined' && Lime.add) Lime.add(g.lime, 'hero');
-    if (g.balls) { Rewards.S().pending = (Rewards.S().pending || 0) + g.balls; Store.save(); }
-    toast('История: ' + [g.coins ? `+${g.coins} монет` : '', g.lime ? `+${g.lime} лаймовых` : '', g.balls ? `+${g.balls} мяч-дроп` : ''].filter(Boolean).join(' · '));
+    toast('История: ' + [g.coins ? `+${g.coins} монет` : '', g.lime ? `+${g.lime} лаймовых` : ''].filter(Boolean).join(' · '));
     if (typeof render === 'function') setTimeout(render, 300);
   }
   addEventListener('pageshow', () => setTimeout(heroClaim, 800)); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(heroClaim, 500); });

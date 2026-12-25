@@ -1,5 +1,4 @@
 // Награды как в Brawl Stars:
-//  • паки за победы — первые 5 побед за день дают по паку (открывается как старр-дроп);
 //  • путь трофеев — за победы растут трофеи, на ступенях пути лежат награды;
 //  • сезонный пропуск — 4 недели, 30 уровней; бесплатная линия всем, премиум — за звёзды Telegram;
 //  • задания — 3 на день и 3 на неделю, дают очки пропуска.
@@ -7,7 +6,7 @@
 'use strict';
 
 const Rewards = (() => {
-  const DROPS_PER_DAY = 5, WIN_TROPHIES = 12, PLAY_TROPHIES = 3, MAX_TROPHIES = 15000;
+  const WIN_TROPHIES = 12, PLAY_TROPHIES = 3, MAX_TROPHIES = 15000;
   const PASS_LEVELS = 30, PASS_STEP = 300, PASS_STARS = 100; // 300 очков на уровень: пропуск идёт весь сезон, а не неделю
   const SEASON_START = Date.parse('2026-10-05T08:00:00Z'), SEASON_DAYS = 28;
 
@@ -18,7 +17,6 @@ const Rewards = (() => {
     r.trophies = Math.max(0, Math.min(MAX_TROPHIES, Math.floor(Number(r.trophies) || 0))); r.road = r.road || []; r.pending = r.pending || 0;
     // новая дорога (v2): что уже забрано по старой — считаем забранным до того же порога, чтобы не выдать дважды
     if (r.rv !== 2) { const max = Math.max(0, ...r.road.map((i) => OLD_ROAD[i] || 0)); r.road = ROAD.map(([t], i) => (t <= max ? i : -1)).filter((i) => i >= 0); r.rv = 2; }
-    r.drops = r.drops || { day: '', n: 0 };
     r.pass = r.pass || { season: 0, xp: 0, free: [], prem: [], premium: false };
     r.q = r.q || { day: '', list: [], week: '', wlist: [] };
     r.games = r.games || { week: '', ids: [] };
@@ -246,7 +244,7 @@ const Rewards = (() => {
 
   // ---------- сыграли партию ----------
   // win — победа, game — ключ игры ('ng:wordle', 'act:dly'…). Возвращает подпись для экрана итога.
-  // 5.11: трофеи — только из дивизионов (js/division.js передаёт tro); мини-игры дают мяч-дропы, очки пропуска, задания
+  // 5.11: трофеи — только из дивизионов (js/division.js передаёт tro); мини-игры дают очки пропуска и задания (мяч-дропы убраны 25.12)
   function onEnd(win, game = '', tro = 0) {
     const s = S();
     quest('end', game);
@@ -259,51 +257,11 @@ const Rewards = (() => {
     quest('win', game);
     if (game) { const gw = Store.d.gw || (Store.d.gw = {}); gw[game] = (gw[game] || 0) + 1; } // победы по играм — для таблицы
     safe('board', () => Board.submit());
-    if (s.drops.day !== dayKey()) s.drops = { day: dayKey(), n: 0 };
     let note = tro > 0 ? `<span>${Ui.get('trophy')} +${tro}</span>` : '';
-    const dmax = DROPS_PER_DAY + (passSync().premium ? 1 : 0);
-    if (Release.feature('cards') && s.drops.n < dmax) { s.drops.n++; s.pending++; note += `<span class="rw-new"><i class="rw-pk"></i>+1 мяч-дроп · ${s.drops.n}/${dmax} сегодня</span>`; }
     Store.save(); refresh();
     return note ? `<div class="rw-earn">${note}</div>` : '';
   }
-  // открыть накопленные паки по одному
-  // ---------- мяч-дроп (5.11) вместо пака за победу: одна награда, редкость растёт тапами — чем редче, тем лучше ----------
-  // веса по редкости мяча: монеты, лаймовые очки, очки пропуска, карточка, пак
-  const DROP_W = [
-    { coins: 45, lime: 30, xp: 20, card: 5 }, { coins: 35, lime: 35, xp: 15, card: 15 }, { coins: 25, lime: 40, xp: 10, card: 20, pack: 5 },
-    { coins: 20, lime: 40, card: 25, pack: 15 }, { coins: 15, lime: 40, card: 25, pack: 20 },
-  ];
-  const DROP_COINS = [[25, 50], [60, 100], [120, 200], [250, 400], [500, 800]], DROP_XP = [40, 60, 90, 120, 160];
-  const DROP_CARD = ['gold', 'gold', 'gold', 'gold', 'gold'], DROP_MIN = [75, 78, 80, 82, 85], DROP_PACK = [0, 0, 0, 1, 2]; // 22.11: серебра из мяча больше нет
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  function ballPrize(lv) {
-    const W = DROP_W[lv] || DROP_W[0]; let x = Math.random() * Object.values(W).reduce((a, b) => a + b, 0), kind = 'coins';
-    for (const [k, w] of Object.entries(W)) { if ((x -= w) <= 0) { kind = k; break; } }
-    if (kind === 'lime' && typeof Lime === 'undefined') kind = 'coins';
-    if (kind === 'coins') return { coins: Math.round(rnd(...DROP_COINS[lv]) / 5) * 5 };
-    if (kind === 'lime') { const L = ECON.lime.drop[lv]; return { lime: rnd(L[0], L[1]) }; }
-    if (kind === 'xp') return { xp: DROP_XP[lv] };
-    if (kind === 'pack') return { pack: DROP_PACK[lv] };
-    const c = Cards.draw(DROP_CARD[lv], DROP_MIN[lv]); return c ? { key: c.key } : { coins: DROP_COINS[lv][1] };
-  }
-  function openPending() {
-    const s = S(); if (!s.pending) return;
-    let prize = null;
-    const next = () => { if (S().pending) setTimeout(openPending, 500); };
-    PackOpen.drop({ title: `МЯЧ-ДРОП · ОСТАЛОСЬ ${s.pending}`, single: true,
-      contents: (lv) => { prize = ballPrize(lv); return { prize, coins: 0, cards: prize.key ? [prize.key] : [] }; },
-      commit: (got) => {
-        const p = got.prize;
-        if (p.coins) { Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(p.coins, 'game'); /* мяч — за победу: потолок «игры» */ }
-        if (p.lime) Lime.add(p.lime, 'drop');
-        if (p.xp) addPassXp(p.xp);
-        const res = got.cards.length ? Cards.add(got.cards) : [], dup = res.reduce((a, r) => a + r.coins, 0); if (dup) Coins.add(dup);
-        refresh(); return res;
-      },
-      onStart: () => { s.pending = Math.max(0, s.pending - 1); Store.save(); refresh(); },
-      onDone: () => { if (prize && prize.pack !== undefined) openDrop({ title: 'ПАК ИЗ МЯЧ-ДРОПА', minLevel: prize.pack, onDone: next }); else next(); } });
-  }
-
   // ---------- злой мяч (5.11): чёрно-красный, минимум эпический, внутри лаймовые очки или золотая карточка ----------
   // откуда: онлайн-победы (не больше 2 в день), недельные задания, пройденная глава «Карьеры»
   function angry(n = 1) { const s = S(); s.angry = (s.angry || 0) + n; Store.save(); refresh(); setTimeout(() => (typeof Notify !== 'undefined' ? Notify.angry(n) : toast('Злой мяч! Открой его на главной')), 900); }
@@ -323,7 +281,7 @@ const Rewards = (() => {
     return c ? { key: c.key } : { lime: ECON.lime.angry[lv][1] };
   }
   function openAngry() {
-    const s = S(); if (!s.angry) return openPending();
+    const s = S(); if (!s.angry) return;
     let prize = null;
     const next = () => setTimeout(() => (S().angry ? openAngry() : null), 500);
     PackOpen.angry({ title: `Злой мяч · осталось ${s.angry}`,
@@ -337,10 +295,7 @@ const Rewards = (() => {
       onStart: () => { s.angry = Math.max(0, s.angry - 1); Store.save(); refresh(); },
       onDone: () => { if (prize && prize.pack !== undefined) openDrop({ title: 'ПАК ИЗ ЗЛОГО МЯЧА', minLevel: prize.pack, onDone: next }); else next(); } });
   }
-  // все неоткрытые мячи: сначала злые
-  const balls = () => S().pending || 0; // обычные мячи; злые — отдельно (angryN, openAngry)
   const angryN = () => S().angry || 0;
-  const openBalls = () => openPending();
 
   // ---------- экран «Награды»: дорога трофеев лентой, ниже коллекция / пропуск / задания ----------
   let tab = 'road', scrolled = false;
@@ -350,7 +305,7 @@ const Rewards = (() => {
     let pass = 0; for (let i = 0; i < L; i++) { if (!p.free.includes(i)) pass++; if (p.premium && !p.prem.includes(i)) pass++; }
     const qs = [...q.list, ...q.wlist, ...(q.slist || [])].filter((x) => x.done && !x.got).length;
     const sets = safe('sets', () => Cards.readySets()) || 0;
-    return { road, pass, qs, sets, packs: s.pending, all: road + pass + qs + sets + s.pending };
+    return { road, pass, qs, sets, all: road + pass + qs + sets };
   }
   function header() {
     const u = Store.d.user || {};
@@ -365,7 +320,6 @@ const Rewards = (() => {
   function refresh() {
     const c = claimable();
     $$('.rw-dot').forEach((el) => { el.textContent = c.all > 9 ? '9+' : c.all; el.hidden = !c.all; });
-    const ch = $('#hub-packs'); if (ch) { ch.hidden = !S().pending; ch.querySelector('b').textContent = S().pending; }
     header();
     if (Screens.current === 'rewards') render();
     if (Screens.current === 'hub' && typeof Home !== 'undefined') safe('home2', () => Home.render());
@@ -446,7 +400,6 @@ const Rewards = (() => {
 
   function render() {
     const s = S(), p = passSync(), q = questSync(), c = claimable();
-    const packs = s.pending && Release.feature('cards') ? `<button class="rw-packs" data-act="rw-packs"><span class="rw-pkart">${PackOpen.art(0, 'rs')}</span><span><b>${s.pending} ${plural(s.pending, 'пак', 'пака', 'паков')} за победы</b><small>Внутри карточки футболистов</small></span><em>Открыть</em></button>` : '';
     const TB = [['road', 'Путь', c.road], Release.feature('cards') && ['cards', 'Галерея', c.sets || (Cards.freshN() ? 'NEW' : '')], Release.feature('pass') && ['pass', 'Пропуск', c.pass], Release.feature('pass') && ['quests', 'Задания', c.qs]].filter(Boolean);
     if (TB.length && !TB.some(([k]) => k === tab)) tab = TB[0][0];
     const sbcOn = Release.isOut('act:sbc');
@@ -490,7 +443,7 @@ const Rewards = (() => {
     const box = $('#rewards-body');
     const keep = box.querySelector('.rs-strip'), sx = keep ? keep.scrollLeft : null;
     const pst = !psFresh && box.querySelector('.ps-track'), psx = pst ? pst.scrollLeft : null; psFresh = false; // забрал награду — дорожка остаётся на месте
-    box.innerHTML = tabs ? `${packs}<div class="srw">${tabs}<div class="sr-main">${body}</div></div>` : packs + body;
+    box.innerHTML = tabs ? `<div class="srw">${tabs}<div class="sr-main">${body}</div></div>` : body;
     if (tab === 'pass') {
       const tr = box.querySelector('.ps-track');
       if (tr && psx !== null) tr.scrollLeft = psx;
@@ -521,5 +474,5 @@ const Rewards = (() => {
     header();
   }
 
-  return { angry, angryWin, openAngry, angryN, balls, openBalls, passLevel, passSync, PASS, PASS_STEP, PASS_LEVELS, seasonEnd, questArt, claimPass, claimRoad, ROAD, questSync, qdef, claimQuest, DAILY, weekend, onEnd, addTrophies, MAX_TROPHIES, quest, openPending, openDrop, open, bind, refresh, buyPass, serverPass, claimable, contents, season, S, giveReward, giveCards, rewardLabel };
+  return { angry, angryWin, openAngry, angryN, passLevel, passSync, PASS, PASS_STEP, PASS_LEVELS, seasonEnd, questArt, claimPass, claimRoad, ROAD, questSync, qdef, claimQuest, DAILY, weekend, onEnd, addTrophies, MAX_TROPHIES, quest, openDrop, open, bind, refresh, buyPass, serverPass, claimable, contents, season, S, giveReward, giveCards, rewardLabel };
 })();

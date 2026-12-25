@@ -293,10 +293,10 @@ const SBC = (() => {
   function listHTML() {
     const L = defs().filter((x) => view.tab === 'all' || x.cat === view.tab || (view.tab === 'up' && x.cat === 'day'));
     const sorted = L.slice().sort((a, b) => (closed(a) ? 1 : 0) - (closed(b) ? 1 : 0));
-    const n = clubCount(), pend = Rewards.S().pending;
+    const n = clubCount();
     return `<nav class="fx-tabs">${TABS.map(([k, t]) => `<button class="${view.tab === k ? 'on' : ''}" data-sbt="${k}">${t}</button>`).join('')}</nav>
       <div class="fx-club"><span class="fx-cl-ico"></span><span><b>${n}</b> ${plural(n, 'карточка', 'карточки', 'карточек')} в клубе<small>Сданные игроки остаются в галерее</small></span>
-        ${pend ? `<button class="fx-mini" data-act="rw-packs">Паки: ${pend}</button>` : `<button class="fx-mini" data-act="collection">Галерея</button>`}</div>
+        <button class="fx-mini" data-act="collection">Галерея</button></div>
       <div class="fx-list">${(view.tab === 'all' || view.tab === 'pl') && typeof Legends !== 'undefined' ? Legends.listCard() : ''}${sorted.map(card).join('')}</div>`;
   }
   function groupHTML(g) {

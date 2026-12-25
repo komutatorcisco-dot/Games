@@ -18,7 +18,7 @@
   prog.paid = prog.paid || {};
   const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(prog)); } catch (e) { /* без памяти */ } };
   function grant(g) {
-    try { const k = 'jg.hero.pending', cur = JSON.parse(localStorage.getItem(k) || '{}'); ['coins', 'lime', 'balls'].forEach((x) => { if (g[x]) cur[x] = (cur[x] || 0) + g[x]; }); localStorage.setItem(k, JSON.stringify(cur)); } catch (e) { /* без памяти */ }
+    try { const k = 'jg.hero.pending', cur = JSON.parse(localStorage.getItem(k) || '{}'); ['coins', 'lime'].forEach((x) => { if (g[x]) cur[x] = (cur[x] || 0) + g[x]; }); localStorage.setItem(k, JSON.stringify(cur)); } catch (e) { /* без памяти */ }
   }
 
   // ---------- сцена: вечерний матч под прожекторами ----------
@@ -632,15 +632,15 @@
     const goals = [['Забей гол', win], [L.par ? `Не больше ${L.par} ${L.par === 1 ? 'паса' : 'пасов'}` : 'Без пасов', win && passes <= L.par], [BONUS[L.bonus] || 'Бонус', win && !rewound && !!flags[L.bonus]]];
     const stars = win ? goals.filter((g) => g[1]).length : 0;
     // награды — только за новые звёзды (лучший результат), приз уровня — за первое прохождение
-    const got = { coins: 0, lime: 0, balls: 0 }, was = prog.paid[lvI] || 0;
+    const got = { coins: 0, lime: 0 }, was = prog.paid[lvI] || 0;
     if (win) {
       for (let k = was + 1; k <= stars; k++) { const p = STAR_PRIZE[k]; got.coins += p.coins || 0; got.lime += p.lime || 0; }
-      if (!was && L.prize) { got.coins += L.prize.coins || 0; got.balls += L.prize.balls || 0; }
+      if (!was && L.prize) { got.coins += L.prize.coins || 0; }
       prog.paid[lvI] = Math.max(was, stars); prog.stars[lvI] = Math.max(prog.stars[lvI] || 0, stars); save();
-      if (got.coins || got.lime || got.balls) grant(got);
+      if (got.coins || got.lime) grant(got);
     }
     $('#rt').textContent = 'Гол!';
-    const rw = [got.coins ? `+${got.coins} монет` : '', got.lime ? `+${got.lime} лаймовых` : '', got.balls ? `+${got.balls} мяч-дроп` : ''].filter(Boolean).join(' · ');
+    const rw = [got.coins ? `+${got.coins} монет` : '', got.lime ? `+${got.lime} лаймовых` : ''].filter(Boolean).join(' · ');
     $('#rp').innerHTML = goals.map(([t, ok]) => `<span class="goalrow ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${t}</span>`).join('') + (rw ? `<b class="rw">${rw}</b>` : '');
     [...$('#rs').children].forEach((s, i) => { s.classList.remove('on'); if (i < stars) setTimeout(() => s.classList.add('on'), 250 + i * 220); });
     const last = lvI >= LEVELS.length - 1, chEnd = last || LEVELS[lvI + 1].ch !== L.ch;
