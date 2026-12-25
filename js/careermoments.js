@@ -16,10 +16,12 @@ const CareerMoments = ((E) => {
   function best(s, p, n = 3) { const T = s.sq.filter((q) => q !== p && !q.lo && !(p.k && q.k === p.k)); return KEYS[p.p].map((k) => { const v = val(p, k), top = !T.some((q) => (k === 'gk') === (q.p === 'GK') && val(q, k) >= v); return [k, K[k][0], v, top]; }).sort((a, b) => b[3] - a[3] || b[2] - a[2]).slice(0, n); }
 
   // ---------- когда ----------
-  const W = [['atk', 3], ['def', 2.4], ['cnr', 1.6], ['fk', 1.6], ['pen', 0.6], ['opn', 0.5]];
-  function plan(L, r = R) { // три-четыре момента: по одному на отрезок, не подряд одинаковые
-    const T = [[7, 24], [29, 42], [51, 66], [71, 86]], skip = r() < 0.55 ? Math.floor(r() * 4) : -1; let last = ''; L.mo = [];
-    T.forEach(([a, b], i) => { if (i === skip) return; let t; do { let x = r() * W.reduce((q, w) => q + w[1], 0); t = W.find((w) => (x -= w[1]) < 0) || W[0]; t = t[0]; } while (t === last || (t === 'pen' && L.mo.some((m) => m[1] === 'pen'))); last = t; L.mo.push([a + Math.floor(r() * (b - a)), t]); });
+  const W = [['atk', 3], ['cnt', 1.7], ['one', 0.9], ['reb', 1.1], ['def', 1.9], ['dfk', 1.1], ['dcn', 1.3], ['cnr', 1.4], ['fk', 1.3], ['pen', 0.55], ['opn', 0.45]];
+  // вид момента: чьи ворота и как его показывает поле
+  const DEFS = ['def', 'dfk', 'dcn'], WAY = { cut: 'pass', one2: 'run', swi: 'head', place: 'far', chip: 'far', round: 'drib', slam: 'far', lay: 'pass', keep: 'drib', short: 'pass', six: 'head', roll: 'pass' };
+  function plan(L, r = R) { // четыре-пять моментов: по одному на отрезок, виды в матче не повторяются
+    const T = [[6, 17], [21, 32], [35, 43], [50, 60], [65, 75], [79, 87]], n = r() < 0.5 ? 1 : 2, skip = new Set(); while (skip.size < n) skip.add(Math.floor(r() * 6)); const was = (L.mw = L.mw || []); L.mo = [];
+    T.forEach(([a, b], i) => { if (skip.has(i)) return; const A = W.filter((w) => !was.includes(w[0])); let x = r() * A.reduce((q, w) => q + w[1], 0); const t = (A.find((w) => (x -= w[1]) < 0) || A[0])[0]; was.push(t); L.mo.push([a + Math.floor(r() * (b - a)), t]); });
     L.mo = L.mo.filter((m) => m[0] > L.min); return L.mo;
   }
   const due = (L) => !!(L.now || (L.mo && L.mo.length && L.min >= L.mo[0][0]));
@@ -30,42 +32,57 @@ const CareerMoments = ((E) => {
     const F = s.xi.map((i) => E.by(s, i)).filter((p) => p && p.p !== 'GK' && !E.offL(L).includes(p.i)), tired = (p) => E.eff(p) - p.r, d = (p, k) => cl(val(p, k) + tired(p) - o.r, -16, 16) * 0.009;
     const top = (k, not = [], ln = '') => F.filter((p) => !not.includes(p.i) && (!ln || ln.includes(p.p))).sort((a, b) => val(b, k) + tired(b) - val(a, k) - tired(a))[0] || F.find((p) => !not.includes(p.i)) || F[0];
     const op = (m2, p, n, k, g, x) => ({ m: m2, i: p ? p.i : 0, n, k, v: p && k ? val(p, k) : 0, g: Math.round(cl(g, 0.03, 0.9) * 100) / 100, x: Math.round(cl(x, 0, 0.6) * 100) / 100 }), q = { t, min: L.min };
-    if (t === 'atk') {
-      const c = F.filter((p) => p.p !== 'DF').sort((a, b) => E.eff(b) + r() * 12 - E.eff(a) - r() * 0)[0] || F[0], a = top('run', [c.i], 'FWMF'), h = top('head', [c.i, a.i], 'FWMF'); q.from = c.i;
-      q.o = [op('run', a, 'Пас вразрез', 'run', 0.29 + d(a, 'run') + d(c, 'pass') * 0.4, 0.08), op('drib', c, 'Пройти самому', 'drib', 0.24 + d(c, 'drib') * 1.2, 0.05), r() < 0.5 ? op('far', c, 'Ударить издали', 'far', 0.14 + d(c, 'far'), 0) : op('head', h, 'Навес', 'head', 0.21 + d(h, 'head') + d(c, 'pass') * 0.3, 0.03)];
+    // из набора берём три разных варианта: пара «кто и что» не повторяется
+    const three = (A) => { const S0 = A.map((x) => [r(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), T = []; S0.forEach((x) => { if (T.length < 3 && !T.some((y) => y.m === x.m)) T.push(x); }); return A.filter((x) => T.includes(x)); }, g0 = E.by(s, s.xi[0]);
+    if (['atk', 'cnt', 'one', 'reb'].includes(t)) {
+      const c = F.filter((p) => p.p !== 'DF').sort((a, b) => E.eff(b) + r() * 12 - E.eff(a) - r() * 0)[0] || F[0], a = top('run', [c.i], 'FWMF'), h = top('head', [c.i, a.i], 'FWMF'), w = top('pass', [c.i, a.i], 'FWMF'), ps = d(c, 'pass') * 0.4; q.from = c.i;
+      q.o = three(t === 'atk' ? [op('run', a, 'Пас вразрез', 'run', 0.29 + d(a, 'run') + ps, 0.08), op('drib', c, 'Пройти самому', 'drib', 0.24 + d(c, 'drib') * 1.2, 0.05), op('far', c, 'Ударить издали', 'far', 0.14 + d(c, 'far'), 0), op('head', h, 'Навес', 'head', 0.21 + d(h, 'head') + ps, 0.03), op('cut', h, 'Прострел', 'run', 0.24 + d(h, 'run') + ps, 0.06), op('one2', w, 'Сыграть в стенку', 'pass', 0.25 + d(w, 'pass') + ps, 0.07), op('swi', w, 'Сменить фланг', 'pass', 0.17 + d(w, 'pass') + ps, 0.01)]
+        : t === 'cnt' ? [op('run', a, 'Пас на ход', 'run', 0.33 + d(a, 'run') + ps, 0.07), op('drib', c, 'Бежать самому', 'drib', 0.28 + d(c, 'drib') * 1.2, 0.05), op('swi', w, 'Отдать на фланг', 'pass', 0.25 + d(w, 'pass') + ps, 0.02), op('far', c, 'Удар с ходу', 'far', 0.18 + d(c, 'far'), 0)]
+        : t === 'one' ? [op('place', c, 'Низом в угол', 'far', 0.42 + d(c, 'far'), 0), op('chip', c, 'Перебросить вратаря', 'drib', 0.36 + d(c, 'drib') * 1.4, 0), op('round', c, 'Обыграть вратаря', 'drib', 0.4 + d(c, 'drib') * 1.2, 0.03), op('lay', a, 'Отдать партнёру', 'pass', 0.43 + d(a, 'pass') + ps, 0.05)]
+        : [op('slam', c, 'Бить сразу', 'far', 0.25 + d(c, 'far'), 0.02), op('lay', a, 'Скинуть под удар', 'far', 0.24 + d(a, 'far') + ps, 0.04), op('head', h, 'Подать на голову', 'head', 0.22 + d(h, 'head'), 0.02), op('keep', c, 'Убрать под себя', 'drib', 0.23 + d(c, 'drib') * 1.2, 0.04)]);
     } else if (t === 'cnr') {
-      const c = top('pass'), a = top('head', [c.i]), b = top('head', [c.i, a.i]), e = top('far', [c.i, a.i, b.i]); q.from = c.i; const w = r() < 0.5 ? 0.03 : -0.02;
-      q.o = [op('near', a, 'На ближнюю', 'head', 0.16 + w + d(a, 'head'), 0.03), op('deep', b, 'На дальнюю', 'head', 0.17 - w + d(b, 'head'), 0.02), op('edge', e, 'Под удар', 'far', 0.14 + d(e, 'far'), 0.05)];
+      const c = top('pass'), a = top('head', [c.i]), b = top('head', [c.i, a.i]), e = top('far', [c.i, a.i, b.i]), u = top('drib', [c.i, a.i, b.i, e.i]); q.from = c.i; const w = r() < 0.5 ? 0.03 : -0.02;
+      q.o = three([op('near', a, 'На ближнюю', 'head', 0.16 + w + d(a, 'head'), 0.03), op('deep', b, 'На дальнюю', 'head', 0.17 - w + d(b, 'head'), 0.02), op('six', a, 'Во вратарскую', 'head', 0.19 + d(a, 'head'), 0.07), op('edge', e, 'Под удар', 'far', 0.14 + d(e, 'far'), 0.05), op('short', u, 'Разыграть коротко', 'drib', 0.13 + d(u, 'drib'), 0.01)]);
     } else if (t === 'fk' || t === 'pen') {
       const T = E.takers(s, { pen: t === 'pen', bn: E.offL(L) }, o).filter((p) => F.includes(p)), kk = (p) => E.pieceK({ pen: t === 'pen' }, o, p);
-      if (t === 'pen') { q.o = T.map((p) => op('pen', p, p.h < 50 ? 'Нужен гол' : 'Бьёт', 'pen', kk(p), 0)); hab(q, s, r); } else { const h = top('head', T.slice(0, 2).map((p) => p.i)); q.from = T[0].i; q.o = [op('fk', T[0], 'Прямой удар', 'fk', kk(T[0]), 0), op('fk', T[1], 'Закрутить', 'fk', kk(T[1]), 0), op('head', h, 'Навес', 'head', 0.2 + d(h, 'head') + d(T[0], 'pass') * 0.3, 0.03)]; }
+      if (t === 'pen') { q.o = T.map((p) => op('pen', p, p.h < 50 ? 'Нужен гол' : 'Бьёт', 'pen', kk(p), 0)); hab(q, s, r); } else { const no = T.slice(0, 2).map((p) => p.i), h = top('head', no), w = top('far', [T[0].i, h.i]); q.from = T[0].i; q.o = three([op('fk', T[0], 'Прямой удар', 'fk', kk(T[0]), 0), op('curl', T[1], 'Закрутить', 'fk', kk(T[1]), 0), op('low', T[0], 'Низом под стенку', 'fk', kk(T[0]) * 0.75 + 0.05, 0), op('head', h, 'Навес', 'head', 0.2 + d(h, 'head') + d(T[0], 'pass') * 0.3, 0.03), op('roll', w, 'Откатить под удар', 'far', 0.17 + d(w, 'far'), 0.03)]); }
     } else if (t === 'def') {
-      const a = top('tack', [], 'DF'), b = top('tack', [a.i], 'MFDF'), win = cl(0.62 + d(a, 'tack') * 1.3, 0.35, 0.85); q.win = win;
-      q.o = [op('tack', a, 'Пойти в отбор', 'tack', win * 0.24, (1 - win) * 0.42), op('back', null, 'Отойти назад', '', 0, cl(0.13 - (E.power(s).def - o.r) * 0.005, 0.06, 0.24)), Object.assign(op('foul', b, 'Сфолить', '', 0, 0.05), { ban: 0.6 })];
-      q.o[1].g = q.o[2].g = 0;
-    } else { const g = E.by(s, s.xi[0]); q.gk = g ? g.i : 0; q.o = []; q.dg = g ? cl(val(g, 'gk') + tired(g) - o.r, -16, 16) * 0.009 : 0; hab(q, s, r); }
+      const a = top('tack', [], 'DF'), b = top('tack', [a.i], 'MFDF'), win = cl(0.62 + d(a, 'tack') * 1.3, 0.35, 0.85), k = cl(0.13 - (E.power(s).def - o.r) * 0.005, 0.06, 0.24); q.win = win;
+      q.o = three([op('tack', a, 'Пойти в отбор', 'tack', win * 0.24, (1 - win) * 0.42), op('back', null, 'Отойти назад', '', 0, k), Object.assign(op('foul', b, 'Сфолить', '', 0, 0.05), { ban: 0.6 }), op('two', b, 'Накрыть вдвоём', 'tack', 0.06, 0.12 - d(b, 'tack') * 0.4), op('trap', a, 'Офсайдная ловушка', 'tack', 0, 0.17 - d(a, 'tack')), op('out', g0, 'Вратарь выходит', 'gk', 0, g0 ? 0.16 - d(g0, 'gk') : 0.2)]);
+      q.o.forEach((c) => { if (!['tack', 'two'].includes(c.m)) c.g = 0; });
+    } else if (t === 'dfk' || t === 'dcn') { // чужой стандарт: подсказка говорит, чего ждать, — читай и отвечай
+      const a = top('head', [], 'DF'), b = top('tack', [a.i], 'DFMF'), h = Math.floor(r() * 3), k = cl(0.14 - (E.power(s).def - o.r) * 0.004, 0.08, 0.22), x = (n) => k + (n === h ? -0.07 : 0.03), st9 = E.star(s, o), who = st9 ? st9.n : 'их лучший игрок'; q.h = h; 
+      q.tip = t === 'dfk' ? [`${who} разбегается для прямого удара`, 'Они выстроились под навес', 'Двое шепчутся: будет розыгрыш'][h] : ['Все смотрят на ближнюю штангу', 'К воротам идут их высокие защитники', 'Они ушли вперёд почти всей командой'][h];
+      q.o = t === 'dfk' ? [op('wall', g0, 'Стенка и вратарь в угол', 'gk', 0, x(0)), op('man', a, 'Разобрать игроков', 'head', 0, x(1)), op('jump', b, 'Выскочить на мяч', 'tack', 0, x(2))] : [op('near', b, 'Закрыть ближнюю', 'tack', 0, x(0)), op('man', a, 'Опекать высоких', 'head', 0, x(1)), op('cntr', top('run', [a.i, b.i]), 'Оставить троих впереди', 'run', h === 2 ? 0.17 : 0.05, k + (h === 2 ? 0 : 0.04))];
+      q.o.forEach((c) => { if (c.m !== 'cntr') c.g = 0; });
+    } else { q.gk = g0 ? g0.i : 0; q.o = []; q.dg = g0 ? cl(val(g0, 'gk') + tired(g0) - o.r, -16, 16) * 0.009 : 0; hab(q, s, r); }
     return (L.now = q);
   }
-  // привычка: куда чаще прыгает чужой вратарь или бьёт чужой пенальтист; известна не всегда, аналитик помогает
-  function hab(q, s, r) { q.hb = r() < 0.5 ? 0 : 2; q.hk = r() < 0.5 + E.sk(s, 'an') * 0.12 ? 1 : 0; }
-  const side3 = (hb, r) => { const x = r(); return x < 0.58 ? hb : x < 0.78 ? 1 : 2 - hb; };
+  // привычка вратаря или бьющего видна всегда: пенальти решает не угадайка, а выбор. С аналитиком она ещё вернее
+  function hab(q, s, r) { q.hb = r() < 0.5 ? 0 : 2; q.hk = 1; q.an = E.sk(s, 'an') * 0.03; }
+  const side3 = (hb, r, k = 0.5, c = 0.24) => { const x = r(); return x < k ? hb : x < k + c ? 1 : 2 - hb; };
+  // куда бить: 0–2 низом (влево, центр, вправо), 3–5 верхом. Низом вратарь достаёт, если угадал; верхом почти нет, но можно и перебить
+  const PEN = { low: [0.4, 0.95], high: [0.72, 0.85], mid: [0.15, 0.95], top: [0.45, 0.87] };
+  const penK = (aim, kp, b) => { const c = aim % 3, [x, y] = PEN[c === 1 ? (aim > 2 ? 'top' : 'mid') : aim > 2 ? 'high' : 'low']; return cl(kp === c ? x + b : y + b * 0.5, 0.05, 0.98); };
 
   // ---------- что вышло ----------
   function act(s, L, o, n, aim = 1, r = R) {
     const q = L.now; if (!q) return null; const c = q.o[n], p = c && c.i ? E.by(s, c.i) : null, e = { min: L.min, side: 0, mt: q.t, m: c ? c.m : 'opn', by: c ? c.i : q.gk }; L.now = null; let ok = false; const hit = () => (r() < 0.6 ? 'save' : 'miss');
-    const ours = (who, as) => { e.k = 'goal'; e.who = who; if (as && as !== who) e.as = as; L.sc[0]++; ok = true; }, their = () => { e.k = 'goal'; e.side = 1; e.who = null; const x9 = q.t === 'opn' && E.star(s, o); e.f = x9 ? x9.i : E.foeGoal(s, o, r, L.fb); L.sc[1]++; };
-    if (q.t === 'pen') { e.st = 2; e.aim = aim; e.kp = side3(q.hb, r); const b = c.g - 0.74, k = e.kp === aim ? (aim === 1 ? 0.15 : 0.38) + b : 0.94 + b * 0.5; if (r() < k) ours(p.i); else { e.k = e.kp === aim ? 'save' : 'miss'; e.who = p.i; } }
-    else if (q.t === 'opn') { e.st = 2; e.side = 1; e.who = null; e.kp = aim; e.aim = side3(q.hb, r); const k = e.kp === e.aim ? (aim === 1 ? 0.75 : 0.58) + q.dg : 0.07; if (r() < k) { e.k = e.kp === e.aim ? 'save' : 'miss'; ok = true; } else their(); }
-    else if (q.t === 'def') {
-      const x = r(); if (x < c.x) their(); else if (x < c.x + c.g) { const w = E.scorer(s, r, 0, E.offL(L)); ours(w, p.i); } else if (c.m === 'back') { e.side = 1; e.who = null; e.k = hit(); ok = true; } else { e.k = 'safe'; ok = true; }
-      if (c.ban && r() < c.ban) e.ban = E.book(s, L, p.i, r() < 0.2);
+    const ours = (who, as) => { e.k = 'goal'; e.who = who; if (as && as !== who) e.as = as; L.sc[0]++; ok = true; }, their = () => { e.k = 'goal'; e.side = 1; e.who = null; const x9 = ['opn', 'dfk'].includes(q.t) && E.star(s, o); e.f = x9 && !(L.fb || []).includes(x9.i) ? x9.i : E.foeGoal(s, o, r, L.fb); L.sc[1]++; };
+    if (q.t === 'pen') { e.st = 2; e.aim = aim; e.kp = side3(q.hb, r, 0.5 + (q.an || 0)); if (r() < penK(aim, e.kp, c.g - 0.74)) ours(p.i); else { e.k = e.kp === aim % 3 && !(aim > 2 && r() < 0.5) ? 'save' : 'miss'; e.who = p.i; } }
+    else if (q.t === 'opn') { e.st = 2; e.side = 1; e.who = null; e.aim = side3(q.hb, r, 0.54 + (q.an || 0), 0.2); if (aim === 3) { e.kp = r() < 0.6 ? e.aim : 2 - e.aim; e.wt = 1; } else e.kp = aim; const k = aim === 3 ? 0.27 + q.dg : e.kp === e.aim ? (aim === 1 ? 0.75 : 0.6) + q.dg : 0.07; if (r() < k) { e.k = 'save'; if (e.kp !== e.aim) { if (aim === 3) e.kp = e.aim; else e.k = 'miss'; } ok = true; } else { if (aim === 3 && e.kp === e.aim && e.aim === 1) e.kp = 0; their(); } }
+    else if (DEFS.includes(q.t)) {
+      const x = r(); if (x < c.x) their(); else if (x < c.x + c.g) { const w = c.m === 'cntr' ? p.i : E.scorer(s, r, 0, E.offL(L)); ours(w, c.m === 'cntr' ? 0 : p.i); } else if (c.m === 'back' || q.t !== 'def') { e.side = 1; e.who = null; e.k = hit(); ok = true; } else { e.k = 'safe'; ok = true; }
+      if (c.ban && r() < c.ban) e.ban = E.book(s, L, p.i, r() < 0.2); if (q.t === 'dfk' && e.k !== 'goal') e.st = 1; if (q.t === 'dfk' && e.k === 'goal') e.st = 1;
     } else {
-      const x = r(); if (x < c.g) ours(p.i, q.from); else if (x < c.g + c.x) their(); else if (['run', 'drib'].includes(c.m) ? r() < 0.4 : ['head', 'near', 'deep', 'edge'].includes(c.m) && r() < 0.3) { e.k = 'lost'; e.who = p.i; } else { e.k = hit(); e.who = p.i; } if (c.m === 'fk') e.st = 1;
+      const x = r(), way = WAY[c.m] || c.m; if (x < c.g) ours(p.i, q.from); else if (x < c.g + c.x) their(); else if (['run', 'drib', 'pass'].includes(way) ? r() < 0.4 : ['head', 'near', 'deep', 'edge'].includes(way) && r() < 0.3) { e.k = 'lost'; e.who = p.i; } else { e.k = hit(); e.who = p.i; } if (['fk', 'curl', 'low'].includes(c.m)) e.st = 1;
     }
-    if (p && q.t !== 'def') p.h = cl(p.h + (e.k === 'goal' && !e.side ? (p.h < 50 ? 16 : 5) : -3), 0, 100);
+    if (p && !DEFS.includes(q.t)) p.h = cl(p.h + (e.k === 'goal' && !e.side ? (p.h < 50 ? 16 : 5) : -3), 0, 100);
+    const w9 = e.by && E.by(s, e.by); if (w9) { L.pm = L.pm || {}; L.pm[w9.i] = cl(Math.round(((L.pm[w9.i] || 0) + (ok ? (DEFS.includes(q.t) || q.t === 'opn' ? 0.4 : 0.1) : e.side ? -0.4 : -0.15)) * 10) / 10, -0.8, 0.8); } // решение тренера видно в оценке игрока
+    L.dl = L.dl || []; L.dl.push([L.min, `${c && q.t !== 'pen' ? c.n : q.t === 'pen' ? `Пенальти: ${E.sn(p.t)}` : 'Пенальти в наши ворота'}: ${e.k === 'goal' ? (e.side ? 'пропустили' : 'гол!') : ok ? 'отбились' : e.k === 'lost' ? 'потеряли мяч' : e.k === 'save' ? 'вратарь спас' : 'мимо'}`, ok ? 1 : e.side ? -1 : 0]);
     L.dm = L.dm || [0, 0]; L.dm[1]++; if (ok) L.dm[0]++; e.ok = ok ? 1 : 0; L.ev.push(e); return e;
   }
   const auto = (s, L, o, r = R) => (make(s, L, o, r) ? act(s, L, o, 0, Math.floor(r() * 3), r) : null);
-  return { K, base, st, val, role, best, plan, due, make, act, auto, use: (f) => { real = f; }, shot: (e) => ['goal', 'save', 'miss'].includes(e.k) };
+  return { K, DEFS, WAY, penK, base, st, val, role, best, plan, due, make, act, auto, use: (f) => { real = f; }, shot: (e) => ['goal', 'save', 'miss'].includes(e.k) };
 })(typeof CareerEng !== 'undefined' ? CareerEng : require('./careereng.js'));
 if (typeof module !== 'undefined') module.exports = CareerMoments;
