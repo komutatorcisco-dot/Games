@@ -27,7 +27,7 @@ const CareerMoments = ((E) => {
   // ---------- что выбрать ----------
   function make(s, L, o, r = R) {
     if (L.now) return L.now; const m = L.mo && L.mo[0]; if (!m || L.min < m[0]) return null; L.mo.shift(); const t = m[1];
-    const F = s.xi.map((i) => E.by(s, i)).filter((p) => p && p.p !== 'GK' && !(L.bn || []).includes(p.i)), tired = (p) => E.eff(p) - p.r, d = (p, k) => cl(val(p, k) + tired(p) - o.r, -16, 16) * 0.009;
+    const F = s.xi.map((i) => E.by(s, i)).filter((p) => p && p.p !== 'GK' && !E.offL(L).includes(p.i)), tired = (p) => E.eff(p) - p.r, d = (p, k) => cl(val(p, k) + tired(p) - o.r, -16, 16) * 0.009;
     const top = (k, not = [], ln = '') => F.filter((p) => !not.includes(p.i) && (!ln || ln.includes(p.p))).sort((a, b) => val(b, k) + tired(b) - val(a, k) - tired(a))[0] || F.find((p) => !not.includes(p.i)) || F[0];
     const op = (m2, p, n, k, g, x) => ({ m: m2, i: p ? p.i : 0, n, k, v: p && k ? val(p, k) : 0, g: Math.round(cl(g, 0.03, 0.9) * 100) / 100, x: Math.round(cl(x, 0, 0.6) * 100) / 100 }), q = { t, min: L.min };
     if (t === 'atk') {
@@ -37,11 +37,11 @@ const CareerMoments = ((E) => {
       const c = top('pass'), a = top('head', [c.i]), b = top('head', [c.i, a.i]), e = top('far', [c.i, a.i, b.i]); q.from = c.i; const w = r() < 0.5 ? 0.03 : -0.02;
       q.o = [op('near', a, 'На ближнюю', 'head', 0.16 + w + d(a, 'head'), 0.03), op('deep', b, 'На дальнюю', 'head', 0.17 - w + d(b, 'head'), 0.02), op('edge', e, 'Под удар', 'far', 0.14 + d(e, 'far'), 0.05)];
     } else if (t === 'fk' || t === 'pen') {
-      const T = E.takers(s, { pen: t === 'pen', bn: L.bn }, o).filter((p) => F.includes(p)), kk = (p) => E.pieceK({ pen: t === 'pen' }, o, p);
+      const T = E.takers(s, { pen: t === 'pen', bn: E.offL(L) }, o).filter((p) => F.includes(p)), kk = (p) => E.pieceK({ pen: t === 'pen' }, o, p);
       if (t === 'pen') { q.o = T.map((p) => op('pen', p, p.h < 50 ? 'Нужен гол' : 'Бьёт', 'pen', kk(p), 0)); hab(q, s, r); } else { const h = top('head', T.slice(0, 2).map((p) => p.i)); q.from = T[0].i; q.o = [op('fk', T[0], 'Прямой удар', 'fk', kk(T[0]), 0), op('fk', T[1], 'Закрутить', 'fk', kk(T[1]), 0), op('head', h, 'Навес', 'head', 0.2 + d(h, 'head') + d(T[0], 'pass') * 0.3, 0.03)]; }
     } else if (t === 'def') {
       const a = top('tack', [], 'DF'), b = top('tack', [a.i], 'MFDF'), win = cl(0.62 + d(a, 'tack') * 1.3, 0.35, 0.85); q.win = win;
-      q.o = [op('tack', a, 'Пойти в отбор', 'tack', win * 0.24, (1 - win) * 0.42), op('back', null, 'Отойти назад', '', 0, cl(0.13 - (E.power(s).def - o.r) * 0.005, 0.06, 0.24)), Object.assign(op('foul', b, 'Сфолить', '', 0, 0.05), { ban: 0.25 })];
+      q.o = [op('tack', a, 'Пойти в отбор', 'tack', win * 0.24, (1 - win) * 0.42), op('back', null, 'Отойти назад', '', 0, cl(0.13 - (E.power(s).def - o.r) * 0.005, 0.06, 0.24)), Object.assign(op('foul', b, 'Сфолить', '', 0, 0.05), { ban: 0.6 })];
       q.o[1].g = q.o[2].g = 0;
     } else { const g = E.by(s, s.xi[0]); q.gk = g ? g.i : 0; q.o = []; q.dg = g ? cl(val(g, 'gk') + tired(g) - o.r, -16, 16) * 0.009 : 0; hab(q, s, r); }
     return (L.now = q);
@@ -53,12 +53,12 @@ const CareerMoments = ((E) => {
   // ---------- что вышло ----------
   function act(s, L, o, n, aim = 1, r = R) {
     const q = L.now; if (!q) return null; const c = q.o[n], p = c && c.i ? E.by(s, c.i) : null, e = { min: L.min, side: 0, mt: q.t, m: c ? c.m : 'opn', by: c ? c.i : q.gk }; L.now = null; let ok = false; const hit = () => (r() < 0.6 ? 'save' : 'miss');
-    const ours = (who, as) => { e.k = 'goal'; e.who = who; if (as && as !== who) e.as = as; L.sc[0]++; ok = true; }, their = () => { e.k = 'goal'; e.side = 1; e.who = null; const x9 = q.t === 'opn' && E.star(s, o); e.f = x9 ? x9.i : E.foeGoal(s, o, r); L.sc[1]++; };
+    const ours = (who, as) => { e.k = 'goal'; e.who = who; if (as && as !== who) e.as = as; L.sc[0]++; ok = true; }, their = () => { e.k = 'goal'; e.side = 1; e.who = null; const x9 = q.t === 'opn' && E.star(s, o); e.f = x9 ? x9.i : E.foeGoal(s, o, r, L.fb); L.sc[1]++; };
     if (q.t === 'pen') { e.st = 2; e.aim = aim; e.kp = side3(q.hb, r); const b = c.g - 0.74, k = e.kp === aim ? (aim === 1 ? 0.15 : 0.38) + b : 0.94 + b * 0.5; if (r() < k) ours(p.i); else { e.k = e.kp === aim ? 'save' : 'miss'; e.who = p.i; } }
     else if (q.t === 'opn') { e.st = 2; e.side = 1; e.who = null; e.kp = aim; e.aim = side3(q.hb, r); const k = e.kp === e.aim ? (aim === 1 ? 0.75 : 0.58) + q.dg : 0.07; if (r() < k) { e.k = e.kp === e.aim ? 'save' : 'miss'; ok = true; } else their(); }
     else if (q.t === 'def') {
-      const x = r(); if (x < c.x) their(); else if (x < c.x + c.g) { const w = E.scorer(s, r); ours(w, p.i); } else if (c.m === 'back') { e.side = 1; e.who = null; e.k = hit(); ok = true; } else { e.k = 'safe'; ok = true; }
-      if (c.ban && r() < c.ban) { e.ban = 1; (L.bn = L.bn || []).push(p.i); }
+      const x = r(); if (x < c.x) their(); else if (x < c.x + c.g) { const w = E.scorer(s, r, 0, E.offL(L)); ours(w, p.i); } else if (c.m === 'back') { e.side = 1; e.who = null; e.k = hit(); ok = true; } else { e.k = 'safe'; ok = true; }
+      if (c.ban && r() < c.ban) e.ban = E.book(s, L, p.i, r() < 0.2);
     } else {
       const x = r(); if (x < c.g) ours(p.i, q.from); else if (x < c.g + c.x) their(); else if (['run', 'drib'].includes(c.m) ? r() < 0.4 : ['head', 'near', 'deep', 'edge'].includes(c.m) && r() < 0.3) { e.k = 'lost'; e.who = p.i; } else { e.k = hit(); e.who = p.i; } if (c.m === 'fk') e.st = 1;
     }
