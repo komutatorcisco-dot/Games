@@ -32,14 +32,14 @@ const CMode = (() => {
     if (D.NAT[t] && !E.W.C.has(t)) return `<img class="cm-cr nf" src="img/flags/${D.NAT[t][0]}.svg" alt="" loading="lazy" style="width:${w}px;height:${w}px">`;
     const u = crUrl(t); if (u) return `<img class="cm-cr" src="img/clubs/${u}" alt="" loading="lazy" style="width:${w}px;height:${Math.round(w * 1.12)}px">`;
     const id = 'cmc' + (++sid), P = 'M20 2c6 3 11 4 16 4v17c0 10-7 17-16 21C11 40 4 33 4 23V6c5 0 10-1 16-4z', [a, b] = cols(t);
-    return `<svg class="cm-cr" viewBox="0 0 40 46" style="width:${w}px;height:${Math.round(w * 1.12)}px" aria-hidden="true"><defs><clipPath id="${id}"><path d="${P}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="46" fill="${a}"/><path d="M0 33h40v13H0z" fill="${b}"/></g><path d="${P}" fill="none" stroke="#fff" stroke-width="1.8"/><text x="20" y="28" text-anchor="middle" font-family="Inter Tight, sans-serif" font-weight="900" font-size="18" fill="#fff" stroke="#0008" stroke-width=".6">${esc(String(t).slice(0, 1))}</text></svg>`;
+    return `<svg class="cm-cr" viewBox="0 0 40 46" style="width:${w}px;height:${Math.round(w * 1.12)}px" aria-hidden="true"><defs><clipPath id="${id}"><path d="${P}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="46" fill="${a}"/><path d="M0 33h40v13H0z" fill="${b}"/></g><path d="${P}" fill="none" stroke="#fff" stroke-width="1.8"/><text x="20" y="28" text-anchor="middle" font-family="Inter T, sans-serif" font-weight="900" font-size="18" fill="#fff" stroke="#0008" stroke-width=".6">${esc(String(t).slice(0, 1))}</text></svg>`;
   }
   const me = () => S().club, LG = () => D.LEAGUES[E.lgOf(S())];
   // название лиги, где клуб играет сейчас: высшая или вторая
   const lgN = (c, s = S()) => { const l = D.LEAGUES[(E.W.C.get(c) || {}).lg]; return !l ? 'Еврокубки' : E.dvOf(s, c) === 2 ? l.full2 : l.full; };
   const C3 = typeof Career3D !== 'undefined' ? Career3D : null;
   // игрок: футболка с номером вместо фото (фото этих футболистов в игре нет)
-  const shirt = (p, w = 40, club = me()) => { const [c1, c2] = cols(club), gk = p.p === 'GK', dark = lum(c1) < 0.55; return `<svg class="cm-sh" viewBox="0 0 24 24" style="width:${w}px;height:${w}px" aria-hidden="true"><path d="${IC.squad}" fill="${gk ? '#2fbf71' : c1}" stroke="#fff" stroke-opacity=".6" stroke-width=".7"/><text x="12" y="16.500" text-anchor="middle" font-family="Inter Tight, sans-serif" font-weight="900" font-size="7" fill="${gk || dark ? '#fff' : lum(c2) < 0.55 ? c2 : '#17181c'}">${p.n || 2 + E.hash(p.k || p.t) % 38}</text></svg>`; };
+  const shirt = (p, w = 40, club = me()) => { const [c1, c2] = cols(club), gk = p.p === 'GK', dark = lum(c1) < 0.55; return `<svg class="cm-sh" viewBox="0 0 24 24" style="width:${w}px;height:${w}px" aria-hidden="true"><path d="${IC.squad}" fill="${gk ? '#2fbf71' : c1}" stroke="#fff" stroke-opacity=".6" stroke-width=".7"/><text x="12" y="16.500" text-anchor="middle" font-family="Inter T, sans-serif" font-weight="900" font-size="7" fill="${gk || dark ? '#fff' : lum(c2) < 0.55 ? c2 : '#17181c'}">${p.n || 2 + E.hash(p.k || p.t) % 38}</text></svg>`; };
   // лицо: у украинской лиги — img/career, у остальных — фото карточки; без фото (воспитанники и редкие игроки) остаётся футболка
   const photo = (k) => { const w = k && E.W.P.get(k); if (!w) return ''; if (w.ph) return w.ph.length > 1 ? `img/career/${w.ph}.webp` : ''; if (String(k).startsWith('U:')) return ''; const c = Cards.get(k); return c ? c.faceUrl || (c.face ? (FreshFaces.on() ? FreshFaces.url(c.face, 120) : faceSrc(c.face)) : '') : ''; };
   // Группа лица берётся из фамилии, а не из клуба: после перехода в другую лигу лицо то же.
@@ -204,7 +204,7 @@ const CMode = (() => {
     return seg('team', [['xi', 'Состав'], ['pl', 'Игроки', nPl || ''], ['tr', 'Тренировка']]) + { xi: lineup, pl: people, tr: training }[sub.team](s);
   }
   // игрок стоит на полоске сил: справа рейтинг и потеря силы (усталость, чужая позиция), снизу фамилия
-  let nmCtx; const nmW = (t) => { try { nmCtx = nmCtx || document.createElement('canvas').getContext('2d'); nmCtx.font = '800 13px "Inter Tight", Inter, Arial, sans-serif'; return Math.ceil(nmCtx.measureText(t).width) || t.length * 8; } catch (e) { return t.length * 8; } };
+  let nmCtx; const nmW = (t) => { try { nmCtx = nmCtx || document.createElement('canvas').getContext('2d'); nmCtx.font = '800 13px "Inter T", Inter, Arial, sans-serif'; return Math.ceil(nmCtx.measureText(t).width) || t.length * 8; } catch (e) { return t.length * 8; } };
   const fitN = (n) => { if (n.length < 12) return n; if (n.includes('-')) return n.slice(n.lastIndexOf('-') + 1); const w = n.split(' '); return w.length > 1 && w[0].length > 4 ? w[0] : n; };
   function kit(p, club, n, num, foot = '', x = null) {
     const t = fitN(n), own = p.fc || fid(p), u = own || photo(p.k), d = x ? Math.ceil(E.eff({ ...p, f: x.f }) - p.r - x.off - 0.5) : 0;
