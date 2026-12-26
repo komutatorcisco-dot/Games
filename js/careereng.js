@@ -451,7 +451,13 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   function calendar(s) { const out = (s.cal || []).map((m) => ({ ...m, done: 1 })); for (let r = s.step; r < tours(s); r++) { const m = pairs(s, r).find((p) => p.includes(s.club)), home = m[0] === s.club; out.push({ k: 'lg', r, id: home ? m[1] : m[0], home }); } return out; }
   const usual = (id) => (D.INFO[id] && D.INFO[id].st) || 'pkc'[hash(id) % 3];
   const HARD = 3.5; // «Сложно»: соперник играет сильнее своего рейтинга
-  function opp(s, m) { const u = usual(m.id), x = rnd(s.seed, s.season, s.step, m.k, m.e || 0, ...(m.gr === undefined ? [] : [m.gr])), ex = 0.7 + sk(s, 'an') * 0.08; return { id: m.id, t: m.id, eu: m.k === 'eu' ? 1 : 0, ko: m.k === 'lg' || m.gr !== undefined ? 0 : 1, r: strength(s, m.id), usual: u, real: x < ex ? u : 'pkc'[Math.floor(x * 1000) % 3], dy: Math.round((rnd(s.seed, s.season, s.step, m.k, 'd1') + rnd(s.seed, s.season, s.step, m.k, 'd2') + rnd(s.seed, s.season, s.step, m.k, 'd3') - 1.5) * 50) / 10 + (foeMiss(s, m.id) ? 1 : 0) - (s.hd ? HARD : 0) - (s.hx || 0), db: derby(s.club, m.id) ? 1 : 0 }; }
+  // Scout the most used route over the last five club matches, including neutral games.
+  function read11(s) {
+    const h=s.book11;
+    if(s.nat || !h || h.club!==s.club || !Array.isArray(h.games)) return '';
+    return ['mid','side','far'].find(k=>h.games.filter(x=>x===k).length>=3)||'';
+  }
+  function opp(s, m) { const u = usual(m.id), x = rnd(s.seed, s.season, s.step, m.k, m.e || 0, ...(m.gr === undefined ? [] : [m.gr])), ex = 0.7 + sk(s, 'an') * 0.08; return { read11: read11(s), id: m.id, t: m.id, eu: m.k === 'eu' ? 1 : 0, ko: m.k === 'lg' || m.gr !== undefined ? 0 : 1, r: strength(s, m.id), usual: u, real: x < ex ? u : 'pkc'[Math.floor(x * 1000) % 3], dy: Math.round((rnd(s.seed, s.season, s.step, m.k, 'd1') + rnd(s.seed, s.season, s.step, m.k, 'd2') + rnd(s.seed, s.season, s.step, m.k, 'd3') - 1.5) * 50) / 10 + (foeMiss(s, m.id) ? 1 : 0) - (s.hd ? HARD : 0) - (s.hx || 0), db: derby(s.club, m.id) ? 1 : 0 }; }
 
   // ---------- матч: контратака бьёт прессинг, прессинг — контроль, контроль — контратаку ----------
   const BEATS = { c: 'p', p: 'k', k: 'c' }, TAC = { p: 'Прессинг', k: 'Контроль', c: 'Контратака' }, tacK = (me, he) => (BEATS[me] === he ? 1.12 : BEATS[he] === me ? 0.89 : 1);
@@ -528,7 +534,13 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   function pkSim(d, r, K = { a: [], b: [] }) { const p = cl(0.76 + d * 0.006, 0.62, 0.88), q = cl(0.76 - d * 0.006, 0.62, 0.88); for (let n = 0; n < 60 && pkEnd(K) === undefined; n++) (K.a.length <= K.b.length ? K.a : K.b).push([0, r() < (K.a.length <= K.b.length ? p : q) ? 1 : 0]); if (K.w === undefined) { K.a.push([0, 1]); K.b.push([0, 0]); K.w = 1; } return K; }
   const pkSc = (L0, d, r) => { const K = pkSim(d, r, (L0 && L0.pk) || undefined); return [K.a.filter((x) => x[1]).length, K.b.filter((x) => x[1]).length]; };
   function tick(s, L, o, r = R) { // одна минута; go — вперёд, hold — держим счёт
-    if (L.min >= endOf(L)) return []; if (L.fr) o.real = L.fr; foeCoach(s, L, o, r); const [a0, b0] = rates(s, o, L.home, L.tac), a = L.mo && !L.et ? Math.max(a0 * 0.28, a0 - 1.3) : a0, b = L.mo && !L.et ? Math.max(b0 * 0.55, b0 - 0.4) : b0, /* часть голов приходит из решающих моментов */ go = L.left > 0 ? L.call : null, ck = go ? L.ck || (go === 'go' ? [1.7, 1.35] : go === 'hold' ? [0.5, 0.45] : [1, 1]) : [1, 1], ek = L.ek && L.ek[2] > 0 ? L.ek : [1, 1, 0], late = (L.min >= 60 && L.subs ? 1 + Math.min(3, L.subs) * 0.035 : 1) * (L.bo > 0 ? 1 + L.bk : 1) * (L.s0 > 0 ? 1 + L.sk : 1), out = [];
+    if (L.min >= endOf(L)) return [];
+    if(!s.nat){
+      const k=s.lf && s.lf.pl ? s.lf.pl.k : 'auto';
+      const counts=L.minutes11 || (L.minutes11={});
+      counts[k]=(counts[k]||0)+1;
+    }
+    if (L.fr) o.real = L.fr; foeCoach(s, L, o, r); const [a0, b0] = rates(s, o, L.home, L.tac), a = L.mo && !L.et ? Math.max(a0 * 0.28, a0 - 1.3) : a0, b = L.mo && !L.et ? Math.max(b0 * 0.55, b0 - 0.4) : b0, /* часть голов приходит из решающих моментов */ go = L.left > 0 ? L.call : null, ck = go ? L.ck || (go === 'go' ? [1.7, 1.35] : go === 'hold' ? [0.5, 0.45] : [1, 1]) : [1, 1], ek = L.ek && L.ek[2] > 0 ? L.ek : [1, 1, 0], late = (L.min >= 60 && L.subs ? 1 + Math.min(3, L.subs) * 0.035 : 1) * (L.bo > 0 ? 1 + L.bk : 1) * (L.s0 > 0 ? 1 + L.sk : 1), out = [];
     const ka = ck[0] * ek[0] * late, kb = ck[1] * ek[1] / late * (1 + Math.min(3, (L.fx || []).length) * 0.02); L.min++; if (L.left > 0) L.left--; if (L.bo > 0) L.bo--; if (L.s0 > 0) L.s0--; if (ek[2]) L.ek[2]--;
     const mn = () => L.min, one = (side, l, add) => { const x = r(); if (x < l) { L.sc[side]++; const cn = r() < 0.16, who = side ? null : scorer(s, r, cn ? 2 : 0, offL(L)), g = { k: 'goal', side, min: mn(), who }; if (cn) g.cn = 1; if (!side && r() < 0.72) { const as = scorer(s, r, 1, offL(L)); if (as !== who) g.as = as; } if (side) g.f = foeGoal(s, o, r, L.fb); out.push(g); } else if (x < l * 2.4 + 0.026 * (add ? add * 0.8 : 1)) { const cn = r() < 0.18, k = r() < 0.5 ? 'save' : 'miss', e = { k, side, min: mn(), who: side ? null : scorer(s, r, cn ? 2 : 0, offL(L)) }; if (cn) e.cn = 1; else if (r() < (k === 'save' ? 0.55 : 0.2)) e.c1 = 1; /* отбил за линию — угловой */ out.push(e); } };
     const n1 = (L.fb || []).length, add = addOf(L, r), cv = (0.78 + L.min / 90 * 0.3) * (add ? 1 + add * 0.8 : 1) / 90, A = a * ka * mood(L.sc[0], L.sc[1], L.min) * cv * holes(s, L)[0] * Math.pow(1.3, n1), B = b * kb * mood(L.sc[1], L.sc[0], L.min) * cv * Math.pow(0.7, n1) * holes(s, L)[1]; one(0, A, add); one(1, B, add); if (add) out.forEach((e) => { e.ad = 1 + Math.floor(r() * add); }); L.cn = L.cn || [0, 0]; out.forEach((e) => { if (e.cn || e.c1) L.cn[e.side]++; }); out.sort((x, y) => (x.ad || 0) - (y.ad || 0)); L.ev.push(...out); incid(s, L, o, r); return out;
@@ -697,7 +709,12 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   const hallAdd = (s, f, p, c, $) => { if (!($ > 0) || s.nat) return; s[f] = (s[f] || []).concat([{ t: p.t, k: p.k || '', fc: p.fc || '', p: p.p, n: p.n, c: c || '', $, s: s.season, me: s.club }]).sort((a, b) => b.$ - a.$).slice(0, 8); };
   const hallTop = (s, by_, n = 10) => (s.lgs || []).concat(s.sq.filter((p) => p.tm).map((p) => ({ ...lgd(s, p), on: 1 }))).filter((x) => x[by_]).sort((a, b) => b[by_] - a[by_] || a.tm - b.tm).slice(0, n);
   function finish(s, m, o, sc, goals = [], how = 'sim', r = R, L0 = null) {
-    if (s.nat) return natFin(s, m, o, sc, goals, r, L0); if (s.d) arrive(s, r); pressEnd(s, goals);
+    if (s.nat) return natFin(s, m, o, sc, goals, r, L0); if (s.d) arrive(s, r);
+    const history= s.book11 && s.book11.club===s.club ? s.book11.games : [];
+    const minutes=L0 && L0.minutes11;
+    const main=minutes ? Object.keys(minutes).sort((a,b)=>minutes[b]-minutes[a])[0] : s.lf && s.lf.pl && s.lf.pl.k;
+    s.book11={club:s.club,games:(history||[]).slice(-4).concat(main||'auto')};
+    pressEnd(s, goals);
     const st0 = s.step; let res = sc[0] > sc[1] ? 'w' : sc[0] === sc[1] ? 'd' : 'l', pen = null; const eu = m.k === 'eu', cu = m.k === 'cu', lc = m.k === 'lc', su = m.k === 'sc', c0 = s.cups.length, E2 = eu && s.euro.v === 2, gr = m.gr !== undefined, G = gr && (eu ? s.euro : s.lc), slow = s.dr ? 0.6 : 1, E = eu && EURO[s.euro.cup], played = new Set(s.xi.concat((L0 && L0.off) || [])), XI = s.xi.slice(); if (L0 && L0.xi0) s.xi = L0.xi0.slice(); const my = power(s).all;
     if ((eu || cu || lc || su) && !gr && !E2 && res === 'd') { pen = pkSc(L0, my - o.r, r); res = pen[0] > pen[1] ? 'w' : 'l'; }
     const p0 = place(s), per = inc(s) / tours(s), L = []; let sum = 0; const pay = (t, n) => { n = nice(n * 0.75); /* 26.12: матчи приносят на четверть меньше */ if (n > 0) { sum += n; L.push([t, n]); } };

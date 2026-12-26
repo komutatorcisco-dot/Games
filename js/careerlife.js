@@ -79,7 +79,13 @@ const CareerLife = ((E, D) => {
   // ---------- обещания: сдержал — верят, нарушил — обижается вся раздевалка ----------
   const LN = { GK: 'вратаря', DF: 'защитника', MF: 'полузащитника', FW: 'нападающего' };
   const prText = (x) => (x.k === 'buy' ? `Купить ${LN[x.l]}` : x.k === 'xi' ? 'Дать место в основе' : `Финишировать не ниже ${x.n}-го места`);
-  function prEnd(s, x, ok) { const p = by(s, x.i), L = lf(s); L.pm = (L.pm || []).filter((q) => q !== x); hp(p, ok ? 18 : -22); mo(s, ok ? 5 : -7); s.cnt[ok ? 'pmo' : 'pmn'] = (s.cnt[ok ? 'pmo' : 'pmn'] || 0) + 1; X.say(s, 'mood', ok ? `Обещание выполнено: ${prText(x).toLowerCase()}. ${p ? sn(p) : 'Команда'} тебе верит.` : `Обещание нарушено: ${prText(x).toLowerCase()}. Раздевалка недовольна.`, p ? p.i : 0); return [ok ? 1 : 0, prText(x)]; }
+  function prEnd(s, x, ok) { const p = by(s, x.i), L = lf(s); L.pm = (L.pm || []).filter((q) => q !== x); const trait=p ? E.hash('voice11'+(p.k||p.t))%3 : -1;
+    hp(p, ok ? (trait===1?23:18) : (trait===0?-28:trait===1?-15:-22));
+    mo(s, ok ? 5 : trait===2?-9:-7);
+    if(p && !ok) {
+      L.fallout11={id:p.i,n:3,trait};
+      X.say(s,'team',sn(p)+[' требует личной встречи. «Как мне верить тренеру?»',' просит шанс в ближайших трёх матчах.',' поднял вопрос о доверии к тренеру на собрании команды.'][trait],p.i);
+    } s.cnt[ok ? 'pmo' : 'pmn'] = (s.cnt[ok ? 'pmo' : 'pmn'] || 0) + 1; X.say(s, 'mood', ok ? `Обещание выполнено: ${prText(x).toLowerCase()}. ${p ? sn(p) : 'Команда'} тебе верит.` : `Обещание нарушено: ${prText(x).toLowerCase()}. Раздевалка недовольна.`, p ? p.i : 0); return [ok ? 1 : 0, prText(x)]; }
   function prCheck(s, end) {
     const out = []; ((s.lf && s.lf.pm) || []).slice().forEach((x) => { const p = by(s, x.i);
       if (!p) { s.lf.pm = s.lf.pm.filter((q) => q !== x); return; } if (x.k === 'buy') { if (s.sq.concat((s.tg || []).map((t) => t.p).filter(Boolean)).some((q) => q.p === x.l && !x.o.includes(q.i))) out.push(prEnd(s, x, 1)); else if (!E.open(s) && s.step > x.s) out.push(prEnd(s, x, 0)); }
@@ -116,7 +122,8 @@ const CareerLife = ((E, D) => {
     if (s.nat) return []; const L = lf(s), out = []; if (!late) { const Z = L.q; if (Z) { if (Z.k === 'hj' && !Z.r) hijack(s, 1, r); L.q = null; } } if (t >= E.now(s)) return out;
     // перехват: договорились, но до медосмотра влез другой клуб
     const tg = !late && (s.tg || []).find((x) => x.p && !x.hold && !x.md && !x.hj && !x.p.ln && x.$ > 0 && x.p.k && t < x.d - 864e5 + 1);
-    if (tg) { tg.hj = 1; if (r() < 0.16) { const C = E.W.A.filter((c) => c !== s.club && c !== tg.from && Math.abs(E.W.C.get(c).s0 - tg.p.r) < 6 && E.purse(s, c) > tg.$ * 1.1); const rv = L.rv && C.includes(L.rv.c) && r() < 0.5 ? L.rv.c : C.length ? any(C, r) : ''; if (rv) { L.q = { k: 'hj', i: tg.p.i, c: rv, $: Math.max(1, X.nice(tg.$ * (0.08 + r() * 0.08))) }; return ['lf']; } } }
+    if (tg) { tg.hj = 1; if (r() < 0.16) { const C = E.W.A.filter((c) => c !== s.club && c !== tg.from && Math.abs(E.W.C.get(c).s0 - tg.p.r) < 6 && E.purse(s, c) > tg.$ * 1.1); const rv = L.rv && C.includes(L.rv.c) && r() < 0.5 ? L.rv.c : C.length ? any(C, r) : ''; if (rv) { if(L.war11 && L.war11.c===rv) X.say(s,'team',rv+' снова мешает переговорам. На этот раз цель — '+tg.p.t+'.');
+      L.q = { k: 'hj', i: tg.p.i, c: rv, $: Math.max(1, X.nice(tg.$ * (0.08 + r() * 0.08))) }; return ['lf']; } } }
     if (!late || !s.d || L.q) return out; if (s.sc || (s.ev !== null && s.ev !== undefined) || s.pv) return out; const m = E.next(s), dl = E.daysLeft(s);
     if (dl === 1 && m && L.ps0 !== s.step) { const f = s.form.slice(-3), k = E.derby(s.club, m.id) ? 'derby' : L.rv && L.rv.c === m.id ? 'rival' : m.final || (m.k !== 'lg' && m.gr === undefined && m.e > 1) ? 'big' : f.length > 2 && f.every((x) => x === 'l') ? 'bad' : ''; if (k && r() < 0.8) { L.ps0 = s.step; L.q = { k: 'press', w: k }; return ['lf']; } }
     if (dl > 1 && L.cg !== s.step && r() < 0.16) { const K = CHAT.map((c, i) => i).filter((i) => stf(s, CHAT[i][0]) && !(L.cl || []).includes(i)); if (K.length) { const c = any(K, r), F = s.sq.filter((p) => !E.out(p) && !p.lo), lo = F.slice().sort((a, b) => (CHAT[c][0] === 'fz' ? a.f - b.f : a.h - b.h)).slice(0, 4), Y = F.filter((p) => E.ageOf(s, p) < 23 && p.r < p.pt); if (!CHAT[c][1].includes('{y}') || Y.length) { L.cg = s.step; L.cl = [...(L.cl || []), c].slice(-6); L.q = { k: 'chat', c, n: (any(lo, r) || F[0]).i, y: Y.length ? any(Y, r).i : 0 }; return ['lf']; } } }
@@ -135,21 +142,40 @@ const CareerLife = ((E, D) => {
     return q.r;
   }
   // 0 доплатить, 1 уговорить, 2 отпустить
-  const hjK = (s, q) => { const t = (s.tg || []).find((x) => x.p && x.p.i === q.i); return t ? cl(0.5 + bon(s, 'sd') * 0.06 + (has(s, 'word') ? 0.06 : 0) + (E.repS(s, s.club) - E.repS(s, q.c)) * 0.06, 0.15, 0.92) : 0; };
+  const hjK = (s, q) => { const t = (s.tg || []).find((x) => x.p && x.p.i === q.i); return t ? cl(0.5 - (s.lf.war11 && s.lf.war11.c===q.c ? .025*s.lf.war11.n : 0) + bon(s, 'sd') * 0.06 + (has(s, 'word') ? 0.06 : 0) + (E.repS(s, s.club) - E.repS(s, q.c)) * 0.06, 0.15, 0.92) : 0; };
   function hijack(s, i, r = R) {
-    const q = s.lf.q, t = (s.tg || []).find((x) => x.p && x.p.i === q.i); if (!t) { s.lf.q = null; return null; } if (i === 0) { if (s.bud < q.$) return false; s.bud -= q.$; t.$ += q.$; q.r = { i, ok: 1, t: 'Доплатили. Он едет к нам' }; }
-    else if (i === 1 && r() < hjK(s, q)) q.r = { i, ok: 1, t: 'Он выбрал нас' }; else { t.md = 2; E.medic(s, q.i, false); s.mv[t.p.k] = q.c; X.note(s, s.d || E.now(s), 'market', `${q.c} перехватил игрока: ${t.p.t}. Деньги вернулись.`, 0, [t.p.k]); if (s.lf.rv && s.lf.rv.c === q.c) s.lf.rv.h = 3; q.r = { i, ok: 0, t: i === 2 ? 'Отпустили. Деньги вернулись' : `Он выбрал ${q.c}. Деньги вернулись`, p: { t: t.p.t, p: t.p.p, k: t.p.k, fc: t.p.fc } }; } return q.r;
+    const q = s.lf.q, t = (s.tg || []).find((x) => x.p && x.p.i === q.i); if (!t) { s.lf.q = null; return null; } if(i===0 && s.bud<q.$)return false;
+    const prev=s.lf.war11;
+    const chance11=hjK(s,q);
+    s.lf.war11={c:q.c,n:prev && prev.c===q.c ? Math.min(3,prev.n+1) : 1};
+    if (i === 0) { s.bud -= q.$; t.$ += q.$; q.r = { i, ok: 1, t: 'Доплатили. Он едет к нам' }; }
+    else if (i === 1 && r() < chance11) q.r = { i, ok: 1, t: 'Он выбрал нас' }; else { t.md = 2; E.medic(s, q.i, false); s.mv[t.p.k] = q.c; X.note(s, s.d || E.now(s), 'market', `${q.c} перехватил игрока: ${t.p.t}. Деньги вернулись.`, 0, [t.p.k]); if (s.lf.rv && s.lf.rv.c === q.c) s.lf.rv.h = 3; q.r = { i, ok: 0, t: i === 2 ? 'Отпустили. Деньги вернулись' : `Он выбрал ${q.c}. Деньги вернулись`, p: { t: t.p.t, p: t.p.p, k: t.p.k, fc: t.p.fc } }; } return q.r;
   }
 
   // ---------- точки подключения к движку ----------
   const rate = (s, o) => {
-    if (s.nat || !s.lf) return [1, 1]; const L = s.lf; let a = 1, d = 1; if (L.pl) a *= PK[L.pl.r]; if (L.ct && L.ct.k === 'ball') a *= 1.03; if (has(s, 'wall')) d *= 0.95; if (has(s, 'fire') && s.form[s.form.length - 1] === 'l') a *= 1.08; if (L.ps === 'fire') d *= 1.03; if (L.rv && L.rv.c === o.id && L.rv.h > 2) d *= 1.02; return [a, d];
+    if (s.nat || !s.lf) return [1, 1]; const L = s.lf; let a = 1, d = 1; if (L.pl) {
+      a *= PK[L.pl.r];
+      if(o.read11) a *= o.read11===L.pl.k ? .94 : 1.025;
+    } if (L.ct && L.ct.k === 'ball') a *= 1.03; if (has(s, 'wall')) d *= 0.95; if (has(s, 'fire') && s.form[s.form.length - 1] === 'l') a *= 1.08; if (L.ps === 'fire') d *= 1.03; if (L.rv && L.rv.c === o.id && L.rv.h > 2) d *= 1.02; return [a, d];
   };
   const heal = (s) => (s.nat || !s.lf ? 0 : bon(s, 'fz') * 0.012 + (s.lf.ct && s.lf.ct.k === 'hill' ? 0.05 : 0));
   const grow = (s, p) => (s.nat ? 1 : pace(p, E.ageOf(s, p)) * (1 + bon(s, 'gr') * 0.03) * (has(s, 'kid') && E.ageOf(s, p) < 22 ? 1.15 : 1) * menK(s, p));
   const talk = (s) => (s.nat ? 0 : bon(s, 'sd') * 0.015 + (has(s, 'word') ? 0.06 : 0));
   function after(s, c) { // c: { m, o, res, sc, played, goals, tz }
-    const L = lf(s), out = {}; if (L.pl) { out.pl = [L.pl.k, L.pl.r]; delete L.pl; } if (L.ct && --L.ct.n < 1) delete L.ct;
+    const L = lf(s), out = {};
+    if(L.fallout11 && !s.nat){
+      const f=L.fallout11,p=by(s,f.id);
+      if(!p) delete L.fallout11;
+      else if(c.played.has(p.i)){
+        hp(p,5); mo(s,1); X.say(s,'mood',sn(p)+' снова играет. Напряжение в раздевалке спало.',p.i);
+        delete L.fallout11;
+      } else if(!E.out(p) && --f.n<=0){
+        hp(p,-4); X.say(s,'mood',sn(p)+' три матча ждал шанса и недоволен своей ролью.',p.i);
+        delete L.fallout11;
+      }
+    }
+    if (L.pl) { out.pl = [L.pl.k, L.pl.r]; delete L.pl; } if (L.ct && --L.ct.n < 1) delete L.ct;
     if (L.ps) { const ok = c.res === 'w', v = { calm: [1, 0, 3], bold: [3, -1, -5], fire: [5, -2, -8] }[L.ps][ok ? 0 : c.res === 'd' ? 1 : 2]; mo(s, v); if (L.ps === 'fire' && ok) relAll(s, 4); out.ps = [L.ps, c.res]; delete L.ps; }
     if (c.res === 'l') mo(s, bon(s, 'ps') * 0.6); if (Object.values(L.st).some((x) => x.q === 'calm')) mo(s, 1); if (stf(s, 'ps')) s.sq.forEach((p) => { if (p.h < 45) hp(p, Math.round(bon(s, 'ps') * 0.7)); });
     if (stf(s, 'fz')) s.sq.forEach((p) => { if (p.inj > 1 && !(L.ij || []).includes(p.i) && R() < bon(s, 'fz') * 0.14) p.inj--; }); L.ij = s.sq.filter((p) => p.inj > 0).map((p) => p.i);
