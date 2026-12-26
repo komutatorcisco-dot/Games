@@ -65,12 +65,32 @@ const CareerMoments = ((E) => {
   const PEN = { low: [0.4, 0.95], high: [0.72, 0.85], mid: [0.15, 0.95], top: [0.45, 0.87] };
   const penK = (aim, kp, b) => { const c = aim % 3, [x, y] = PEN[c === 1 ? (aim > 2 ? 'top' : 'mid') : aim > 2 ? 'high' : 'low']; return cl(kp === c ? x + b : y + b * 0.5, 0.05, 0.98); };
 
+  // удар с точки: наш (kick) и по нашим воротам (stop). Общие для игры и серии
+  const kick = (q, aim, b, r) => { const kp = side3(q.hb, r, 0.5 + (q.an || 0)); return { aim, kp, k: r() < penK(aim, kp, b) ? 'goal' : kp === aim % 3 && !(aim > 2 && r() < 0.5) ? 'save' : 'miss' }; };
+  // aim 3 — ждать удара и прыгать следом: дотянется реже, зато не гадает
+  const stop = (q, aim, r) => { const e = { aim: side3(q.hb, r, 0.54 + (q.an || 0), 0.2) }; if (aim === 3) { e.kp = r() < 0.6 ? e.aim : 2 - e.aim; e.wt = 1; } else e.kp = aim; const k = aim === 3 ? 0.27 + q.dg : e.kp === e.aim ? (aim === 1 ? 0.75 : 0.6) + q.dg : 0.07; if (r() < k) { e.k = 'save'; if (e.kp !== e.aim) { if (aim === 3) e.kp = e.aim; else e.k = 'miss'; } } else { e.k = 'goal'; if (aim === 3 && e.kp === e.aim && e.aim === 1) e.kp = 0; } return e; };
+
+  // ---------- серия пенальти: бьющего и угол выбирает тренер, чужие удары отбиваем тоже сами ----------
+  // L.pk: { a, b — удары [кто, забил], q — чей удар сейчас }. Второй раз один и тот же бьёт, только когда пробили все
+  function pkNext(s, L, o, r = R) {
+    const K = L.pk = L.pk || { a: [], b: [] }; if (E.pkEnd(K) !== undefined) return (K.q = null); if (K.q) return K.q; const q = { so: 1, o: [] }; hab(q, s, r);
+    if (K.a.length <= K.b.length) {
+      const F = s.xi.map((i) => E.by(s, i)).filter((p) => p && !E.offL(L).includes(p.i)), n = Math.floor(K.a.length / Math.max(1, F.length)), did = K.a.slice(n * F.length).map((x) => x[0]);
+      q.t = 'pen'; q.o = F.filter((p) => !did.includes(p.i)).map((p) => ({ i: p.i, m: 'pen', g: cl(E.pieceK({ pen: 1 }, o, p) - (p.p === 'GK' ? 0.12 : p.p === 'DF' ? 0.03 : 0), 0.4, 0.93) })).sort((x, y) => y.g - x.g).slice(0, 6);
+    } else { const g0 = E.by(s, s.xi[0]), X = E.foeXI(s, o.id, o.r).map((x, i) => [i, x[5] + ({ FW: 6, MF: 3 }[x[2]] || (x[2] === 'GK' ? -30 : 0))]).filter(([i]) => !(L.fb || []).includes(i)).sort((x, y) => y[1] - x[1]); q.t = 'opn'; q.f = X[K.b.length % X.length][0]; q.gk = g0 ? g0.i : 0; q.dg = g0 ? cl(val(g0, 'gk') + E.eff(g0) - g0.r - o.r, -16, 16) * 0.009 : 0; }
+    return (K.q = q);
+  }
+  function pkAct(s, L, o, n, aim, r = R) {
+    const K = L.pk, q = K && K.q; if (!q) return null; const our = q.t === 'pen', c = our && q.o[n], p = c && E.by(s, c.i); if (our && !p) return null; const e = { min: L.min, side: our ? 0 : 1, mt: q.t, so: 1, st: 2, by: our ? p.i : q.gk, ...(our ? kick(q, aim, c.g - 0.74, r) : stop(q, aim, r)) };
+    const ok = e.k === 'goal'; if (our) { K.a.push([p.i, ok ? 1 : 0]); p.h = cl(p.h + (ok ? 4 : -6), 0, 100); } else { e.f = q.f; K.b.push([q.f, ok ? 1 : 0]); } K.q = null; E.pkEnd(K); return e;
+  }
+
   // ---------- что вышло ----------
   function act(s, L, o, n, aim = 1, r = R) {
     const q = L.now; if (!q) return null; const c = q.o[n], p = c && c.i ? E.by(s, c.i) : null, e = { min: L.min, side: 0, mt: q.t, m: c ? c.m : 'opn', by: c ? c.i : q.gk }; L.now = null; let ok = false; const hit = () => (r() < 0.6 ? 'save' : 'miss');
     const ours = (who, as) => { e.k = 'goal'; e.who = who; if (as && as !== who) e.as = as; L.sc[0]++; ok = true; }, their = () => { e.k = 'goal'; e.side = 1; e.who = null; const x9 = ['opn', 'dfk'].includes(q.t) && E.star(s, o); e.f = x9 && !(L.fb || []).includes(x9.i) ? x9.i : E.foeGoal(s, o, r, L.fb); L.sc[1]++; };
-    if (q.t === 'pen') { e.st = 2; e.aim = aim; e.kp = side3(q.hb, r, 0.5 + (q.an || 0)); if (r() < penK(aim, e.kp, c.g - 0.74)) ours(p.i); else { e.k = e.kp === aim % 3 && !(aim > 2 && r() < 0.5) ? 'save' : 'miss'; e.who = p.i; } }
-    else if (q.t === 'opn') { e.st = 2; e.side = 1; e.who = null; e.aim = side3(q.hb, r, 0.54 + (q.an || 0), 0.2); if (aim === 3) { e.kp = r() < 0.6 ? e.aim : 2 - e.aim; e.wt = 1; } else e.kp = aim; const k = aim === 3 ? 0.27 + q.dg : e.kp === e.aim ? (aim === 1 ? 0.75 : 0.6) + q.dg : 0.07; if (r() < k) { e.k = 'save'; if (e.kp !== e.aim) { if (aim === 3) e.kp = e.aim; else e.k = 'miss'; } ok = true; } else { if (aim === 3 && e.kp === e.aim && e.aim === 1) e.kp = 0; their(); } }
+    if (q.t === 'pen') { e.st = 2; Object.assign(e, kick(q, aim, c.g - 0.74, r)); if (e.k === 'goal') ours(p.i); else e.who = p.i; }
+    else if (q.t === 'opn') { e.st = 2; e.side = 1; e.who = null; Object.assign(e, stop(q, aim, r)); if (e.k === 'goal') their(); else ok = true; }
     else if (DEFS.includes(q.t)) {
       const x = r(); if (x < c.x) their(); else if (x < c.x + c.g) { const w = c.m === 'cntr' ? p.i : E.scorer(s, r, 0, E.offL(L)); ours(w, c.m === 'cntr' ? 0 : p.i); } else if (c.m === 'back' || q.t !== 'def') { e.side = 1; e.who = null; e.k = hit(); ok = true; } else { e.k = 'safe'; ok = true; }
       if (c.ban && r() < c.ban) e.ban = E.book(s, L, p.i, r() < 0.2); if (q.t === 'dfk' && e.k !== 'goal') e.st = 1; if (q.t === 'dfk' && e.k === 'goal') e.st = 1;
@@ -83,6 +103,6 @@ const CareerMoments = ((E) => {
     L.dm = L.dm || [0, 0]; L.dm[1]++; if (ok) L.dm[0]++; e.ok = ok ? 1 : 0; L.ev.push(e); return e;
   }
   const auto = (s, L, o, r = R) => (make(s, L, o, r) ? act(s, L, o, 0, Math.floor(r() * 3), r) : null);
-  return { K, DEFS, WAY, penK, base, st, val, role, best, plan, due, make, act, auto, use: (f) => { real = f; }, shot: (e) => ['goal', 'save', 'miss'].includes(e.k) };
+  return { pkNext, pkAct, K, DEFS, WAY, penK, base, st, val, role, best, plan, due, make, act, auto, use: (f) => { real = f; }, shot: (e) => ['goal', 'save', 'miss'].includes(e.k) };
 })(typeof CareerEng !== 'undefined' ? CareerEng : require('./careereng.js'));
 if (typeof module !== 'undefined') module.exports = CareerMoments;
