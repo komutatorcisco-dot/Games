@@ -969,6 +969,7 @@ const plSeg = (T, b = 'Дела') => `<div class="ck-seg">${[['', 'Профил�
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || !root.contains(b)) return; e.stopPropagation(); const [a, ...vv] = b.dataset.a.split(':'), v = vv.join(':'), s = ready === 2 ? S() : null; if (!a) return; Sound.play('tap'); let top = 0;
     if (LV) return liveClick(a, v);
     if (a === 'sheet') return openSheet(vv[0], vv.slice(1).join(':')); if (a === 'snd') { if (v === 'music') return Music.open(); else { Store.d.sound = !Store.d.sound; Store.save(); Sound.play('tap'); } return drawSheet(1); }
+    if (a === 'beta') { sheet = null; drawSheet(); Beta.open(); return; }
     if (a === 'days' && page && s && s.d) { page = ''; tab = 'home'; } if (said && ['tab', 'go', 'hub', 'page'].includes(a)) said = null; // ушёл со страницы — ответ прочитан
     if (s && !s.nat && LU.act(a, v, s)) return; if (a === 'close') return closeSheet(); if (a === 'exit') return hide(); if (a === 'sure') { sheet.sure = v === '' && s && s.nat ? 0 : +v || 1; return drawSheet(); } if (a === 'bidn') { sheet.bid = +v; sheet.say = null; return drawSheet(); } if (a === 'plt') { sheet.tab = v; return drawSheet(); } if (a === 'nxp') { sheet = { k: 'pl', v, tab: sheet.tab, fresh: 1 }; return drawSheet(1); } if (a === 'plk') { sheet[v] = sheet[v] ? 0 : 1; sheet.say = null; return drawSheet(); } if (a === 'cly') { sheet.y = v; return drawSheet(); }
     if (a === 'retry') ready = 0; else if (a === 'chal') { sheet = null; page = 'chal'; top = 1; }

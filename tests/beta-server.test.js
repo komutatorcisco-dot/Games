@@ -19,3 +19,5 @@ vm.runInContext(fs.readFileSync('server/worker.js', 'utf8').replace("const BETA_
   const bad = a.pass.slice(0, -1) + (a.pass.endsWith('0') ? '1' : '0'), old = '10.1000.' + 'a'.repeat(64); for (const x of [bad, old, 'x', a.pass.replace(/^10/, '11')]) assert.match((await get('/', x))[1], /data-gate/);
   const inn = await get('/beta-in', '', { method: 'POST', body: a.pass }); assert.equal(inn[0], 200); assert.match(inn[2], /HttpOnly/); assert.equal((await get('/beta-in', '', { method: 'POST', body: bad }))[0], 403); console.log('Бета-тест: приглашения, отзывы и калитка ok');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
+{ const css = fs.readFileSync('css/beta.css', 'utf8').replace(/@media[^{]*/g, ''); const own = [...new Set(css.match(/\.[a-z][\w-]*/gi))].filter((c) => !['.on', '.off', '.go', '.dim'].includes(c)); own.forEach((c) => assert.ok(c.startsWith('.bt-'), `общий класс в beta.css: ${c}`));
+  const live = fs.readFileSync('js/careermode.js', 'utf8'), out = live.slice(live.indexOf('function click('), live.indexOf('function liveClick(')); assert.ok(/a === 'beta'/.test(out), 'кнопка бета-теста работает вне матча'); }
