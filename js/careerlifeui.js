@@ -34,7 +34,7 @@ const CareerLifeUI = (C) => {
   // ---------- план на матч ----------
   function planV(s, o) {
     if (s.nat) return ''; const V = F.planV(s, o), a = F.stf(s, 'an'), on = s.lf && s.lf.pl && s.lf.pl.k, tip = V.find((x) => x.tip), sees = V.filter((x) => x.see).length;
-    return `<section class="ck-card lf-pn"><div class="h">${a ? who(a, 46) : `<i>${I('sc')}</i>`}<span><b>План на матч</b><small>${!a ? 'Аналитика нет: выбирай сам' : tip ? `${esc(sur(a.t))}: лучше ${F.PLAN[tip.k][0].toLowerCase()}` : `${esc(sur(a.t))} узнал ${sees} из 3`}</small></span></div><div class="o">${V.map((x) => { const d = x.me - x.he; return `<button data-a="pln:${x.k}" class="${on === x.k ? 'on' : ''}" aria-pressed="${on === x.k}"><b>${F.PLAN[x.k][0]}</b>${x.see ? `<strong class="${d > 0 ? 'g' : d < 0 ? 'r' : ''}">${x.me}<small>против ${x.he}</small></strong>` : '<strong>?</strong>'}</button>`; }).join('')}</div></section>`;
+    return `<section class="ck-card lf-pn"><div class="h">${a ? who(a, 46) : `<i>${I('sc')}</i>`}<span><b>План на матч</b><small>${!a ? 'Аналитика нет: выбирай сам' : tip && s.hn ? `${esc(sur(a.t))}: лучше ${F.PLAN[tip.k][0].toLowerCase()}` : `${esc(sur(a.t))} узнал ${sees} из 3`}</small></span></div><div class="o">${V.map((x) => { const d = x.me - x.he; return `<button data-a="pln:${x.k}" class="${on === x.k ? 'on' : ''}" aria-pressed="${on === x.k}"><b>${F.PLAN[x.k][0]}</b>${x.see ? `<strong class="${d > 0 ? 'g' : d < 0 ? 'r' : ''}">${x.me}<small>против ${x.he}</small></strong>` : '<strong>?</strong>'}</button>`; }).join('')}</div></section>`;
   }
 
   // ---------- сборы ----------

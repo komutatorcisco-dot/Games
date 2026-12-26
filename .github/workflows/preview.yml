@@ -56,6 +56,10 @@ jobs:
           # только для проверочного сервера: STAGING = true включает экономику, рынок и вайп (/eco). Рабочий worker.yml шлёт файл как есть.
           mkdir -p stage && sed 's/^const STAGING = false;/const STAGING = true;/' server/worker.js > stage/worker.js
           [ "$(grep -c '^const STAGING = true;' stage/worker.js)" = 1 ] || { echo "::error::Не нашёл строку STAGING в server/worker.js"; exit 1; }
+          # закрытый бета-тест: общий ключ сервера и калитки сайта считается из секрета и в репозиторий и журнал не попадает
+          BK=$(printf 'beta|%s' "$(echo "$CF_API_TOKEN" | tr -d '[:space:]')" | sha256sum | cut -c1-64); echo "::add-mask::$BK"
+          sed -i "s/^const BETA_KEY = '';/const BETA_KEY = '$BK';/" stage/worker.js
+          [ "$(grep -c "^const BETA_KEY = '[0-9a-f]\{64\}';" stage/worker.js)" = 1 ] || { echo "::error::Не подставился ключ бета-теста"; exit 1; }
           out=$(curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/jackson-games-staging/content" \
             -H "Authorization: Bearer $(echo "$CF_API_TOKEN" | tr -d '[:space:]')" \
             -F 'metadata={"main_module":"worker.js"};type=application/json' \
@@ -83,13 +87,25 @@ jobs:
           cp -r index.html css js img fonts vendor prototypes assets3d site/   # assets3d — 3D-игрок: без него на телефоне нет игроков в «Команде», выхода из пака и в матче драфта
           # номер версии на экране загрузки: коммит и время выкладки (по нему видно, какая версия открыта на телефоне)
           echo "window.BUILD='${GITHUB_SHA::7} · $(TZ=Europe/Moscow date +'%d.%m %H:%M')';" > site/js/build.js
+          # калитка: страницы игры только по личному приглашению; картинки и скрипты отдаются напрямую
+          BK=$(printf 'beta|%s' "$(echo "$CF_API_TOKEN" | tr -d '[:space:]')" | sha256sum | cut -c1-64); echo "::add-mask::$BK"
+          mkdir -p functions && sed "s/^const KEY = '';/const KEY = '$BK';/" server/beta-gate.js > functions/_middleware.js
+          [ "$(grep -c "^const KEY = '[0-9a-f]\{64\}';" functions/_middleware.js)" = 1 ] || { echo "::error::Не подставился ключ калитки"; exit 1; }
+          echo '{"version":1,"include":["/*"],"exclude":["/js/*","/css/*","/img/*","/fonts/*","/vendor/*","/assets3d/*"]}' > site/_routes.json
+          echo '<!doctype html><meta charset="utf-8"><title>Нет такой страницы</title><p>Нет такой страницы</p>' > site/404.html   # иначе Pages отдаёт игру по любому адресу
           npx --yes wrangler@3.114.0 pages project create jackson-games-preview --production-branch main || true
           npx --yes wrangler@3.114.0 pages deploy site --project-name jackson-games-preview --branch main --commit-dirty=true
           echo "Превью: https://jackson-games-preview.pages.dev/ (в Telegram — через ссылку Mini App из @BotFather)"
       - name: Проверить, что тестовая версия отвечает
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           sleep 15
-          code=$(curl -sS -o site.html -w '%{http_code}' https://jackson-games-preview.pages.dev/)
+          BK=$(printf 'beta|%s' "$(echo "$CF_API_TOKEN" | tr -d '[:space:]')" | sha256sum | cut -c1-64); echo "::add-mask::$BK"
+          PASS=$(BK="$BK" node -e 'const p="1."+(Date.now()+600000);console.log(p+"."+require("crypto").createHmac("sha256",process.env.BK).update(p).digest("hex"))'); echo "::add-mask::$PASS"
+          for u in "" index.html any-page runner.html; do curl -sSL "https://jackson-games-preview.pages.dev/$u" | grep -q 'js/config.js' && { echo "::error::Игра открывается без приглашения: /$u"; exit 1; }; done
+          curl -sS https://jackson-games-preview.pages.dev/ | grep -q 'data-gate="beta"' || { echo "::error::Калитка бета-теста не отвечает"; exit 1; }
+          code=$(curl -sS -H "Cookie: jgb=$PASS" -o site.html -w '%{http_code}' https://jackson-games-preview.pages.dev/)
           echo "Сайт: HTTP $code"; [ "$code" = 200 ] && grep -q 'js/config.js' site.html || { echo "::error::Тестовый сайт не открылся"; exit 1; }
           curl -sS https://jackson-games-preview.pages.dev/js/config.js | grep -q 'jackson-games-preview' || { echo "::error::На сайте старая версия config.js"; exit 1; }
           curl -sS https://jackson-games-preview.pages.dev/assets3d/player.glb | head -c 4 | grep -q glTF || { echo "::error::На сайте нет 3D-игрока (assets3d/player.glb)"; exit 1; }

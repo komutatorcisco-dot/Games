@@ -790,6 +790,7 @@ const FCM = (() => {
           ${row('data-act="refs"', 'refs', 'Пригласи друга')}
           ${row('data-act="board"', 'board', 'Таблица канала')}
           ${row('data-act="report"', 'report', 'Нашёл ошибку')}
+          ${typeof Beta !== 'undefined' && Beta.role() ? row('data-fmp="beta"', 'report', 'Бета-тест') : ''}
           ${Store.d.admin ? row('data-fmp="admin"', 'admin', 'Админка').replace('fm-pf-row', 'fm-pf-row adm') : Store.d.ecoNoAdmin && typeof Eco !== 'undefined' && Eco.on() ? row('data-fmp="claim"', 'admin', 'Стать админом (тест)').replace('fm-pf-row', 'fm-pf-row adm') : ''}
           ${typeof CONFIG !== 'undefined' && CONFIG.stage ? row('data-act="wipe"', 'wipe', 'Начать заново (только превью)').replace('fm-pf-row', 'fm-pf-row danger') : ''}
         </div><button class="fm-sh-x" aria-label="Закрыть">✕</button></div>`; };
@@ -798,7 +799,7 @@ const FCM = (() => {
     el.addEventListener('click', (e) => {
       if (e.target === el || e.target.closest('.fm-sh-x')) return close();
       const p = e.target.closest('[data-fmp]'); if (p) { close(); if (p.dataset.fmp === 'coll') { tab = 'coll'; render(); }
-        else if (p.dataset.fmp === 'admin') adminSheet();
+        else if (p.dataset.fmp === 'admin') adminSheet(); else if (p.dataset.fmp === 'beta') Beta.open();
         else if (p.dataset.fmp === 'claim') Eco.post('a_claim', {}).then((r) => { if (r && r.ok) { Store.d.admin = true; Store.d.ecoNoAdmin = false; Store.save(); toast('Ты админ проверочного сервера'); adminSheet(); } else toast('Админ уже есть'); });
         return; }
       const a = e.target.closest('[data-act]'); if (a && /^(music|sound)$/.test(a.dataset.act)) setTimeout(draw, 50);

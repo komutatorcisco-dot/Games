@@ -1387,6 +1387,68 @@ async function adminIds(env) {
   const one = await adminId(env); if (one) list.push(one);
   return [...new Set(list.map(Number).filter(Boolean))];
 }
+// ---------- закрытый бета-тест: личные приглашения, оценки и баги (только проверочный сервер) ----------
+// Приглашение привязывается к первому Telegram-аккаунту, который его открыл (или только к указанному @нику); второму оно не сработает.
+// Пропуск на сайт подписан ключом BETA_KEY: его подставляет preview.yml и в сервер, и в калитку сайта (server/beta-gate.js).
+const BETA_KEY = '';
+const betaSchema = (db) => db.batch([
+  db.prepare('CREATE TABLE IF NOT EXISTS beta_inv (code TEXT PRIMARY KEY, name TEXT NOT NULL, nick TEXT NOT NULL DEFAULT \'\', uid INTEGER UNIQUE, who TEXT, ts INTEGER NOT NULL, used INTEGER, seen INTEGER, off INTEGER NOT NULL DEFAULT 0, rate TEXT, rated INTEGER)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS beta_bug (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL, ts INTEGER NOT NULL, text TEXT NOT NULL, info TEXT, img TEXT, done INTEGER NOT NULL DEFAULT 0)'),
+]);
+const betaRnd = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => 'abcdefghjkmnpqrstuvwxyz23456789AB'[b % 32]).join('');
+const betaPass = async (uid, ms) => { const p = `${uid}.${Date.now() + ms}`; return BETA_KEY ? `${p}.${[...new Uint8Array(await hmac(BETA_KEY, p))].map((b) => b.toString(16).padStart(2, '0')).join('')}` : ''; };
+async function betaOne(env, body) {
+  const db = env.DB; await schema(db); let x = null; try { x = JSON.parse((await getSetting(db, 'beta:one')) || 'null'); } catch (e) { x = null; }
+  if (!x || !body.code || x.c !== String(body.code) || Date.now() > x.t) return { ok: false, why: 'old' };
+  // код одноразовый: пропуск получает только тот, кто его погасил
+  const r = await db.prepare("DELETE FROM settings WHERE k = 'beta:one' AND v = ?").bind(JSON.stringify(x)).run();
+  return r.meta.changes ? { ok: true, pass: await betaPass(x.u, 30 * 864e5) } : { ok: false, why: 'old' };
+}
+async function beta(env, user, body) {
+  const db = env.DB, uid = Number(user.id), act = String(body.act || 'me'), now = Date.now(); await schema(db); await betaSchema(db);
+  const adm = await isAdminId(env, uid), mine = () => db.prepare('SELECT * FROM beta_inv WHERE uid = ?').bind(uid).first();
+  let me = await mine();
+  if (act === 'enter') {
+    const code = /^bt_([A-Za-z0-9]{8,20})$/.exec(user.start_param || ''), who = user.username ? `@${user.username}` : clean(user.first_name, 30);
+    if (!me && code && !adm) {
+      const x = await db.prepare('SELECT * FROM beta_inv WHERE code = ?').bind(code[1]).first();
+      if (!x) return { ok: false, why: 'none' }; if (x.off) return { ok: false, why: 'off' }; if (x.uid) return { ok: false, why: 'taken' };
+      if (x.nick && x.nick !== String(user.username || '').toLowerCase()) return { ok: false, why: 'other' };
+      await db.prepare('UPDATE beta_inv SET uid = ?1, who = ?2, used = ?3 WHERE code = ?4 AND uid IS NULL AND off = 0').bind(uid, who, now, code[1]).run(); me = await mine();
+      if (!me) return { ok: false, why: 'taken' }; await tellAdmins(env, `🎮 Бета-тест: ${me.name} (${who}) открыл приглашение`);
+    }
+    if (!adm && (!me || me.off)) return { ok: false, why: me ? 'off' : 'none' };
+    if (me) await db.prepare('UPDATE beta_inv SET seen = ? WHERE code = ?').bind(now, me.code).run();
+    return { ok: true, pass: await betaPass(uid, 864e5) };
+  }
+  if (act === 'me') { let rate = null; try { rate = me && JSON.parse(me.rate || 'null'); } catch (e) { rate = null; } return { ok: true, admin: adm, tester: !!me && !me.off, name: me ? me.name : '', rate }; }
+  if (act === 'bug' || act === 'rate') {
+    if (!adm && (!me || me.off)) return { ok: false, error: 'forbidden' }; const nm = me ? me.name : 'Админ';
+    if (act === 'rate') {
+      const r = {}; ['match', 'career', 'market', 'look', 'easy'].forEach((k) => { const v = Math.floor(Number((body.r || {})[k])); if (v >= 1 && v <= 5) r[k] = v; });
+      const v = { r, good: clean(body.good, 800), bad: clean(body.bad, 800) }; if (!me || !Object.keys(r).length) return { ok: false };
+      await db.prepare('UPDATE beta_inv SET rate = ?, rated = ? WHERE code = ?').bind(JSON.stringify(v), now, me.code).run();
+      const N = { match: 'Матчи', career: 'Карьера', market: 'Трансферы', look: 'Внешний вид', easy: 'Понятность' };
+      await tellAdmins(env, `⭐ Оценка от ${nm}\n\n${Object.entries(r).map(([k, x]) => `${N[k]}: ${x} из 5`).join('\n')}${v.good ? `\n\nПонравилось: ${v.good}` : ''}${v.bad ? `\n\nИсправить: ${v.bad}` : ''}`); return { ok: true };
+    }
+    const text = clean(body.text, 1500), info = clean(body.info, 900), img = String(body.img || ''); if (text.length < 5) return { ok: false };
+    if (img && (img.length > 600000 || !/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(img))) return { ok: false, error: 'image' };
+    const n = await db.prepare('SELECT COUNT(*) AS n FROM beta_bug WHERE uid = ? AND ts > ?').bind(uid, now - 864e5).first(); if (n.n >= 40) return { ok: false, error: 'many' };
+    await db.prepare('INSERT INTO beta_bug (uid, ts, text, info, img) VALUES (?, ?, ?, ?, ?)').bind(uid, now, text, info, img || null).run();
+    await tellAdmins(env, `🐞 Баг от ${nm}\n\n${text}${img ? '\n\n📷 Скриншот в игре: Меню → Бета-тест' : ''}\n\n— ${info}`); return { ok: true };
+  }
+  if (!adm) return { ok: false, error: 'forbidden' };
+  if (act === 'new') {
+    const name = clean(body.name, 30), nick = String(body.nick || '').trim().replace(/^@/, '').toLowerCase().slice(0, 32); if (!name) return { ok: false }; if (nick && !/^[a-z0-9_]{4,32}$/.test(nick)) return { ok: false, error: 'nick' };
+    const code = betaRnd(14); await db.prepare('INSERT INTO beta_inv (code, name, nick, ts) VALUES (?, ?, ?, ?)').bind(code, name, nick, now).run();
+  } else if (act === 'off') await db.prepare('UPDATE beta_inv SET off = ? WHERE code = ?').bind(body.on ? 0 : 1, String(body.code || '')).run();
+  else if (act === 'done') await db.prepare('UPDATE beta_bug SET done = 1 - done WHERE id = ?').bind(Math.floor(Number(body.id) || 0)).run();
+  else if (act === 'img') { const x = await db.prepare('SELECT img FROM beta_bug WHERE id = ?').bind(Math.floor(Number(body.id) || 0)).first(); return { ok: !!(x && x.img), img: (x && x.img) || '' }; }
+  else if (act === 'pc') { const c = betaRnd(20); await setSetting(db, 'beta:one', JSON.stringify({ c, u: uid, t: now + 600000 })); return { ok: true, code: c }; }
+  else if (act !== 'list') return { ok: false, error: 'act' };
+  const inv = (await db.prepare('SELECT code, name, nick, who, uid, ts, used, seen, off, rate, rated FROM beta_inv ORDER BY ts DESC LIMIT 50').bind().all()).results, bugs = (await db.prepare('SELECT b.id, b.ts, b.text, b.info, b.done, b.img IS NOT NULL AS pic, i.name FROM beta_bug b LEFT JOIN beta_inv i ON i.uid = b.uid ORDER BY b.done, b.id DESC LIMIT 100').bind().all()).results;
+  return { ok: true, inv, bugs };
+}
 const isAdminId = async (env, id) => (await adminIds(env)).includes(Number(id));
 async function tellAdmins(env, text) { for (const id of await adminIds(env)) await tg(env, 'sendMessage', { chat_id: id, text }); }
 
@@ -2431,6 +2493,14 @@ async function route(request, env) {
   }
   // экономика, рынок и история — только проверочный сервер (см. STAGING)
   if (/^\/music\/(list|part)$/.test(url.pathname) && request.method === 'GET') return ecoOn(env, url) ? musGet(env, url) : json({ ok: false, error: 'off' }, 404);
+  if (url.pathname === '/beta' && request.method === 'POST') { // закрытый бета-тест — только проверочный сервер
+    if (!ecoOn(env, url) || !env.DB) return json({ ok: false, error: 'off' });
+    let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'bad json' }, 400); }
+    if (body.act === 'one') return json(await betaOne(env, body)); // ссылка для браузера: Telegram там нет
+    const user = await verifyInit(body.initData, botToken(env));
+    if (!user) return json({ ok: false, error: 'unauthorized' }, 401);
+    return json(await beta(env, user, body));
+  }
   if (url.pathname === '/eco' && request.method === 'POST') {
     if (!ecoOn(env, url)) return json({ ok: false, error: 'off' });
     if (!env.DB) return json({ ok: false, error: 'no database' }, 500);
