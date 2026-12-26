@@ -4,6 +4,8 @@
 const Beta = (() => {
   const APP = 'https://t.me/JacksonGamesbot/preview', R = [['match', 'Матчи'], ['career', 'Карьера'], ['market', 'Трансферы'], ['look', 'Внешний вид'], ['easy', 'Понятность']];
   let me = null, el = null, tab = 'bug', pic = '', rate = { r: {}, good: '', bad: '' }, D = null, busy = 0, txt = '';
+  // подсказка поверх окна: общая всплывашка игры лежит под ним
+  const toast = (t) => { if (!el) return window.toast ? window.toast(t) : 0; const o = el.querySelector('.bt-t'); if (o) o.remove(); el.insertAdjacentHTML('beforeend', `<p class="bt-t" role="status">${esc(t)}</p>`); const n = el.lastChild; setTimeout(() => n.remove(), 3500); };
   const W = () => (window.Telegram && window.Telegram.WebApp) || null, on = () => typeof CONFIG !== 'undefined' && CONFIG.stage && CONFIG.api && !!(W() && W().initData);
   const post = async (act, b = {}) => fetch(`${CONFIG.api}/beta`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...b, act, initData: W().initData }) }).then((r) => r.json());
   const role = () => (me ? (me.admin ? 'admin' : me.tester ? 'tester' : '') : ''), day = (t) => (t ? new Date(t).toLocaleString('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '');
@@ -35,12 +37,12 @@ const Beta = (() => {
     const b = e.target.closest('[data-b]'); if (!b || b.disabled) return; const [a, v, n] = b.dataset.b.split(':'); Sound.play('tap');
     if (a === 'close') return close(); if (a === 'tab') { tab = v; return draw(); } if (a === 'st') { rate.r[v] = +n; return draw(); } if (a === 'nopic') { pic = ''; return draw(); } if (a === 'send') return send(D.inv.find((x) => x.code === v)); if (busy) return;
     const val = (k) => { const i = el.querySelector(`[data-i="${k}"]`); return i ? i.value.trim() : ''; };
-    if (a === 'bug' && txt.trim().length < 5) return toast('Напиши чуть подробнее'); const nm = val('name'), nk = val('nick'); if (a === 'new' && !nm) return toast('Напиши имя'); busy = 1; if (a === 'bug' || a === 'rate') draw();
+    if (a === 'bug' && txt.trim().length < 5) return toast('Напиши чуть подробнее'); const nk = val('nick').replace(/^(https?:\/\/)?(t\.me\/)?@?/i, '').trim(), nm = val('name') || nk; if (a === 'new' && !nm) return toast('Напиши имя или ник'); busy = 1; if (a === 'bug' || a === 'rate') draw();
     try {
       const r = a === 'bug' ? await post('bug', { text: txt, info: info(), img: pic }) : a === 'rate' ? await post('rate', rate) : a === 'new' ? await post('new', { name: nm, nick: nk }) : a === 'off' ? await post('off', { code: v, on: +n }) : a === 'done' || a === 'img' || a === 'pc' ? await post(a, { id: v }) : null;
-      if (!r || !r.ok) toast(r && r.error === 'nick' ? 'Такого ника не бывает: проверь буквы' : 'Не получилось. Попробуй ещё раз'); else if (a === 'bug') { txt = pic = ''; toast('Спасибо! Баг отправлен'); } else if (a === 'rate') { toast('Спасибо за оценку!'); close(); } else if (a === 'pc') copy(`${location.origin}/?pc=${r.code}`); else if (a === 'img') { const x = D.bugs.find((q) => q.id === +v); if (x) x.png = r.img; } else { D = r; if (a === 'new') send(r.inv.find((x) => x.name === nm && !x.uid) || r.inv[0]); }
+      if (!r || !r.ok) toast(r && r.error === 'nick' ? 'Такого ника не бывает: проверь буквы' : 'Не получилось. Попробуй ещё раз'); else if (a === 'bug') { txt = pic = ''; close(); toast('Спасибо! Баг отправлен'); } else if (a === 'rate') { close(); toast('Спасибо за оценку!'); } else if (a === 'pc') copy(`${location.origin}/?pc=${r.code}`); else if (a === 'img') { const x = D.bugs.find((q) => q.id === +v); if (x) x.png = r.img; } else { D = r; if (a === 'new') send(r.inv.find((x) => x.name === nm && !x.uid) || r.inv[0]); }
     } catch (err) { toast('Нет связи. Попробуй ещё раз'); }
-    busy = 0; draw();
+    busy = 0; const tip = el && el.querySelector('.bt-t'); draw(); if (tip && el) el.appendChild(tip);
   }
   const btn = () => (role() ? `<button class="ck-b dim" data-a="beta">${role() === 'admin' ? 'Бета-тест' : 'Нашёл баг или есть идея'}</button>` : '');
   // тестеру — маленькая кнопка сбоку: баг пишут сразу, пока он на экране
