@@ -3,6 +3,7 @@
 let ac = null, master = null, noiseBuf = null, crowd = null;
 // настройки «Звук» и «Вибрация» из меню (общие для всех режимов, хранятся на телефоне)
 const pref = (k) => { try { return localStorage.getItem(k) !== '0'; } catch (e) { return true; } };
+try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* старый телефон */ } // не глушим музыку из других приложений
 let muted = !pref('sj.sound'), vibro = pref('sj.vibro');
 export function setSound(on, save = true) { muted = !on; if (save) try { localStorage.setItem('sj.sound', on ? '1' : '0'); } catch (e) { /* без памяти */ } if (master) master.gain.setTargetAtTime(muted ? 0 : 0.9, ac.currentTime, 0.05); }
 export function setVibro(on) { vibro = on; try { localStorage.setItem('sj.vibro', on ? '1' : '0'); } catch (e) { /* без памяти */ } }

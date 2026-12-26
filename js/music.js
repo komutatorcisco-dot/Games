@@ -115,22 +115,22 @@ const Music = (() => {
   function start() {
     if (playing || !LIST.length) return;
     try {
-      const t = cur(); playing = true;
+      const t = cur(); playing = true; audioMode('playback');
       if (t.f || t.net) {
         if (!el) { el = new Audio(); el.preload = 'none'; el.volume = 0.6; el.onended = () => (el.dataset.u === 'пусто' ? 0 : Store.d.mrep ? (el.currentTime = 0, el.play().catch(() => {})) : go(1)); el.ontimeupdate = bar9; el.onplaying = () => { fails = 0; }; el.onerror = () => { if (playing && el.dataset.u !== 'пусто' && !cur().ch && ++fails < LIST.length) go(1); }; }
-        const say = (e) => { if (e.name === 'NotAllowedError') { playing = false; draw(); } }, run = (u) => { if (el.dataset.u !== t.id) { el.src = u; el.dataset.u = t.id; } const pr = el.play(); if (pr) pr.catch(say); };
+        const say = (e) => { if (e.name === 'NotAllowedError') { playing = false; audioMode('ambient'); draw(); } }, run = (u) => { if (el.dataset.u !== t.id) { el.src = u; el.dataset.u = t.id; } const pr = el.play(); if (pr) pr.catch(say); };
         if (t.f) run(`js/audio/${encodeURIComponent(t.f)}`);
         else if (el.dataset.u === t.id) run(); else { el.dataset.u = 'пусто'; el.src = HUSH; const pr = el.play(); if (pr) pr.catch(say); /* айфон разрешает звук только сразу после касания */ wait = t.id; pull(t).then((u) => { if (wait === t.id) wait = ''; if (playing && cur() === t) run(u); else if (cur() === t) el.dataset.u = ''; }).catch(() => { if (wait === t.id) wait = ''; if (playing && cur() === t) { if (++fails < LIST.length) go(1); else { playing = false; draw(); } } }); }
       } else {
         setup(); if (ctx.state === 'suspended') ctx.resume(); T = t; STEP = 30 / t.bpm; step = 0; t0 = ctx.currentTime; filter.frequency.value = t.lp; nextTime = ctx.currentTime + 0.1;
         master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(master.gain.value, ctx.currentTime); master.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 1.2); timer = setInterval(tick, 60);
       }
-    } catch (e) { playing = false; }
+    } catch (e) { playing = false; audioMode('ambient'); }
     draw();
   }
 
   function stop() {
-    if (!playing) return; playing = false; clearInterval(timer); if (el) el.pause();
+    if (!playing) return; playing = false; clearInterval(timer); if (el) el.pause(); audioMode('ambient');
     try { if (master) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(master.gain.value, ctx.currentTime); master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.3); } } catch (e) { /* ничего */ }
     draw();
   }
@@ -146,16 +146,18 @@ const Music = (() => {
   function bar9() { if (!box || box.hidden) return; const u = box.querySelector('.pr u'), t = cur(); if (!u) return; const v = !t.ch ? (el && el.duration ? el.currentTime / el.duration : 0) : ctx && playing ? Math.min(1, (ctx.currentTime - t0) / LONG) : 0; u.style.transform = `scaleX(${v.toFixed(3)})`; }
   function draw() {
     if (!box || box.hidden) return; const ins = box.querySelector('[data-in="n"]'); if (ins && file && up === null) { file.n = ins.value; file.a = box.querySelector('[data-in="a"]').value; } const t = cur(), y = (box.querySelector('.ls') || {}).scrollTop || 0;
-    box.innerHTML = `<div class="bg" data-mu="close"></div><section role="dialog" aria-modal="true" aria-label="Музыка" style="--c:${t.c || '#5b8cff'}"><button class="x" data-mu="close" aria-label="Закрыть">${ic('x')}</button><div class="now ${playing ? 'on' : ''}"><div class="cv">${wave}</div><b>${safe(t.n)}</b><small>${who(t)}</small><div class="pr"><u></u></div><div class="ct"><button data-mu="rep" class="${Store.d.mrep ? 'on' : ''}" aria-pressed="${!!Store.d.mrep}" aria-label="Повторять трек">${ic('rep')}</button><button data-mu="prev" aria-label="Предыдущий">${ic('prev')}</button><button class="go" data-mu="play" aria-label="${playing ? 'Пауза' : 'Играть'}">${ic(playing ? 'pause' : 'play')}</button><button data-mu="next" aria-label="Следующий">${ic('next')}</button><span></span></div></div>${adminV()}<div class="ls">${LIST.map((q) => `<div class="rw"><button data-mu="t" data-id="${safe(q.id)}" class="${q === t ? 'on' : ''}" style="--c:${q.c || '#5b8cff'}"><i>${q === t && playing ? wave : ic('play')}</i><span><b>${safe(q.n)}</b><small>${who(q)}</small></span></button>${q.net && boss() ? `<button class="rm ${del === q.net ? 'q' : ''}" data-mu="del" data-id="${q.net}" aria-label="Убрать песню ${safe(q.n)}">${del === q.net ? 'Убрать?' : ic('x')}</button>` : ''}</div>`).join('')}</div></section>`;
+    box.innerHTML = `<div class="bg" data-mu="close"></div><section role="dialog" aria-modal="true" aria-label="Музыка" style="--c:${t.c || '#5b8cff'}"><button class="x" data-mu="close" aria-label="Закрыть">${ic('x')}</button><div class="now ${playing ? 'on' : ''}"><div class="cv">${wave}</div><b>${safe(t.n)}</b><small>${who(t)}</small><div class="pr"><u></u></div><div class="ct"><button data-mu="rep" class="${Store.d.mrep ? 'on' : ''}" aria-pressed="${!!Store.d.mrep}" aria-label="Повторять трек">${ic('rep')}</button><button data-mu="prev" aria-label="Предыдущий">${ic('prev')}</button><button class="go" data-mu="play" aria-label="${playing ? 'Пауза' : 'Играть'}">${ic(playing ? 'pause' : 'play')}</button><button data-mu="next" aria-label="Следующий">${ic('next')}</button><span></span></div></div><button class="au ${Store.d.mauto ? 'on' : ''}" data-mu="auto" role="switch" aria-checked="${!!Store.d.mauto}"><span>Включать при входе в игру</span><i></i></button>${adminV()}<div class="ls">${LIST.map((q) => `<div class="rw"><button data-mu="t" data-id="${safe(q.id)}" class="${q === t ? 'on' : ''}" style="--c:${q.c || '#5b8cff'}"><i>${q === t && playing ? wave : ic('play')}</i><span><b>${safe(q.n)}</b><small>${who(q)}</small></span></button>${q.net && boss() ? `<button class="rm ${del === q.net ? 'q' : ''}" data-mu="del" data-id="${q.net}" aria-label="Убрать песню ${safe(q.n)}">${del === q.net ? 'Убрать?' : ic('x')}</button>` : ''}</div>`).join('')}</div></section>`;
     box.querySelector('.ls').scrollTop = y; bar9();
   }
   function open() {
-    if (!box) { box = document.createElement('div'); box.id = 'mus'; document.body.appendChild(box); box.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('[data-mu]'); if (!b) return; const a = b.dataset.mu; if (a === 'close') { box.hidden = true; box.innerHTML = ''; } else if (a === 'play') { if (playing) { Store.d.music = false; save(); stop(); } else { Store.d.music = true; save(); start(); } } else if (a === 'rep') { Store.d.mrep = Store.d.mrep ? 0 : 1; Store.save(); draw(); } else if (a === 'no') { file = null; draw(); } else if (a === 'send') send(); else if (a === 'del') remove(+b.dataset.id); else if (a === 't') { if (b.dataset.id === cur().id && playing) return; pick(b.dataset.id); } else go(a === 'next' ? 1 : -1); }); box.addEventListener('change', (e) => { if (e.target.type === 'file') choose(e.target.files[0]); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box && !box.hidden) { box.hidden = true; box.innerHTML = ''; } }); }
+    if (!box) { box = document.createElement('div'); box.id = 'mus'; document.body.appendChild(box); box.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('[data-mu]'); if (!b) return; const a = b.dataset.mu; if (a === 'close') { box.hidden = true; box.innerHTML = ''; } else if (a === 'play') { if (playing) { Store.d.music = false; save(); stop(); } else { Store.d.music = true; save(); start(); } } else if (a === 'rep') { Store.d.mrep = Store.d.mrep ? 0 : 1; Store.save(); draw(); } else if (a === 'auto') { Store.d.mauto = Store.d.mauto ? 0 : 1; Store.save(); draw(); } else if (a === 'no') { file = null; draw(); } else if (a === 'send') send(); else if (a === 'del') remove(+b.dataset.id); else if (a === 't') { if (b.dataset.id === cur().id && playing) return; pick(b.dataset.id); } else go(a === 'next' ? 1 : -1); }); box.addEventListener('change', (e) => { if (e.target.type === 'file') choose(e.target.files[0]); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box && !box.hidden) { box.hidden = true; box.innerHTML = ''; } }); }
     box.hidden = false; draw(); load(true);
   }
 
   // Браузер разрешает звук только после касания экрана: стартуем на первом тапе.
   function arm() {
+    // сама музыка не начинается: человек может слушать своё. Начнёт при входе, только если это включили в плеере
+    if (!Store.d.mauto) Store.d.music = false;
     load();
     const go = () => {
       if (Store.d.music) start();
@@ -165,7 +167,7 @@ const Music = (() => {
     document.addEventListener('pointerdown', go);
     document.addEventListener('keydown', go);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) stop();
+      if (document.hidden) { stop(); if (!Store.d.mauto) Store.d.music = false; } // свернул игру и включил своё — не перебиваем
       else if (Store.d.music && (ctx || el)) start();
     });
   }

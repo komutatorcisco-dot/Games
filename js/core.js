@@ -354,6 +354,9 @@ const Coins = {
 };
 
 // Простые звуки без файлов: синтез через WebAudio.
+// Музыка и видео из других приложений не глушатся: звуки игры идут поверх (айфон, «ambient»). Свой плеер на время песни берёт «playback».
+const audioMode = (t) => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { /* старый телефон */ } };
+audioMode('ambient');
 const Sound = {
   ctx: null,
   play(kind) {
