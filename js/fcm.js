@@ -765,7 +765,7 @@ const FCM = (() => {
     const row = (attr, k, t) => `<button class="fm-pf-row" ${attr}>${sv(k)}<span>${t}</span><b>›</b></button>`;
     const draw = () => { el.innerHTML = `<div class="fm-prf">
         <div class="fm-pf-me"><span class="fm-ava big">${esc(u.emoji || '⚽')}</span><span><b>${esc(u.nick || 'Игрок')}</b><small>${cup}${trophies()} трофеев · карточек ${own}</small></span></div>
-        <div class="fm-pf-tgs">${tg('music', 'Музыка', Store.d.music !== false)}${tg('sound', 'Звуки', !!Store.d.sound)}</div>
+        <div class="fm-pf-tgs"><button class="fm-pf-tg ${Store.d.music ? 'on' : ''}" data-act="music">${sv('music')}<span>Музыка<small>${typeof Music !== 'undefined' && Music.now && Store.d.music ? esc(Music.now().t.n) : 'Выключена'}</small></span><b class="mu-ar">›</b></button>${tg('sound', 'Звуки', !!Store.d.sound)}</div>
         <div class="fm-pf-list">
           ${row('data-fmp="coll"', 'coll', 'Коллекция')}
           ${row('data-act="refs"', 'refs', 'Пригласи друга')}

@@ -174,6 +174,21 @@ const Cloud = (() => {
   const call = (fn, ...args) => new Promise((ok) => { try { cs()[fn](...args, (err, res) => ok(err ? null : res)); } catch (e) { ok(null); } });
   const srvOn = () => typeof Board !== 'undefined' && Board.ready && Board.ready();
   const tro = (d) => Math.min(15000, Math.max(0, Math.floor(Number(d && d.rw && d.rw.trophies) || 0)));
+  // Карьера одна на аккаунт: у неё своя отметка времени cct, и свежая карьера берётся из любой копии, сколько бы трофеев там ни было
+  const CAR = ['cc', 'ccs', 'ccn', 'cchow', 'cct'], far = (c) => (c ? (c.season || 0) * 1000 + (c.step || 0) : -1);
+  const fresher = (a, b) => ((a.cct || 0) !== (b.cct || 0) ? (a.cct || 0) > (b.cct || 0) : !a.cct && far(a.cc) > far(b.cc));
+  // to — куда, from — откуда. Карьера, которой в новой копии нет вовсе, не пропадает: встаёт в свободное место
+  function takeCareer(to, from) {
+    const all = (d) => [d.cc, ...(Array.isArray(d.ccs) ? d.ccs : [])].filter(Boolean), old = to.cct ? [] : all(to), src = JSON.parse(JSON.stringify(CAR.map((k) => (from[k] === undefined ? null : from[k]))));
+    CAR.forEach((k, i) => { if (src[i] === null) delete to[k]; else to[k] = src[i]; }); if (!old.length) return to;
+    const has = new Set(all(to).map((c) => c.seed)); if (!Array.isArray(to.ccs)) to.ccs = [null, null, null]; to.ccn = to.ccn || 0;
+    old.filter((c) => !has.has(c.seed)).forEach((c) => { const i = [0, 1, 2].find((n) => n !== to.ccn && !to.ccs[n]); if (i !== undefined) to.ccs[i] = c; }); return to;
+  }
+  // из нескольких копий: прогресс — от лучшей, карьера — от самой свежей. ts0 — время нашей копии на момент запуска
+  function choose(mine, others, ts0) {
+    const L = others.filter((x) => x && typeof x === 'object'), me = { ...mine, ts: ts0 }; let best = null, car = mine; L.forEach((x) => { if (better(x, best || me)) best = x; if (fresher(x, car)) car = x; });
+    return { best, car: car === mine ? null : car };
+  }
   const better = (a, b) => tro(a) > tro(b) || (tro(a) === tro(b) && (a.ts || 0) > (b.ts || 0));
 
   async function push() {
@@ -185,6 +200,7 @@ const Cloud = (() => {
       await Promise.all(Array.from({ length: n }, (_, i) => call('setItem', pfx() + 's' + i, str.slice(i * CHUNK, (i + 1) * CHUNK))));
       await call('setItem', pfx() + 'sn', String(n));
       await call('setItem', pfx() + 'st', String(Store.d.ts || 0));
+      if (Store.d.cct) await call('setItem', pfx() + 'ct', String(Store.d.cct));
     } finally { busy = false; }
     if (again) { again = false; push(); }
   }
@@ -199,8 +215,19 @@ const Cloud = (() => {
     const body = JSON.stringify({ initData: TG.initData, data: JSON.stringify(Store.d, (k, v) => k === 'social' ? undefined : v) });
     try {
       if (beacon && navigator.sendBeacon && navigator.sendBeacon((CONFIG.api || CONFIG.donateApi) + '/save', body)) return;
-      fetch((CONFIG.api || CONFIG.donateApi) + '/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: body.length < 60000 }).catch(() => {});
+      fetch((CONFIG.api || CONFIG.donateApi) + '/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: body.length < 60000 }).then((r) => r.json()).then((r) => { if (r && r.kept) again9(); }).catch(() => { srvLast = ''; });
     } catch (e) { /* нет сети */ }
+  }
+  // сервер оставил у себя копию с бо́льшим числом трофеев: сводим их вместе и отправляем ещё раз, но не чаще раза в минуту
+  let ag9 = 0; function again9() { if (Date.now() - ag9 < 60000) return; ag9 = Date.now(); srvLast = ''; pull(); }
+  // после хода в карьере копия уходит на сервер через 12 секунд, а не через две минуты
+  let carT = null; function career() { if (!ready) return; clearTimeout(timer); timer = setTimeout(() => { timer = null; push(); }, 800); if (srvOn() && !carT) carT = setTimeout(() => { carT = null; pushSrv(); }, 12000); }
+  // на другом устройстве сыграли дальше? Сначала читаем одну короткую отметку, всё сохранение — только если она новее
+  let ck9 = 0; async function check(force) {
+    if (!ready || busy || (!force && Date.now() - ck9 < 8000)) return false; ck9 = Date.now(); let d = null;
+    if (cs()) { const m = await call('getItems', [pfx() + 'ct']); if (!m || (+m[pfx() + 'ct'] || 0) <= (Store.d.cct || 0)) return false; for (let n = 0; n < 3 && !(d && (d.cct || 0) > (Store.d.cct || 0)); n++) { if (n) await new Promise((ok) => setTimeout(ok, 2500)); d = await readTg(); } }
+    else if (force) d = await readSrv();
+    if (!d || (d.cct || 0) <= (Store.d.cct || 0) || (d.ts || 0) < wipedAt()) return false; takeCareer(Store.d, d); try { localStorage.setItem(Store.KEY, JSON.stringify(Store.d)); } catch (e) { /* без локальной копии */ } return true;
   }
   // облако Telegram — не чаще раза в 3 секунды, сервер — раз в 2 минуты (и при сворачивании)
   function schedule() {
@@ -245,21 +272,22 @@ const Cloud = (() => {
     } catch (e) { return null; }
   }
   // При запуске: сравниваем копии и берём лучшую; потом отправляем её во все места
-  async function pull() {
+  let again0 = 0; async function pull() {
     let got = false;
     try {
       const [a, b, w] = await Promise.all([readTg(), readSrv(), cs() && pfx() ? call('getItems', [pfx() + 'wipe']) : null]);
       const since = Math.max(wipedAt(), +((w || {})[pfx() + 'wipe']) || 0);
       if (since && (Store.d.ts || 0) < since) { Store.d = Store.defaults(); Store.d.ts = since; } // сброс сделан на другом устройстве
-      let best = null;
-      [a, b].forEach((x) => { if (x && typeof x === 'object' && (x.ts || 0) >= since && better(x, best || Store.d)) best = x; });
+      const { best, car } = choose(Store.d, [a, b].filter((x) => x && (x.ts || 0) >= since), again0 ? Store.d.ts : Store.loadedTs); again0 = 1;
       if (best) {
         const ts = best.ts;
-        const social = Store.d.social;
-        Store.d = Store.merge(best); Store.d.ts = ts; Store.d.social = social;
+        const social = Store.d.social, mine = CAR.reduce((o, k) => { o[k] = Store.d[k]; return o; }, {});
+        Store.d = Store.merge(best); Store.d.ts = ts; Store.d.social = social; if (!car || car !== best) CAR.forEach((k) => { if (mine[k] === undefined) delete Store.d[k]; else Store.d[k] = mine[k]; });
+        else takeCareer(Store.d = { ...Store.d, ...Object.fromEntries(CAR.map((k) => [k, mine[k]])) }, car);
         try { localStorage.setItem(Store.KEY, JSON.stringify(Store.d)); } catch (e) { /* без локальной копии */ }
         got = true;
       }
+      if (car && car !== best) { takeCareer(Store.d, car); got = true; try { localStorage.setItem(Store.KEY, JSON.stringify(Store.d)); } catch (e) { /* без локальной копии */ } }
     } catch (e) { /* остаёмся на локальной копии */ }
     ready = true;
     push(); pushSrv();
@@ -269,9 +297,9 @@ const Cloud = (() => {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || !ready) return;
     if (timer) { clearTimeout(timer); timer = null; push(); }
-    if (srvTimer) { clearTimeout(srvTimer); srvTimer = null; pushSrv(true); }
+    if (srvTimer || carT) { clearTimeout(srvTimer); clearTimeout(carT); srvTimer = carT = null; pushSrv(true); }
   });
-  return { schedule, pull, push, pushSrv, wipe, on: () => !!cs() };
+  return { career, check, choose, takeCareer, schedule, pull, push, pushSrv, wipe, on: () => !!cs() };
 })();
 
 const Coins = {

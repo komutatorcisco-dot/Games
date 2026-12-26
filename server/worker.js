@@ -1273,10 +1273,36 @@ async function ecoWipeCheck(db, uid) {
   return { ok: true, left, clean: !Object.keys(left).length };
 }
 
+// ---------- музыка игры (26.12): песни добавляет и убирает только админ, остальные слушают. Работает там же, где /eco, — на проверочном сервере ----------
+// песня лежит кусками base64 (music_parts), чтобы влезать в строку D1; отдаём кусок как есть, собирает его игра
+const MUS = { part: 393216, max: 12 * 1048576, all: 200 * 1048576, n: 60 };
+async function musSchema(db) { await db.batch([db.prepare('CREATE TABLE IF NOT EXISTS music (id INTEGER PRIMARY KEY AUTOINCREMENT, n TEXT, a TEXT, size INTEGER, parts INTEGER, mime TEXT, live INTEGER DEFAULT 0, ts INTEGER)'), db.prepare('CREATE TABLE IF NOT EXISTS music_parts (id INTEGER, i INTEGER, d TEXT, PRIMARY KEY (id, i))')]); }
+async function musGet(env, url) {
+  const db = env.DB; await musSchema(db);
+  if (url.pathname === '/music/list') return new Response(JSON.stringify({ ok: true, list: (await db.prepare('SELECT id, n, a, parts, mime FROM music WHERE live = 1 ORDER BY id DESC').all()).results }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  const r = await db.prepare('SELECT p.d AS d FROM music_parts p JOIN music m ON m.id = p.id WHERE p.id = ? AND p.i = ? AND m.live = 1').bind(Number(url.searchParams.get('id')) | 0, Number(url.searchParams.get('i')) | 0).first();
+  return r ? new Response(r.d, { headers: { 'content-type': 'text/plain', 'cache-control': 'public, max-age=31536000, immutable' } }) : new Response('not found', { status: 404 });
+}
+async function musAdmin(db, act, body) {
+  await musSchema(db); const id = Math.floor(Number(body.id) || 0), txt = (v, d) => String(v || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 60) || d;
+  if (act === 'mus_new') {
+    const size = Math.floor(Number(body.size) || 0), mime = String(body.mime || ''); if (!(size > 1000 && size <= MUS.max)) return { ok: false, error: 'size' }; if (!['audio/mpeg', 'audio/mp4'].includes(mime)) return { ok: false, error: 'type' };
+    const bad = (await db.prepare('SELECT id FROM music WHERE live = 0 AND ts < ?').bind(Date.now() - 3600000).all()).results; for (const x of bad) await db.batch([db.prepare('DELETE FROM music_parts WHERE id = ?').bind(x.id), db.prepare('DELETE FROM music WHERE id = ?').bind(x.id)]); // брошенные загрузки
+    const s = await db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS s FROM music').first(); if (s.n >= MUS.n || s.s + size > MUS.all) return { ok: false, error: 'full' };
+    const r = await db.prepare('INSERT INTO music (n, a, size, parts, mime, live, ts) VALUES (?, ?, ?, ?, ?, 0, ?)').bind(txt(body.n, 'Без названия'), txt(body.a, ''), size, Math.ceil(size / MUS.part), mime, Date.now()).run(); return { ok: true, id: r.meta.last_row_id, part: MUS.part };
+  }
+  const m = await db.prepare('SELECT * FROM music WHERE id = ?').bind(id).first(); if (!m) return { ok: false, error: 'no track' };
+  if (act === 'mus_put') { const i = Math.floor(Number(body.i)), d = String(body.d || ''), need = Math.ceil(Math.min(MUS.part, m.size - i * MUS.part) / 3) * 4; if (m.live || !(i >= 0 && i < m.parts) || d.length !== need || !/^[A-Za-z0-9+/]+={0,2}$/.test(d)) return { ok: false, error: 'part' }; if (!i && !/^(SUQz|\/[\/+][A-Za-z0-9+/])/.test(d) && atob(d.slice(0, 16)).slice(4, 8) !== 'ftyp') return { ok: false, error: 'type' }; await db.prepare('INSERT OR REPLACE INTO music_parts (id, i, d) VALUES (?, ?, ?)').bind(id, i, d).run(); return { ok: true }; }
+  if (act === 'mus_done') { const c = await db.prepare('SELECT COUNT(*) AS n FROM music_parts WHERE id = ?').bind(id).first(); if (c.n !== m.parts) return { ok: false, error: 'part' }; await db.prepare('UPDATE music SET live = 1 WHERE id = ?').bind(id).run(); return { ok: true }; }
+  if (act === 'mus_del') { await db.batch([db.prepare('DELETE FROM music_parts WHERE id = ?').bind(id), db.prepare('DELETE FROM music WHERE id = ?').bind(id)]); return { ok: true }; }
+  return { ok: false, error: 'act' };
+}
+
 async function eco(env, user, body) {
   const db = env.DB, uid = user.id, act = String(body.act || '');
   await schema(db); await ecoSchema(db);
   const admin = async () => isAdminId(env, uid);
+  if (act.startsWith('mus_')) return (await admin()) ? musAdmin(db, act, body) : { ok: false, error: 'forbidden' };
   // рынок выключен: новых лотов, ставок и покупок нет, боты стоят; выставленное раньше доходит до конца само (карточка возвращается
   // продавцу или уходит победителю торгов), свой лот без ставок можно снять
   if (!ECON.market.on) {
@@ -2404,6 +2430,7 @@ async function route(request, env) {
     return json(await onlinePresence(env, null, { act: 'counts' }));
   }
   // экономика, рынок и история — только проверочный сервер (см. STAGING)
+  if (/^\/music\/(list|part)$/.test(url.pathname) && request.method === 'GET') return ecoOn(env, url) ? musGet(env, url) : json({ ok: false, error: 'off' }, 404);
   if (url.pathname === '/eco' && request.method === 'POST') {
     if (!ecoOn(env, url)) return json({ ok: false, error: 'off' });
     if (!env.DB) return json({ ok: false, error: 'no database' }, 500);

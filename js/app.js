@@ -562,7 +562,7 @@ const App = (() => {
       toast(`+${dailyReward(day) * Eco.K()} монет за вход · день ${day}/7`);
       renderHub();
     },
-    music: () => { Music.toggle(); renderProfile(); },
+    music: () => { Music.open(); },
     sound: () => { Store.d.sound = !Store.d.sound; Store.save(); renderProfile(); Sound.play('tap'); },
     // вайп для проверки первого входа: всё стирается (карточки, монеты, трофеи, ник), игра запускается как в первый раз
     wipe: () => Modal.open('<h3>Начать заново?</h3><p>Сотрутся карточки, монеты, трофеи, ник, клуб, витрина и история на проверочном сервере (перед этим он сохранит копию). Игра запустится как в первый раз — с обучением. Основную версию это не затронет.</p>',
@@ -659,6 +659,7 @@ const App = (() => {
       // клуб: красная точка, если ждёт сундук, приз лиги или запрос карточки, который можно выполнить
       setTimeout(() => Clubs.peek().then((n) => $$('[data-act="myclub"]').forEach((el) => el.classList.toggle('kb-dot', n > 0))), 2500);
       if (!got) return;
+      if (typeof CMode !== 'undefined') CMode.fresh();
       Shop.apply(); Coins.render();
       if (Screens.current === 'hub') { renderHub(); if (Store.d.user.nick && $('#nick-in')) Modal.close(); }
       toast('Прогресс загружен из облака Telegram');
