@@ -1,0 +1,55 @@
+// Карьера: спонсоры, отступные и премии, Суперкубок, статистика по турнирам, зал славы
+const assert = require('assert'), fs = require('fs'), D = require('../js/careerdata.js'), E = require('../js/careereng.js'), DB = require('../js/data/careerdb.js');
+const LOW = new Function(fs.readFileSync(__dirname + '/../js/data/cards-low.js', 'utf8') + ';return CARDS_LOW')();
+E.setWorld(...D.world(LOW.map(([id, name, r, pos, club, lg, nat, , born]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, born })), DB));
+const season = (s) => { for (let g = 0; g < 120 && E.next(s); g++) { E.fast(s); s.ev = null; s.pv = null; } };
+
+// спонсоры: у каждого места не меньше трёх разных, условие известно, деньги приходят по договору
+{
+  const SP = Object.keys(D.SPOTS); assert.strictEqual(SP.length, 8); assert.strictEqual(new Set(D.SPONS.map((x) => x[0])).size, D.SPONS.length); assert.strictEqual(new Set(D.SPONS.map((x) => x[1])).size, D.SPONS.length, 'бренды не повторяются');
+  for (const c of ['Черноморец', 'Динамо Киев', 'Реал Мадрид']) {
+    const s = E.create(c); E.camp(s);
+    for (const k of SP) {
+      const O = E.spOffers(s, k); assert.strictEqual(O.length, 3); assert.strictEqual(new Set(O.map((o) => o.b)).size, 3); assert.deepStrictEqual(O.map((o) => o.b), E.spOffers(s, k).map((o) => o.b), 'предложения не скачут');
+      O.forEach((o) => { assert.ok(o.$ > 0 && o.n >= 1 && o.n <= 3 && o.B[2] === k, k); assert.strictEqual(!!o.now, o.c === 'up'); });
+      const b = s.bud, x = E.spSign(s, k, O[0].b); assert.ok(x); assert.ok(Math.abs(s.bud - b - x.now) < 0.01); assert.strictEqual(E.spSign(s, k, O[1].b), null, 'место занято');
+    }
+    assert.strictEqual(E.spFree(s).length, 0); assert.ok(E.arena(s)); season(s); assert.ok(Object.values(s.spo).every((x) => x.m >= 0));
+    for (let i = 0; i < 3; i++) { E.nextSeason(s); s.ev = null; } assert.ok(E.spFree(s).length, 'договоры кончаются');
+  }
+}
+// уровень клуба: к слабому приходят местные, к сильному мировые; закрытые видны с условием
+{
+  const a = E.create('Черноморец'), b = E.create('Реал Мадрид'); b.rp = { [b.club]: 300 }; a.rp = { [a.club]: -300 }; const mx = (s) => Math.max(...Object.keys(D.SPOTS).flatMap((k) => E.spOffers(s, k).map((o) => o.B[9]))); assert.ok(E.spLv(a) < E.spLv(b)); assert.ok(mx(a) <= E.spLv(a) && mx(b) >= 4); assert.ok(E.spLock(a, 'boot').some((x) => x[0] === 'nke') && !E.spLock(b, 'boot').length);
+  for (const k of Object.keys(D.SPOTS)) assert.ok(D.SPONS.filter((x) => x[2] === k && x[9] === 1 && x[3] !== 'eu').length >= 3, k);
+}
+console.log('career: спонсоры ok');
+
+// отступные и премия: зарплата ниже, чужой клуб может забрать, игрока можно уговорить остаться
+{
+  const s = E.create('Динамо Киев'), p = s.sq.find((q) => q.p === 'FW' && !q.lo && E.canSell(s, q)); p.c = s.season; s.bud += 50000;
+  const w0 = E.renewO(s, p, { rc: 0, bn: 0 }), w1 = E.renewO(s, p, { rc: 1, bn: 0 }), w2 = E.renewO(s, p, { rc: 2, bn: 1 }); assert.ok(w2 < w1 && w1 < w0, `${w0} ${w1} ${w2}`); assert.ok(E.rcSum(s, p, 1) > E.rcSum(s, p, 2) && E.rcSum(s, p, 2) > E.valM(s, p));
+  E.renew(s, p.i, { rc: 2, bn: 1 }); assert.ok(p.rc > 0 && p.bn > 0);
+  let stay = 0, go = 0; const J = JSON.stringify(s); for (let i = 0; i < 60; i++) { const c = JSON.parse(J), q = E.by(c, p.i), b = { i: p.i, c: 'Реал Мадрид', $: q.rc, n: c.step, sp: 'rc' }, bud = c.bud; c.bid = b; c.bq = []; const x = E.rcKeep(c, b, Math.random); if (x) { stay++; assert.ok(E.by(c, p.i) && !E.by(c, p.i).rc); } else { go++; assert.ok(!E.by(c, p.i) || E.leaving(c, p.i)); assert.ok(c.bud > bud || E.leaving(c, p.i)); } } assert.ok(stay && go, `${stay} ${go}`);
+  // чужого берём за отступные: не дешевле честной цены, дальше только разговор с игроком
+  s.kn = {}; s.bud = 1e7; let n = 0; for (const [k, q] of E.W.P) { const $ = E.rcOf(s, k); if (!$) continue; assert.ok($ > E.ask(s, k), q.t); if (n) continue; s.kn[k] = s.season; if (!E.wants(s, q) || E.rcNo(s, k)) continue; assert.strictEqual(E.rcPay(s, k), $); assert.strictEqual(E.deal(s, k).$, $); assert.strictEqual(E.rcPay(s, k), null); n++; } assert.ok(n);
+}
+console.log('career: отступные ok');
+
+// Суперкубок и статистика: голы команды сходятся с голами игроков, турниры не смешиваются
+{
+  let sup = 0, won = 0;
+  for (let g = 0; g < 6; g++) {
+    const s = E.create(['Реал Мадрид', 'Динамо Киев', 'Шахтёр'][g % 3]); s.seed = 40 + g; E.camp(s);
+    for (let y = 0; y < 2; y++) {
+      season(s); const L = E.lgOf(s), sum = {}; E.stat(s, `lg:${L}:${E.dv(s)}`).forEach((x) => { assert.ok(x.gm > 0 && x.g >= 0 && x.v >= 4 && x.v <= 10, JSON.stringify(x)); sum[x.c] = (sum[x.c] || 0) + x.g; });
+      assert.ok(Object.keys(sum).length >= 10); ['cu:epl', 'lc', 'lch', 'le', 'lk', `cu:${L}`].forEach((k) => E.stat(s, k).forEach((x) => assert.ok(x.t && x.gm > 0 && Number.isFinite(x.v), k)));
+      const V = E.cupView(s, L); if (V && V.w) assert.strictEqual(V.r[V.r.length - 1].length, 1);
+      for (const p of s.sq) { const t = E.stP(p), gm = Object.values(t).reduce((a, x) => a + x[0], 0), gl = Object.values(t).reduce((a, x) => a + x[1], 0); assert.strictEqual(gm, p.gm || 0, p.t); assert.strictEqual(gl, p.g || 0, p.t); }
+      E.nextSeason(s); s.ev = null; E.camp(s); const m = E.next(s); if (s.su && !s.su.done) { assert.strictEqual(m.k, 'sc'); sup++; const r = m.r; E.fast(s); s.ev = null; s.pv = null; assert.ok(s.su.done); assert.strictEqual(E.next(s).k === 'sc', false, 'только один матч ' + r); if (s.su.won) { won++; assert.ok(s.cups.some((c) => c[0] === 'sc')); } }
+      assert.ok(s.sq.every((p) => !p.sh || p.sh.length <= 5));
+    }
+    const H = E.hallTop(s, 'tg', 10); assert.ok(H.length && H.every((x, i) => !i || H[i - 1].tg >= x.tg)); assert.ok(JSON.stringify(s).length < 90000);
+  }
+  assert.ok(sup >= 2, 'Суперкубков ' + sup); console.log('career: Суперкубок', sup, 'выиграно', won, 'ok');
+}
