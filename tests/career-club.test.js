@@ -53,3 +53,12 @@ console.log('career: отступные ok');
   }
   assert.ok(sup >= 2, 'Суперкубков ' + sup); console.log('career: Суперкубок', sup, 'выиграно', won, 'ok');
 }
+
+// экипировка: уровни усиливают свою линию, именная вещь одного игрока; задания спонсоров выполняются и не копят лишнего
+{
+  const s = E.create('Динамо Киев'); E.camp(s); s.bud += 1e6; const f = s.sq.find((p) => p.p === 'FW'), d = s.sq.find((p) => p.p === 'DF'), e0 = E.eff(f), g0 = E.eff(d), c0 = E.gCost(s, 'boot'); for (let i = 0; i < 5; i++) assert.ok(E.gUp(s, 'boot')); assert.ok(!E.gUp(s, 'boot')); assert.ok(Math.abs(E.eff(f) - e0 - 1.5) < 0.01); assert.strictEqual(E.eff(d), g0);
+  E.spSign(s, 'slv', E.spOffers(s, 'slv')[0].b); const v0 = E.gCost(s, 'shin'); assert.ok(E.gCost(s, 'vest') < v0 && v0 === c0, 'скидка от спонсора'); assert.strictEqual(s.tz.length, 1);
+  s.gx.it.push({ id: 900, k: 'boot', b: 'nke', v: 2, w: 0, y: s.season }); assert.ok(!E.gGive(s, 900, s.sq.find((p) => p.p === 'GK').i)); assert.ok(E.gGive(s, 900, d.i)); assert.ok(Math.abs(E.eff(d) - g0 - 2) < 0.01); assert.ok(E.gGive(s, 900, f.i)); assert.strictEqual(E.eff(d), g0); s.season++; E.gearFit(s); assert.ok(!s.gx.it.length && Math.abs(f.gb - 1.5) < 0.01, 'износилась'); s.season--;
+  let ok = 0, no = 0; for (const c of ['Динамо Киев', 'Реал Мадрид', 'Черноморец']) for (let g = 0; g < 4; g++) { const z = E.create(c); z.seed = 70 + g; E.camp(z); E.spFree(z).forEach((k) => E.spSign(z, k, E.spOffers(z, k)[0].b)); assert.strictEqual(z.tz.length, 2); while (E.next(z)) { E.fast(z); z.ev = null; z.pv = null; assert.ok(z.tz.length <= 2 && z.tz.every((x) => x.m > 0 && x.x < x.n)); z.last.tz.forEach((x) => (x.ok ? ok++ : no++)); } assert.ok(!z.gx || z.gx.it.length <= 14); }
+  assert.ok(ok / (ok + no) > 0.35 && ok / (ok + no) < 0.85, `${ok} из ${ok + no}`); console.log('career: экипировка и задания ok', ok, 'из', ok + no);
+}
