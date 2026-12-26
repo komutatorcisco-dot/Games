@@ -111,20 +111,20 @@ const Onboard = (() => {
     PackOpen.reveal(res, () => { S().step = STEPS.indexOf('tour'); save(); setTimeout(show, 200); }, { pack: 3, name: 'Стартовый пак', art: 5 });
   }
   // показ разделов: подсветка элемента меню и короткая подпись
-  const TOUR = [ // 22.12: три режима своими вкладками
+  const TOUR = [ // 26.12: сначала «Моя команда», потом выбор режима
     ['.hmp', 'Матч', 'Играй своим составом против других игроков и поднимайся в дивизионах.'],
     ['.hnx', 'Что дальше', 'Здесь всегда написано, что сделать сейчас.'],
-    ['.ht.story', 'История', 'Главный сюжет: от двора до финала. Рисуй пасы и удары пальцем, собирай звёзды.'],
-    ['.ht.car', 'Карьера', 'Стань тренером клуба: состав, трансферы, кубки.'],
-    ['.fm-nav [data-fm-tab="team"]', 'Клуб', 'Твой состав, матчи и коллекция карточек.'],
-    ['.fm-nav [data-fm-tab="modes"]', 'Мини-игры', 'Угадайки, викторины, головоломки и дуэли с другом.'],
+    ['.fm-nav [data-fm-tab="team"]', 'Состав', 'Здесь ты собираешь свою команду из карточек.'],
     ['.fm-nav [data-fm-tab="store"]', 'Магазин', 'Паки с игроками. Один пак в день бесплатно.'],
     ['.h3-side', 'Задания и события', 'Красная точка значит, что награду можно забрать.'],
+    ['.st-c.car', 'Карьера', 'Стань тренером клуба: состав, трансферы, кубки.', 'start'],
+    ['.st-c.sto', 'История', 'Путь Джексона от двора до финала.', 'start'],
+    ['.st-c.mg', 'Мини-игры', 'Угадайки, викторины, головоломки и дуэли с другом.', 'start'],
   ];
   function tour(i) {
-    const L = layer(); if (typeof FCM !== 'undefined') FCM.render();
-    if (i >= TOUR.length) return finish();
-    const [sel, t, d] = TOUR[i], target = document.querySelector('#fcm ' + sel);
+    const L = layer(); if (i >= TOUR.length) return finish();
+    const [sel, t, d, at] = TOUR[i]; if (typeof FCM !== 'undefined') FCM.open(at || 'play'); // первые шаги — в «Моей команде», последние — на выборе режима
+    const target = document.querySelector('#fcm ' + sel);
     const r = target ? target.getBoundingClientRect() : { left: innerWidth / 2 - 40, top: innerHeight / 2 - 30, width: 80, height: 60 };
     const pad = 6, x = r.left - pad, y = r.top - pad, w = r.width + pad * 2, h = r.height + pad * 2;
     const below = y + h + 130 < innerHeight, tx = Math.max(12, Math.min(innerWidth - 292, x + w / 2 - 140));
