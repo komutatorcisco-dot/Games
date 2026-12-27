@@ -47,14 +47,14 @@ def mix(f,a,c,typ='MIX'):
 wob=math_('MULTIPLY',math_('SUBTRACT',noise(.8),.5),.5)
 st=math_('GREATER_THAN',math_('PINGPONG',math_('ADD',math_('ADD',sep.outputs[1],52.5),wob),5.833),2.9166)
 st=math_('GREATER_THAN',math_('SINE',math_('MULTIPLY',math_('ADD',math_('ADD',sep.outputs[1],52.5),wob),math.pi/5.8333)),0)
-base=mix(st,(.040,.108,.024),(.066,.150,.034)); big=noise(.09,3); base=mix(math_('MULTIPLY',big,.55),base,(.075,.125,.032)); fine=noise(7,8,.8); base=mix(math_('MULTIPLY',math_('GREATER_THAN',fine,.56),.35),base,(.105,.19,.055)); base=mix(math_('MULTIPLY',math_('LESS_THAN',fine,.43),.4),base,(.022,.06,.010))
+st2=math_('GREATER_THAN',math_('SINE',math_('MULTIPLY',math_('ADD',math_('ADD',sep.outputs[0],34),wob),math.pi/5.6667)),0); base=mix(st,(.034,.098,.022),(.066,.156,.034)); base=mix(math_('MULTIPLY',st2,.16),base,(.085,.19,.045)); big=noise(.09,3); base=mix(math_('MULTIPLY',big,.55),base,(.075,.125,.032)); fine=noise(7,8,.8); base=mix(math_('MULTIPLY',math_('GREATER_THAN',fine,.56),.35),base,(.105,.19,.055)); base=mix(math_('MULTIPLY',math_('LESS_THAN',fine,.43),.4),base,(.022,.06,.010))
 def blob(cx,cy,rx,ry):
     x=math_('DIVIDE',math_('SUBTRACT',sep.outputs[0],cx),rx); y=math_('DIVIDE',math_('SUBTRACT',sep.outputs[1],cy),ry); d=math_('SQRT',math_('ADD',math_('MULTIPLY',x,x),math_('MULTIPLY',y,y))); return math_('MAXIMUM',math_('SUBTRACT',1,d),0)
 worn=math_('ADD',math_('ADD',blob(0,51,6,5),blob(0,-51,6,5)),math_('ADD',math_('MULTIPLY',blob(0,0,5,5),.6),math_('ADD',math_('MULTIPLY',blob(31,0,3,34),.35),math_('ADD',blob(0,41.5,1.6,1.6),blob(0,-41.5,1.6,1.6)))))
-wf=math_('MULTIPLY',math_('MULTIPLY',worn,1.3),noise(1.6,8,.75)); wf=math_('MINIMUM',wf,.8); base=mix(wf,base,(.17,.135,.07)); K(base,b.inputs['Base Color'])
+wf=math_('MULTIPLY',math_('MULTIPLY',worn,.55),noise(1.6,8,.75)); wf=math_('MINIMUM',wf,.4); base=mix(wf,base,(.12,.15,.05)); K(base,b.inputs['Base Color'])
 bp=N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.5; bp.inputs['Distance'].default_value=.12; K(fine,bp.inputs['Height']); K(bp.outputs[0],b.inputs['Normal'])
 plane('ground',0,0,0,77,115,g)
-conc=mat('conc',(.20,.205,.21),.9); outer=mat('outer',(.055,.085,.035),1); plane('conc',0,0,-.03,92,136,conc); plane('out',0,0,-.06,260,320,outer)
+conc=mat('conc',(.115,.12,.13),.9); outer=mat('outer',(.055,.085,.035),1); plane('conc',0,0,-.03,92,136,conc); plane('out',0,0,-.06,260,320,outer)
 # разметка с неровным краем
 ln=bpy.data.materials.new('line'); ln.use_nodes=True; tt=ln.node_tree; bb=next(x for x in tt.nodes if x.type=='BSDF_PRINCIPLED'); bb.inputs['Base Color'].default_value=(.80,.84,.78,1); nn=tt.nodes.new('ShaderNodeTexNoise'); nn.inputs['Scale'].default_value=9; nn.inputs['Detail'].default_value=6; gg=tt.nodes.new('ShaderNodeNewGeometry'); tt.links.new(gg.outputs['Position'],nn.inputs['Vector']); rr=tt.nodes.new('ShaderNodeMapRange'); rr.inputs[1].default_value=.30; rr.inputs[2].default_value=.52; tt.links.new(nn.outputs[0],rr.inputs[0]); tt.links.new(rr.outputs[0],bb.inputs['Alpha'])
 LW=.24
@@ -108,6 +108,24 @@ for e in(1,-1):
     for i in range(16): X.box(57.6*e,-45+i*6,16.5,7.6,5.8,.22,(.50,.53,.57) if i%2 else (.44,.47,.51)); Q.box(55.6*e,-48+i*6,16.0,12,.22,.5,(.75,.76,.78))
     for i in range(10): X.box(-28+i*6.2,81.8*e,17.5,6,9,.22,(.50,.53,.57) if i%2 else (.44,.47,.51)); Q.box(-31+i*6.2,79.2*e,17,.22,13,.5,(.75,.76,.78))
     for i in range(12): T.box(51.0*e,-44+i*8,16.2,.7,1.5,.3,(1,.94,.75))
+# ворота: штанги, перекладина, сетка с провисом
+GN=B()
+def rod(a,b,w,c,o=None):
+    # тонкий брусок между точками: два скрещённых прямоугольника
+    o=o or GN; d=[b[i]-a[i] for i in range(3)]; l=math.sqrt(sum(q*q for q in d)); ax=(0,0,1) if abs(d[2])<.9*l else (1,0,0); u=[d[1]*ax[2]-d[2]*ax[1],d[2]*ax[0]-d[0]*ax[2],d[0]*ax[1]-d[1]*ax[0]]; m=math.sqrt(sum(q*q for q in u)); u=[q/m*w/2 for q in u]; v=[(d[1]*u[2]-d[2]*u[1])/l,(d[2]*u[0]-d[0]*u[2])/l,(d[0]*u[1]-d[1]*u[0])/l]
+    n=len(o.v)
+    for p in(a,b):
+        for i,j in((-1,-1),(1,-1),(1,1),(-1,1)): o.v.append(tuple(p[k]+u[k]*i+v[k]*j for k in range(3)))
+    o.f+=[(n,n+1,n+5,n+4),(n+1,n+2,n+6,n+5),(n+2,n+3,n+7,n+6),(n+3,n,n+4,n+7)]; o.c+=[c]*4
+for d in(1,-1):
+    y=52.5*d; W2=(.95,.95,.95); g3=4.6; D1,D2=1.5,3.0
+    for e in(1,-1): rod((g3*e,y,0),(g3*e,y,2.7),.24,W2); rod((g3*e,y,2.7),(g3*e,y+D1*d,2.5),.10,W2); rod((g3*e,y+D1*d,2.5),(g3*e,y+D2*d,0),.09,W2); rod((g3*e,y,.05),(g3*e,y+D2*d,.05),.09,W2)
+    rod((-g3-.12,y,2.7),(g3+.12,y,2.7),.24,W2); rod((-g3,y+D2*d,.05),(g3,y+D2*d,.05),.10,W2)
+    P2=lambda k:(y+D1*d*k/.42,2.7-.35*math.sin(math.pi*k/.42)*.6-.2*k/.42) if k<=.42 else (y+(D1+(D2-D1)*(k-.42)/.58)*d,2.5*(1-(k-.42)/.58))
+    for i in range(24):
+        x=-g3+2*g3*i/23
+        for j in range(12): a,b=P2(j/12),P2((j+1)/12); rod((x,a[0],a[1]),(x,b[0],b[1]),.035,(.85,.87,.9))
+    for j in range(1,12): a=P2(j/12); rod((-g3,a[0],a[1]),(g3,a[0],a[1]),.035,(.85,.87,.9))
 # скамейки запасных, судья, врачи, операторы, мячи
 def man(x,y,c,rz=0,h=1.25): P.box(x,y,.1,.52,.32,h,c,rz,.85); P.box(x,y,.1+h,.25,.27,.28,random.choice(HR),rz,.75)
 for d,c in((1,(.75,.32,.03)),(-1,(.05,.18,.55))):
@@ -141,10 +159,10 @@ for sx in(1,-1):
         for i in range(12): man(U(36.5,54)*sx,(65+U(-1.2,1.2))*sy,random.choice(CL),U(0,3))
         # угловой флажок
         X.box(34*sx,52.5*sy,0,.09,.09,1.6,(.9,.9,.9)); X.box((34-.32)*sx,52.5*sy,1.2,.55,.05,.4,(.9,.1,.05))
-X.done('built',mat('built',(1,1,1),.75,0,True)); L.done('led',mat('led',(1,1,1),.5,.9,True)); P.done('crowd',mat('crowd',(1,1,1),.8,0,True)); beams=Q.done('beams',mat('beams',(1,1,1),.6,0,True)); beams.visible_shadow=False; lamps=T.done('lamps',mat('lamps',(1,1,1),.5,3,True)); lamps.visible_shadow=False
+GN.done('goals',mat('goals',(1,1,1),.4,0,True)); X.done('built',mat('built',(1,1,1),.75,0,True)); L.done('led',mat('led',(1,1,1),.5,.9,True)); P.done('crowd',mat('crowd',(1,1,1),.8,0,True)); beams=Q.done('beams',mat('beams',(1,1,1),.6,0,True)); beams.visible_shadow=False; lamps=T.done('lamps',mat('lamps',(1,1,1),.5,3,True)); lamps.visible_shadow=False
 # свет: низкое тёплое солнце и небо
-sun=bpy.data.lights.new('sun','SUN'); sun.energy=4.6; sun.angle=.012; sun.color=(1,.87,.68); so=bpy.data.objects.new('sun',sun); so.rotation_euler=(math.radians(20),math.radians(54),math.radians(14)); C.objects.link(so)
-w=bpy.data.worlds.new('w'); S.world=w; w.use_nodes=True; bg=next(x for x in w.node_tree.nodes if x.type=='BACKGROUND'); bg.inputs[0].default_value=(.42,.60,.95,1); bg.inputs[1].default_value=.62
+sun=bpy.data.lights.new('sun','SUN'); sun.energy=4.5; sun.angle=.03; sun.color=(1,.87,.68); so=bpy.data.objects.new('sun',sun); so.rotation_euler=(math.radians(16),math.radians(27),math.radians(14)); C.objects.link(so)
+w=bpy.data.worlds.new('w'); S.world=w; w.use_nodes=True; bg=next(x for x in w.node_tree.nodes if x.type=='BACKGROUND'); bg.inputs[0].default_value=(.42,.60,.95,1); bg.inputs[1].default_value=.5
 cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); C.objects.link(co); Hc=175; co.location=(0,0,Hc); cam.sensor_fit='VERTICAL'; cam.angle=2*math.atan(85/Hc); cam.clip_end=500; S.camera=co
 S.render.resolution_x=WID; S.render.resolution_y=round(WID*170/110); S.render.engine='CYCLES'; cy=S.cycles; cy.samples=SPL; cy.use_denoising=True; cy.max_bounces=5
 try:
@@ -155,4 +173,4 @@ except Exception as e: print('GPU',e)
 S.view_settings.view_transform='AgX'
 try: S.view_settings.look='AgX - Medium High Contrast'
 except Exception as e: print(e)
-S.view_settings.exposure=.25; S.render.image_settings.file_format='WEBP' if OUT.endswith('webp') else 'PNG'; S.render.image_settings.quality=80; S.render.filepath=OUT; bpy.ops.render.render(write_still=True); print('ГОТОВО')
+S.view_settings.exposure=.25; S.render.image_settings.file_format='WEBP' if OUT.endswith('webp') else 'PNG'; S.render.image_settings.quality=84; S.render.filepath=OUT; bpy.ops.render.render(write_still=True); print('ГОТОВО')

@@ -907,3 +907,24 @@ body[data-scr] .ck.m11.m11 { display: grid; z-index: 950; } body.m11-on { overfl
 .ck.livem:not(.m11) .tc27 [data-a="route11"] { padding: 0 2px; border: 0; border-left: 1px solid rgba(255,255,255,.07); border-radius: 0; background: none; } .ck.livem:not(.m11) .tc27 button b { font-size: 13.5px; letter-spacing: -.3px; } .tc27 button { flex-basis: auto !important; }
 @media (max-width: 374px) { .dk27 { gap: 4px; } .k27 small { letter-spacing: -.6px; } }
 .ck.livem:not(.m11) .ck-lv.half header em, .ck.livem:not(.m11) .ck-lv.so header em { font-size: 14px; } .ck.livem:not(.m11) .ck-lv.half header em::before, .ck.livem:not(.m11) .ck-lv.so header em::before { display: none; }
+
+/* табло: всё по осям, точка эфира не двигает время */
+.ck.livem:not(.m11) .ck-lv header { filter: drop-shadow(0 6px 12px rgba(0,0,0,.45)); }
+.ck.livem:not(.m11) .ck-lv header > span, .ck.livem:not(.m11) .ck-lv header > div + span { place-content: center; place-items: center; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -10px 16px rgba(0,0,0,.18); }
+.ck.livem:not(.m11) .ck-lv header > div { grid-template-rows: auto auto; align-content: center; gap: 2px; padding: 0 46px; background: linear-gradient(180deg, rgba(48,51,56,.94), rgba(26,28,32,.94)); }
+.ck.livem:not(.m11) .ck-lv header strong i { padding-bottom: 5px; font-variant-numeric: tabular-nums; } .ck.livem:not(.m11) .ck-lv header strong i::after { left: 0; right: 0; height: 4px; }
+.ck.livem:not(.m11) .ck-lv header small { justify-self: center; text-align: center; } .ck.livem:not(.m11) .ck-lv header em { position: relative; display: block; justify-self: center; line-height: 1; text-align: center; white-space: nowrap; }
+.ck.livem:not(.m11) .ck-lv header em::before { position: absolute; right: calc(100% + 5px); top: 50%; margin: -3px 0 0; width: 6px; height: 6px; }
+.ck.livem:not(.m11) .ck-lv.half header em, .ck.livem:not(.m11) .ck-lv.so header em { font-size: 13px; letter-spacing: -.3px; }
+.ck.livem:not(.m11) .ck-lv header em { min-width: 0; }
+
+/* перерыв: раздевалка на весь экран, поля нет */
+.ck.livem:not(.m11) .ck-lv.rm27 { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; gap: 0; background: #10141b; }
+.ck.livem:not(.m11) .ck-lv.rm27::before, .ck.livem:not(.m11) .ck-lv.rm27::after { content: ""; position: absolute; z-index: -2; left: 0; right: 0; top: 0; height: min(440px, 62vh); }
+.ck.livem:not(.m11) .ck-lv.rm27::before { background: url(../img/career/locker.webp?v=1) center 0 / auto 100% no-repeat; filter: brightness(1.12); }
+.ck.livem:not(.m11) .ck-lv.rm27::after { z-index: -1; background: var(--us); mix-blend-mode: color; opacity: .42; }
+.ck.livem:not(.m11) .ck-lv.rm27 .ck-pitch { position: absolute; inset: 0; height: auto; visibility: hidden; border: 0; }
+.ck.livem:not(.m11) .ck-lv.rm27 .ck-feed { position: relative; flex: none; overflow: visible !important; padding-top: 12px; border: 0; background: #10141b; } .ck.livem:not(.m11) .ck-lv.rm27 .ck-feed::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 84px; background: linear-gradient(180deg, rgba(16,20,27,0), #10141b); pointer-events: none; }
+.ck.livem:not(.m11) .ck-lv.rm27 .ck-feed p { display: none !important; }
+.ck.livem:not(.m11) .ck-lv.rm27 .ck-cmd { flex: none; padding-top: 10px; background: #10141b; } .ck.livem:not(.m11) .ck-lv.rm27 .ck-cmd .t { font-size: 17px; line-height: 1.25; letter-spacing: -.3px; }
+@media (max-height: 700px) { .ck.livem:not(.m11) .ck-lv.rm27::before { background-position: center -52px; background-size: auto 120%; } }
