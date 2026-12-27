@@ -359,7 +359,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   function spread(s, k, r = R) {
     if (s.nat || !k.t || !next(s)) return; const t1 = now(s), n = Math.round((t1 - k.t) / DAY); s.d0 = k.t; if (n < 2) return; s.d = k.t; const q = [], jan = s.step >= mid(s) && k.st < mid(s) ? Math.min(n - 1, Math.max(1, Math.ceil((windows(s)[1][0] - k.t) / DAY))) : 1, at = (a = 1, b = n - 1) => k.t + Math.min(n - 1, a + Math.floor(r() * Math.max(1, b - a + 1))) * DAY;
     s.msg = (s.msg || []).filter((m) => { if (k.m.has(m) || !(LATE[m.t] || isW(m))) return true; const op = m.x.startsWith('Открылось зимнее'); q.push({ d: op ? k.t + jan * DAY : at(m.t === 'market' ? jan : 1), m }); return false; });
-    const B = bids(s), nb = B.filter((b) => !k.b.includes(b)); setBids(s, B.filter((b) => k.b.includes(b))); nb.forEach((b) => q.push({ d: at(jan), b }));
+    const B = bids(s), nb = B.filter((b) => !k.b.includes(b)); setBids(s, B.filter((b) => k.b.includes(b))); nb.forEach((b) => q.push({ d: b.listed ? at(1, 1) : at(jan), b }));
     if (s.ev !== null && s.ev !== undefined && s.ev !== k.ev) { q.push({ d: at(1, 3), ev: s.ev }); s.ev = null; } if (s.pv && s.pv !== k.pv) { q.push({ d: at(1, 3), pv: s.pv }); s.pv = null; }
     if (n > 3 && k.st > -1 && r() < 0.5) { const L = s.sq.filter((p) => !out(p) && !p.lo && !s.xi.includes(p.i)).concat(s.sq.filter((p) => !out(p) && ageOf(s, p) < 23)); if (L.length) { const p = L[Math.floor(r() * L.length)]; q.push({ d: at(2), tr: p.i }); } }
     if (n > 2 && r() < 0.85) q.push({ d: at(1, Math.min(4, n - 1)), sc: 1 }); if (n > 5 && r() < 0.6) q.push({ d: at(5), sc: 1 });
@@ -397,7 +397,8 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   function trade(s, r) {
     const L = []; if ((s.eye || []).length) { s.eyd = (s.eyd || 0) + 1; if (s.eyd > (scBest(s) > 1 ? 0 : 1)) { const E0 = s.eye.filter((k) => W.P.has(k)); s.eye = []; s.eyd = 0; E0.forEach((k) => learnt(s, k)); if (E0.length) { note(s, s.d, 'scout', `Скауты посмотрели: ${E0.map((k) => sn(W.P.get(k).t)).join(', ')}. Отчёт готов.`, 0, E0.length === 1 ? [E0[0]] : 0); L.push('scout'); } } } else s.eyd = 0;
     const B = bids(s).filter((b) => !b.sp); if (B.length && open(s) && B.length === bids(s).length) { const b = B[Math.floor(r() * B.length)], p = by(s, b.i), u = r(); if (p && u < 0.13 && B.length < 4 && !b.up) { const C = W.A.filter((c) => c !== s.club && Math.abs(W.C.get(c).s0 - p.r) < 7 && !B.some((q) => q.c === c)), v = nice(Math.max(...B.filter((q) => q.i === p.i).map((q) => q.$)) * (1.04 + r() * 0.08)), D9 = C.filter((c) => purse(s, c) > v); if (D9.length) { const c = D9[Math.floor(r() * D9.length)]; B.forEach((q) => { if (q.i === p.i) q.up = 1; }); setBids(s, [...B, { i: p.i, c, $: v, n: s.step, up: 1 }]); note(s, s.d, 'market', `${c} перебил цену: ${sn(p.t)}, теперь ${mon(v)}.`, p.i); L.push('bid'); } }
-      else if (p && u > 0.95 && !b.ok) { setBids(s, B.filter((q) => q !== b)); note(s, s.d, 'market', `${b.c} передумал. ${sn(p.t)} больше не нужен.`, p.i); L.push('news'); } }
+      else if (p && u > 0.95 && !b.ok && !b.listed) { setBids(s, B.filter((q) => q !== b)); note(s, s.d, 'market', `${b.c} передумал. ${sn(p.t)} больше не нужен.`, p.i); L.push('news'); } }
+    if (listedBids(s, r)) L.push('bid');
     return L;
   }
   // ---------- сцена дня: короткий выбор, пока нет матчей. s.sc = { k вид, L кто участвует, r что вышло }; не ответил — день прошёл ----------
@@ -754,6 +755,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
       s.form.push(res); if (s.form.length > 5) s.form.shift(); const put = (id, x, y) => { const t = s.tbl[id]; t[0]++; t[x > y ? 1 : x === y ? 2 : 3]++; t[4] += x; t[5] += y; }, all = [];
       pairs(s, m.r).forEach(([h, a]) => { let x, y; if (h === s.club || a === s.club) [x, y] = h === s.club ? sc : [sc[1], sc[0]]; else [x, y] = duel(strength(s, h) - strength(s, a), r); const put2 = (c, n) => (c === s.club ? 0 : h === s.club || a === s.club ? op.forEach((q) => { if (q[0] && q[4]) s.ls[q[0]] = (s.ls[q[0]] || 0) + q[4]; }) : lgGoals(s, c, n, r)); put2(h, x); put2(a, y); put(h, x, y); put(a, y, x); all.push([h, a, x, y]); });
       s.res = all; akWeek(s, o.id, r); s.step++; if (s.step === tours(s) - 3) { const A = s.sq.filter((p) => p.ln && p.from); if (A.length) say(s, 'contract', `Аренда кончается летом: ${A.map((p) => `${sn(p.t)} (выкуп ${mon(buyoutCost(s, p))})`).join(', ')}. Решай до конца сезона.`); } (s.ph = s.ph || []).push(place(s)); sacks(s, r); worldNews(s, r); if (s.step === mid(s)) { wput(s, 1); s.no = {}; scoutYouth(s); say(s, 'market', 'Открылось зимнее окно переходов: три тура.'); moves(s); const e = s.sq.filter((p) => !p.ln && p.c <= s.season && p.r >= power(s).all - 4); if (e.length) say(s, 'contract', `Контракты кончаются летом: ${e.slice(0, 4).map((p) => sn(p.t)).join(', ')}${e.length > 4 ? ' и другие' : ''}.`); } monthly(s); roundNews(s, all, r); if (s.step < tours(s)) { rcDay(s, r); tidy(s); const op = open(s), tl = s.sq.some((p) => p.tl); const interest = backing(s) / 800;
+      if (tl) listedBids(s, r);
       if (r() < (op ? 1 : (tl ? 0.68 : 0.38) + interest)) newBid(s, r);
       if (op && r() < 0.76 + interest) newBid(s, r); if (r() < (op ? 0.4 : 0.14)) spec(s, r); if (r() < (op ? 0.3 : 0.12)) sale(s, r); if (op) moves(s, 3); if (!s.pv && s.ev === null && r() < 0.6) newEvent(s, r); } surprise(s, r);
     }
@@ -1181,6 +1183,32 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   // заявки на наших игроков: s.bid — первая, s.bq — остальные (всего до четырёх); живут пять туров
   const bids = (s) => (s.bid ? [s.bid, ...(s.bq || [])] : []), setBids = (s, L) => { s.bid = L[0] || null; s.bq = L.slice(1); }, tidy = (s) => setBids(s, bids(s).filter((b) => by(s, b.i) && !(s.step - b.n >= (b.sp ? 2 : 5))));
   const front = (s, n) => { const L = bids(s); if (L[n]) setBids(s, [L[n], ...L.filter((_, i) => i !== n)]); };
+  // Сначала ищем первого покупателя каждому выставленному игроку.
+  // Учитываем ещё не доставленные письма и даём паузу после отказа.
+  function listedBids(s, r) {
+    if (!s.sq.some(p => p.tl)) return false;
+    const pending = (s.dq || []).filter(x => x.b).map(x => x.b);
+    const active = bids(s), before = active.length, turn = s.season * 100 + s.step;
+    const waiting = s.sq.filter(p => p.tl && p.listTurn !== turn && mayGo(s, p))
+      .sort((a,b) => (a.listTurn || 0) - (b.listTurn || 0));
+    for (const p of waiting) {
+      if (active.length + pending.length >= 4) break;
+      if (active.some(b => b.i === p.i) || pending.some(b => b.i === p.i)) continue;
+      const price = valM(s, p) * oldK(s, p);
+      const clubs = W.A.filter(c => c !== s.club && purse(s, c) >= price * 0.8);
+      const near = clubs.filter(c => Math.abs(W.C.get(c).s0 - p.r) <= 6);
+      const pool = near.length ? near : clubs.filter(c => Math.abs(W.C.get(c).s0 - p.r) <= 13);
+      if (!pool.length) continue;
+      const c = pool[Math.floor(r() * pool.length)];
+      const fee = Math.min(Math.floor(purse(s, c)), nice(price * (0.85 + r() * 0.25)));
+      if (fee <= 0) continue;
+      active.push({ i:p.i, c, $:fee, n:s.step, listed:1 });
+      p.listTurn = turn;
+    }
+    if (active.length === before) return false;
+    setBids(s, active);
+    return true;
+  }
   function newBid(s, r) {
     const L0 = bids(s); if (L0.length >= 4) return; const P = power(s).all, ok = s.sq.filter((p) => mayGo(s, p) && L0.filter((b) => b.i === p.i).length < 2), T = ok.filter((p) => p.tl), L = T.length && r() < 0.8 ? T : ok.filter((p) => p.r >= P - 4 || p.pt >= P + 5 || p.g > 5); if (!L.length) return; const p = L[Math.floor(r() * L.length)]; if (r() > oldK(s, p) * (oldK(s, p) < 0.9 ? 0.75 : 1)) return;
     const C = W.A.filter((c) => c !== s.club && W.C.get(c).s0 >= p.r - 4 && W.C.get(c).s0 <= Math.max(p.r, p.pt - 4) + 7 && purse(s, c) > valM(s, p) * 0.85 && !L0.some((b) => b.i === p.i && b.c === c)); if (!C.length) return; const c = C[Math.floor(r() * C.length)]; setBids(s, [...L0, { i: p.i, c, $: nice(Math.min(purse(s, c), valM(s, p) * oldK(s, p) * (0.78 + r() * 0.38))), n: s.step }]);

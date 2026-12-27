@@ -234,3 +234,18 @@ console.log('career: тренеры ok');
   const L = E.search(s, {}, 60).map((q) => q.p.k).filter((q) => !E.known(s, q)); for (let i = 0; i < e0 + 3; i++) assert.ok(E.spy(s, L[i])); assert.ok(!E.spy(s, L[9])); assert.ok(!E.scFire(s, 0), 'занятого не уволить'); s.eye = []; assert.ok(E.scFire(s, 0)); assert.strictEqual(E.eyes(s), e0 + 2); s.bud = 0; assert.strictEqual(E.scHire(s, 3), null); JSON.parse(JSON.stringify(s)); }
 for (const c of ['Черноморец', 'Динамо Киев']) { const s = E.create(c); assert.ok(E.scMarket(s)[0].$ < s.bud * 0.2, c); }
 console.log('career: скауты ok');
+
+{
+  const s = E.create('Шахтёр');
+  E.camp(s);
+  const reserves = s.sq.filter(p => !s.xi.includes(p.i) && E.mayGo(s, p)).slice(0, 3);
+  assert.strictEqual(reserves.length, 3);
+  reserves.forEach(p => { p.tl = 1; });
+  assert.ok(E.dayOn(s, () => 0.5).includes('bid'));
+  for (const p of reserves) {
+    const b = E.bids(s).find(b => b.i === p.i);
+    assert.ok(b && b.c !== s.club && b.$ > 0 && b.$ <= E.purse(s, b.c));
+  }
+  E.dayOn(s, () => 0.5);
+  assert.strictEqual(E.bids(s).length, 3);
+}
