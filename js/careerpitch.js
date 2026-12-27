@@ -4,7 +4,9 @@
 // o: { form(), kits: [[цвет, второй] ×2], num(сторона, i), name(сторона, i), idx(id), hold(): 0 играем, 1 стоим, 2 не видно, sp(), push(), tac(сторона): p прессинг, k контроль, c контратака, edge: 0…1 }
 'use strict';
 // сколько в жизни длится отрезок записи: пас по длине, проход по пути, удар быстрее
-const segT = (a, b) => { const d = Math.hypot(b.point.x - a.point.x, b.point.y - a.point.y); return { carry: 340 + d * 55, tackle: 420, block: 520, cross: 1050, hold: 420, goal: 430 + d * 13, save: 430 + d * 13, miss: 430 + d * 13 }[b.kind] || 330 + d * 17; };
+// отрезок = приём мяча + полёт с футбольной скоростью: пас низом около 19 м/с, верхом 23, удар 30, ведение 7,5
+const HOLD = { cross: 420, goal: 300, save: 300, miss: 300 }, holdT = (b) => HOLD[b.kind] || 340;
+const segT = (a, b) => { const d = Math.hypot(b.point.x - a.point.x, b.point.y - a.point.y); if (b.kind === 'carry') return 260 + d * 133; if (b.kind === 'tackle') return 520; if (b.kind === 'block') return 620; if (b.kind === 'hold') return 420; if (HOLD[b.kind] && b.kind !== 'cross') return 300 + Math.max(300, d * 33); return holdT(b) + Math.max(330, d * (b.kind === 'cross' ? 50 : d > 26 ? 43 : 53)); };
 const CareerPitch = (cv, o, rnd = Math.random) => {
   const W = 68, H = 105, cl = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   // высота линий для схем в четыре линии; вингеры второй линии держатся выше десятки
@@ -328,7 +330,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   const replay=(frames,ms,callback)=>{
     if(!frames || frames.length<2){if(callback)callback();return}
     const W9=frames.slice(1).map((f,i)=>segT(frames[i],f)),sum=W9.reduce((a,b)=>a+b,0)||1;let t0=0;
-    tape={frames,ms,callback,elapsed:0,at:[0,...W9.map(v=>t0+=v/sum*ms)],fast:ms<150};
+    tape={frames,ms,callback,elapsed:0,hs:W9.map((v,i)=>cl(holdT(frames[i+1])/v,.1,.6)),at:[0,...W9.map(v=>t0+=v/sum*ms)],fast:ms<150};
     mode='play'; B.f=null; B.rc=null; B.loose=0; B.out=0;
     seq=[];bu=0;stp=null;cele=null;pc=null;if(msg&&(msg.text==='Сейв'||msg.text==='Мимо'))msg=null;
     for(const p of P.flat())p.go=null;
@@ -347,12 +349,12 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
     T+=dt*1000;const t=tape,sq=Math.sqrt(o.sp());
     if(t&&t.cut&&T>=t.cut){place9(t.frames[0]);t.cut=0}
     if(t){if(lead9>0)lead9-=dt*1000;else t.elapsed+=dt*1000}
-    let a=t&&t.frames[0],b=a,f=0;
-    if(t){let j=0;while(j<t.frames.length-2&&t.elapsed>=t.at[j+1])j++;a=t.frames[j];b=t.frames[j+1];f=cl((t.elapsed-t.at[j])/Math.max(1,t.at[j+1]-t.at[j]),0,1);last9=b}
+    let a=t&&t.frames[0],b=a,f=0,hs9=.24;
+    if(t){let j=0;while(j<t.frames.length-2&&t.elapsed>=t.at[j+1])j++;a=t.frames[j];b=t.frames[j+1];hs9=t.hs[j];f=cl((t.elapsed-t.at[j])/Math.max(1,t.at[j+1]-t.at[j]),0,1);last9=b}
     else a=b=last9;
     if(!a)return;
     const shot=['goal','miss','save'].includes(b.kind),moves=a.ball!==b.ball||shot;
-    const fly=!t||!moves?(t?0:1):shot?cl((f-.2)/.8,0,1):cl((f-.24)/.76,0,1);
+    const fly=!t||!moves?(t?0:1):cl((f-hs9)/(1-hs9),0,1);
     for(const team of P)for(const p of team){
       const i=p.sd*11+p.i,u=a.p[i],v=b.p[i];p.hidden=!u||!v;if(p.hidden)continue;
       const key=i===a.ball||i===b.ball,s=i*1.7+T*.0013,m=key||!p.i?0:.55;
@@ -364,7 +366,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
     ballFlight=!!t&&moves&&fly>0&&fly<1;near9=p1;
     if(ballFlight){
       if(!wasFly)from9=[B.x,B.y];
-      const r=1-Math.pow(1-fly,shot?1.25:1.5),ex=shot?b.point.x:p1.x,ey=shot?b.point.y:p1.y,len=Math.hypot(ex-from9[0],ey-from9[1]);
+      const r=1-Math.pow(1-fly,shot?1.15:1.25),ex=shot?b.point.x:p1.x,ey=shot?b.point.y:p1.y,len=Math.hypot(ex-from9[0],ey-from9[1]);
       B.x=from9[0]+(ex-from9[0])*r;B.y=from9[1]+(ey-from9[1])*r;B.h=null;
       B.z=Math.sin(fly*Math.PI)*(shot?1.6:b.kind==='cross'?4.6:len>26?3.4:.25);
     }else if(shot&&fly>=1){B.x+=(b.point.x-B.x)*Math.min(1,dt*14);B.y+=(b.point.y-B.y)*Math.min(1,dt*14);B.z=0;B.h=null}
@@ -385,15 +387,15 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   let px = 9, py = 17, pt = 17, ms = 1; const x = cv.getContext('2d'), X = (v) => px + v / W * (w - px * 2), Y = (v) => h - py - v / H * (h - py - pt), dark = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11 < 150; }, FN = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   const layer = (a, b, f) => { const c = document.createElement('canvas'); const q = k * 1.3; c.width = Math.round(a * q); c.height = Math.round(b * q); const g = c.getContext('2d'); g.scale(q, q); f(g); return c; };
   // вид карьеры: стадион сверху, картинка 110 x 170 метров из prototypes/stadium/stadium.py; центр поля в её центре
-  let stad = null; if (o.photo) { const q = new Image(); q.onload = () => { stad = q; if (w && !dead) bg = field(); }; q.src = 'img/career/stadium.webp?v=3'; }
+  let stad = null; if (o.photo) { const q = new Image(); q.onload = () => { stad = q; if (w && !dead) bg = field(); }; q.src = 'img/career/stadium.webp?v=4'; }
   // поле без искажений: место сверху под табло, по бокам под составы
   function fit() { const top = o.top || 0; ms = Math.max(w / 110, Math.min((w - 86) / W, (h - top - 44) / H)); px = (w - ms * W) / 2; const free = h - top - ms * H; pt = top + free / 2; py = free / 2; }
   function lawn(g) {
-    g.fillStyle = '#22361f'; g.fillRect(0, 0, w, h); const cx = X(W / 2), cy = Y(H / 2); if (!stad) { for (let i = 0; i < 18; i++) { g.fillStyle = i % 2 ? '#3d6a2c' : '#4a7a35'; g.fillRect(X(0) - 4 * ms, Y(H * (i + 1) / 18), (W + 8) * ms, ms * H / 18 + 0.6); } return; }
+    g.fillStyle = '#22361f'; g.fillRect(0, 0, w, h); const cx = X(W / 2), cy = Y(H / 2); if (!stad) { for (let i = 0; i < 18; i++) { g.fillStyle = i % 2 ? '#49962f' : '#57ad39'; g.fillRect(X(0) - 4 * ms, Y(H * (i + 1) / 18), (W + 8) * ms, ms * H / 18 + 0.6); } return; }
     g.imageSmoothingQuality = 'high'; g.drawImage(stad, cx - 55 * ms, cy - 85 * ms, 110 * ms, 170 * ms);
     // трибуны в цветах клубов: сверху их болельщики, снизу наши
     g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.5; const e = 8.4 * ms; g.fillStyle = o.kits[1][0]; g.fillRect(cx - 31 * ms, 0, 62 * ms, Math.max(0, Y(H) - e)); g.fillStyle = o.kits[0][0]; g.fillRect(cx - 31 * ms, Y(0) + e, 62 * ms, h); g.restore();
-    const v = g.createRadialGradient(cx, cy, w * 0.45, cx, cy, h * 0.66); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(6,10,20,.30)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
+    const v = g.createRadialGradient(cx, cy, w * 0.45, cx, cy, h * 0.66); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(6,14,20,.10)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
   }
   function field() {
     return layer(w, h, (g) => { if (o.photo) { lawn(g); if (stad) return; } else { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#126344' : '#18734c'; g.fillRect(0, Y(H * (i + 1) / 12) - (i === 11 ? py : 0), w, (h - py * 2) / 12 + py + 1); } const lt = g.createRadialGradient(w / 2, 0, 10, w / 2, 0, h); lt.addColorStop(0, 'rgba(126,232,174,.19)'); lt.addColorStop(1, 'rgba(2,20,19,.32)'); g.fillStyle = lt; g.fillRect(0, 0, w, h); const shade=g.createRadialGradient(w/2,h*.45,w*.22,w/2,h*.5,h*.68);
@@ -414,14 +416,15 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   const bbox = (q) => { const a = q.naturalWidth, e = q.naturalHeight; try { const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(q, 0, 0, 48, 48); const D = g.getImageData(0, 0, 48, 48).data; let l = 48, r = -1, u = 48, d = -1; for (let i = 0; i < 2304; i++) if (D[i * 4 + 3] > 110) { const X9 = i % 48, Y9 = i / 48 | 0; l = Math.min(l, X9); r = Math.max(r, X9); u = Math.min(u, Y9); d = Math.max(d, Y9); } if (r - l > 8 && d - u > 8) return [l * a / 48, u * e / 48, (r - l + 1) * a / 48, (d - u + 1) * e / 48]; } catch (z) { /* останется вся картинка */ } return [0, 0, a, e]; };
   const pics = new Map(), pic = (u) => { if (!u) return null; let q = pics.get(u); if (!q) { q = new Image(); q.onload = () => { q.ok = q.naturalWidth > 2; if (q.ok && o.photo) q.bb = bbox(q); sp = {}; }; q.src = u; pics.set(u, q); } return q.ok ? q : null; };
   const tone = (c, f) => `rgb(${[1, 3, 5].map((i) => Math.min(255, Math.round((parseInt(c.slice(i, i + 2), 16) + (f > 1 ? 14 : 0)) * f))).join()})`;
+  const vivid = (c) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), m = v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11; return '#' + v.map((q) => Math.round(cl((m + (q - m) * 1.22) * 1.05, 0, 255)).toString(16).padStart(2, '0')).join(''); };
   function token(p) {
-    const n = o.num(p.sd, p.i) || 1, u = o.photo(p.sd, p.i), q = pic(u), key = `${p.sd}|${p.i}|${n}|${u}|${q ? 1 : 0}`; if (sp[key]) return sp[key]; const c = p.i ? o.kits[p.sd][0] : p.sd ? '#df9758' : '#e1c462', d = dark(c);
+    const n = o.num(p.sd, p.i) || 1, u = o.photo(p.sd, p.i), q = pic(u), key = `${p.sd}|${p.i}|${n}|${u}|${q ? 1 : 0}`; if (sp[key]) return sp[key]; const c = p.i ? vivid(o.kits[p.sd][0].slice(0, 7)) : p.sd ? '#ff9a3d' : '#ffd23c', d = dark(c);
     // объёмная фишка: тень от солнца стадиона (падает влево), тёмный борт, эмалевое кольцо с фаской, лицо под стеклом
     return sp[key] = layer(52, 52, (g) => { const R = 15.4, O = 26, disc = (r, f) => { g.beginPath(); g.arc(O, O, r, 0, 7); g.fillStyle = f; g.fill(); }, lin = (x0, y0, x1, y1, ...s) => { const q = g.createLinearGradient(x0, y0, x1, y1); s.forEach((v, i) => q.addColorStop(i / (s.length - 1), v)); return q; };
       g.save(); g.shadowColor = 'rgba(0,8,4,.62)'; g.shadowBlur = 5 * k; g.shadowOffsetX = -5 * k; g.shadowOffsetY = 3.6 * k; disc(R - 1, '#0b1118'); g.restore(); g.save(); g.shadowColor = 'rgba(0,4,2,.7)'; g.shadowBlur = 2.4 * k; g.shadowOffsetY = 1.2 * k; disc(R, '#0b1118'); g.restore();
       disc(R, lin(O + 10, O - 12, O - 10, O + 12, tone(c, 1.5), tone(c, 1), tone(c, 0.55))); disc(R - 1.1, lin(O + 10, O - 12, O - 10, O + 12, tone(c, 1.16), tone(c, 0.96), tone(c, 0.78)));
       disc(R - 3, lin(O + 9, O - 10, O - 9, O + 10, tone(c, 0.42), tone(c, 1.35))); const bg9 = g.createRadialGradient(O + 3, O - 5, 1, O, O, R - 3.6); bg9.addColorStop(0, d ? tone(c, 1.45) : '#ffffff'); bg9.addColorStop(1, tone(c, d ? 0.62 : 0.66)); disc(R - 3.6, bg9);
-      if (q) { g.save(); g.beginPath(); g.arc(O, O, R - 3.6, 0, 7); g.clip(); const [fx, fy, fw, fh] = q.bb, s = Math.max(18.5 / fw, 22.6 / fh), a = q.naturalWidth * s, e = q.naturalHeight * s; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 2 * k; g.shadowOffsetX = -k; g.drawImage(q, O - (fx + fw / 2) * s, O - 10.4 - fy * s, a, e); g.shadowColor = 'transparent'; const v = g.createRadialGradient(O, O - 2, 6, O, O, R - 3.4); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,6,14,.34)'); g.fillStyle = v; g.fillRect(0, 0, 52, 52); g.restore(); } else { g.fillStyle = d ? '#fff' : '#14191d'; g.font = `900 14px ${FN}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), O, O + 0.8, 22); }
+      if (q) { g.save(); g.beginPath(); g.arc(O, O, R - 3.6, 0, 7); g.clip(); const [fx, fy, fw, fh] = q.bb, s = Math.max(18.5 / fw, 22.6 / fh), a = q.naturalWidth * s, e = q.naturalHeight * s; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 2 * k; g.shadowOffsetX = -k; g.drawImage(q, O - (fx + fw / 2) * s, O - 10.4 - fy * s, a, e); g.shadowColor = 'transparent'; const v = g.createRadialGradient(O, O - 2, 6, O, O, R - 3.4); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,6,14,.12)'); g.fillStyle = v; g.fillRect(0, 0, 52, 52); g.restore(); } else { g.fillStyle = d ? '#fff' : '#14191d'; g.font = `900 14px ${FN}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), O, O + 0.8, 22); }
       g.lineCap = 'round'; g.lineWidth = 1.1; g.strokeStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(O, O, R - 1.7, -1.35, -0.1); g.stroke(); g.lineWidth = 0.7; g.strokeStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(O, O, R - 0.35, 0, 7); g.stroke(); });
   }
   // фишки не слипаются: на экране расходятся на пару точек, сами игроки не двигаются
@@ -483,7 +486,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
     x.fillStyle = `rgba(0,6,20,${0.5 - Math.min(0.28, B.z * 0.05)})`; x.beginPath(); x.ellipse(bx + 1 + B.z * 1.6, by + 2.5 + B.z * 1.4, r * 0.95, r * 0.72, 0, 0, 7); x.fill();
     x.save(); x.beginPath(); x.arc(bx, up9, r, 0, 7); x.fillStyle = '#fff'; x.fill(); x.clip(); x.fillStyle = '#161d30'; PT.forEach((v) => { if (v[2] < 0.05) return; x.beginPath(); x.ellipse(bx + v[0] * r, up9 + v[1] * r, r * 0.36, r * 0.36 * Math.max(0.25, v[2]), Math.atan2(v[1], v[0]) + Math.PI / 2, 0, 7); x.fill(); }); x.restore(); x.strokeStyle = '#0c1224'; x.lineWidth = 1.2; x.beginPath(); x.arc(bx, up9, r, 0, 7); x.stroke();
     }
-    { const u = T - cutT, al = u < 0 || u > CUT + 300 ? 0 : u < CUT ? u / CUT : 1 - (u - CUT) / 300; if (al > 0) { x.fillStyle = `rgba(9,13,28,${Math.min(1, al * 1.1)})`; x.fillRect(0, 0, w, h); if (u >= CUT) { tail.length = 0; if (!C.cut) { C.cut = 1; C.snap = 1; } } } else C.cut = 0; }
+    { const u = T - cutT, al = u < 0 || u > CUT + 300 ? 0 : u < CUT ? u / CUT : 1 - (u - CUT) / 300; if (al > 0) { x.fillStyle = `rgba(36,92,34,${Math.min(1, al * 1.1)})`; x.fillRect(0, 0, w, h); if (u >= CUT) { tail.length = 0; if (!C.cut) { C.cut = 1; C.snap = 1; } } } else C.cut = 0; }
     if (msg && T >= msg.t && T - msg.t < 1500) { const u = T - msg.t, al = Math.min(1, u / 120, (1500 - u) / 250); x.globalAlpha = al; if (msg.ln !== undefined) { x.strokeStyle = '#e1c462'; x.lineWidth = 2.5; x.setLineDash([7, 6]); x.lineDashOffset = 0; x.beginPath(); x.moveTo(X(0), Y(msg.ln)); x.lineTo(X(W), Y(msg.ln)); x.stroke(); x.setLineDash([]); } x.setTransform(k, 0, 0, k, 0, 0); x.font = `800 16px ${FN}`; const mt = o.sim ? h * 0.5 - 15 : (o.top || 0) + 12, tw = x.measureText(msg.text).width + 26; x.fillStyle = msg.c || (msg.ln !== undefined ? '#e1c462' : 'rgba(255,255,255,.94)'); x.beginPath(); if (x.roundRect) x.roundRect(w / 2 - tw / 2, mt, tw, 30, 10); else x.rect(w / 2 - tw / 2, mt, tw, 30); x.fill(); x.fillStyle = msg.c === '#cb5a64' ? '#fff' : '#10162a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(msg.text, w / 2, mt + 15.5); x.globalAlpha = 1; x.setTransform(k * Z, 0, 0, k * Z, -C.x * k * Z, -C.y * k * Z); }
     const nm = hp && !ballFlight && o.name(hp.sd, hp.i); if (nm) { const nx = (PX(hp) - C.x) * Z, ny = (PY(hp) - C.y) * Z, gap = 6 * (Z - 1) * 3; x.setTransform(k, 0, 0, k, 0, 0); x.font = `700 13px ${FN}`; const tw=x.measureText(nm).width+14,center=cl(nx-tw/2,3,w-tw-3),down=ny+(o.photo?21:17)+gap,above=ny-(o.photo?42:38)-gap;
       const options=[[center,hp.sd?above:down],[nx-tw-(o.photo?23:19),ny-10],[nx+(o.photo?23:19),ny-10],[center,hp.sd?down:above]];
@@ -497,5 +500,6 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   }
   raf = requestAnimationFrame((t) => { last = t; draw(t); }); return api;
 };
+CareerPitch.fly = (a, b) => segT(a, b) - holdT(b);
 CareerPitch.time = (frames) => frames.slice(1).reduce((s, f, i) => s + segT(frames[i], f), 0);
 if (typeof module !== 'undefined') module.exports = CareerPitch;

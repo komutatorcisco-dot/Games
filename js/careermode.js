@@ -866,7 +866,7 @@ const plSeg = (T, L, nx) => `<div class="ck-tb27 ${nx ? 'nx' : ''}">${nx ? `<but
     if (e.k === 'safe' && ['trap', 'out', 'two'].includes(e.m)) return [{ trap: 'Ловушка сработала: офсайд', out: `${n} выбежал и забрал мяч`, two: `${n} с партнёром отобрали мяч` }[e.m], 'our', { trap: 'поймал в офсайд', out: 'забрал мяч', two: 'отобрал мяч!' }[e.m], by];
     if (e.k === 'safe') return [e.m === 'tack' ? `${n} отбирает мяч!` : `${n} сорвал атаку фолом`, 'our', e.m === 'tack' ? 'отобрал мяч!' : e.ban ? (e.ban === 'r' ? 'удалён' : 'жёлтая карточка') : 'сорвал атаку', by];
     if(e.build && (e.k==='miss'||e.k==='save')){
-      return [`${e.side?fw:pn||s.club} · ${e.distance} м · ${e.k==='save'?'сейв':'мимо'}`,e.side?'opp':'our','',p];
+      return [`${e.side?fw:pn||s.club} · ${e.distance} м · ${e.k==='save'?(e.reb?'вратарь отбил':'сейв'):e.post?'штанга':'мимо'}`,e.side?'opp':'our','',p];
     }
     if (e.mt === 'opn') return [e.k === 'save' ? `${n} отбивает пенальти!` : 'Они не забили пенальти!', 'our', e.k === 'save' ? 'отбил пенальти!' : 'соперник промазал', by];
     return [e.side ? txt(e.k, 1, e.min) : `${txt(e.k, 0, e.min)} ${pn}`, e.side ? 'opp' : 'our', e.mt ? (e.side ? 'отбились' : e.k === 'save' ? 'вратарь спас' : 'мимо') : '', p];
@@ -900,9 +900,8 @@ const plSeg = (T, L, nx) => `<div class="ck-tb27 ${nx ? 'nx' : ''}">${nx ? `<but
     if(V.L.sim11){
       const tape=CareerField.tape(V.L);
       if(V.L.field11.ask)V.burst=0;
-      // спокойный розыгрыш короче, атака у ворот идёт в полном темпе
-      const hot=ev.length||V.L.field11.ask||tape.some(f=>f.point.y>83||f.point.y<22);
-      const duration=V.burst?65:CareerPitch.time(tape)*(hot?1.02:was>=80&&gap<2?.8:.54)/V.sp;
+      // мяч всегда летит с одной, футбольной скоростью; быстрее только по кнопке темпа
+      const duration=V.burst?65:CareerPitch.time(tape)/V.sp;
       const done=show1(ev,was,duration,!!V.pitch);
       if(V.pitch)V.pitch.replay(tape,duration,done);
       return;
