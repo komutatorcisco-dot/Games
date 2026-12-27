@@ -3,6 +3,8 @@
 // Логика отдельно от рисования: CareerPitch(null, o) работает без экрана (tests/career-pitch.test.js).
 // o: { form(), kits: [[цвет, второй] ×2], num(сторона, i), name(сторона, i), idx(id), hold(): 0 играем, 1 стоим, 2 не видно, sp(), push(), tac(сторона): p прессинг, k контроль, c контратака, edge: 0…1 }
 'use strict';
+// сколько в жизни длится отрезок записи: пас по длине, проход по пути, удар быстрее
+const segT = (a, b) => { const d = Math.hypot(b.point.x - a.point.x, b.point.y - a.point.y); return { carry: 340 + d * 55, tackle: 420, block: 520, cross: 1050, hold: 420, goal: 430 + d * 13, save: 430 + d * 13, miss: 430 + d * 13 }[b.kind] || 330 + d * 17; };
 const CareerPitch = (cv, o, rnd = Math.random) => {
   const W = 68, H = 105, cl = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   // высота линий для схем в четыре линии; вингеры второй линии держатся выше десятки
@@ -206,7 +208,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   function fromCorner(e, sh, as) { const sd = e.side, s = B.x < W / 2 ? -1 : 1; build(sd, W / 2 + s * 24, 80, null, (h) => block(h, (s1) => corner(sd, s1, 4700, e, sh, as))); }
   const goalKick = (sd) => { open(); bu = 1; B.h = null; msg = null; cutTo(() => { bu = 0; P.forEach((L) => L.forEach((p) => { const my = p.sd === sd, w = p.b - W / 2, c = cb(p), d = df(p); const [x, a] = !p.i ? [W / 2, my ? 4 : 8] : my ? (c ? [W / 2 + (Math.sign(w) || (p.i % 2 ? 1 : -1)) * 14, 13] : d ? [W / 2 + Math.sign(w) * 28, 27] : p.a < 62 ? [W / 2 + w * 0.9, 38 + (p.i % 2) * 5] : [W / 2 + w, 56]) : [W / 2 + w * 0.86, p.a < 40 ? 40 : p.a < 62 ? 54 : 70]; place(p, side(p.sd, x), up(p.sd, a)); })); ball(W / 2, up(sd, 5.5)); take(P[sd][0], 650); }); };
   // решающий момент: игра встаёт, на поле видно, куда можно пойти. q — момент из careermoments.js, цвета вариантов общие с кнопками
-  const COL = ['#c6ff3d', '#5ec8ff', '#ffb02e'], THEM = ['def', 'opn', 'dfk', 'dcn'], OPEN9 = { atk: 70, cnt: 55, one: 74, reb: 80 }, WAY = o.way || {}, way = (m) => WAY[m] || m;
+  const COL = ['#bce163', '#5ec8ff', '#ffb02e'], THEM = ['def', 'opn', 'dfk', 'dcn'], OPEN9 = { atk: 70, cnt: 55, one: 74, reb: 80 }, WAY = o.way || {}, way = (m) => WAY[m] || m;
   function scene(q) {
     seq = []; open(); mode = 'piece'; const sd = THEM.includes(q.t) ? 1 : 0, s = Math.abs(B.x - W / 2) > 1 ? (B.x < W / 2 ? -1 : 1) : rnd() < 0.5 ? -1 : 1, Y0 = (v) => up(sd, v), U = P[0], F = P[sd], G = P[1 - sd], me = (id) => { const n = id ? o.idx(id) : -1; return n > 0 && n < 11 ? nth(0, n) : null; }, put = (p, x, y, m = 27) => { if (p) p.go = [cl(x, 1.5, W - 1.5), Y0(y), m]; }, marks = [], mark = (n, k, p, a, b, bend = 0) => marks.push({ n, k, p, a: [a[0], Y0(a[1])], b: [cl(b[0], 3, W - 3), Y0(b[1])], bend, c: COL[n] });
     const c = me(q.from) || ace(sd), used = new Set([c]); let bx = W / 2 + s * 8, by = 71; const p0 = sd ? 1 : 0; const flow = (q.t === 'atk' || q.t === 'def') && prog(p0, B.y) > 58 && prog(p0, B.y) < 84; if (flow) { bx = B.x; by = prog(p0, B.y); } let z = 1.22; B.h = null; B.f = null;
@@ -320,41 +322,63 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   }
   /* разгон ограничен: никто не срывается с места мгновенно */ function steer(p, x, y, mx, dt, ac = 5.5) { if (p.stun > T) mx = Math.min(mx, 2.6);  if (p.i) mx = Math.min(mx, 12 * Math.sqrt(o.sp())); const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1, s = Math.min(mx, d * (ac < 5 ? 1.9 : 2.6)), k = Math.min(1, dt * ac); let ax = (dx / d * s - p.vx) * k, ay = (dy / d * s - p.vy) * k; const am = 46 * o.sp() * dt, av = Math.hypot(ax, ay); if (av > am) { ax *= am / av; ay *= am / av; } p.vx += ax; p.vy += ay; p.x += p.vx * dt; p.y += p.vy * dt; }
   let tape=null, tip=null, ballFlight=false;
+  // запись минуты играется по касаниям: сколько летит мяч, столько и длится отрезок; игроки догоняют свои места плавно, без рывков
+  let lead9 = 0, seen = 0, own9 = null, from9 = null, wasFly = false;
+  const at9 = (i) => P[i >= 11 ? 1 : 0].find((p) => p.i === i % 11);
   const replay=(frames,ms,callback)=>{
     if(!frames || frames.length<2){if(callback)callback();return}
-    tape={frames,ms,callback,elapsed:0};
-    mode='play'; B.f=null; B.rc=null; B.h=null; B.loose=0; B.out=0;
-    seq=[];bu=0;stp=null;cele=null;pc=null;msg=null;
+    const W9=frames.slice(1).map((f,i)=>segT(frames[i],f)),sum=W9.reduce((a,b)=>a+b,0)||1;let t0=0;
+    tape={frames,ms,callback,elapsed:0,at:[0,...W9.map(v=>t0+=v/sum*ms)],fast:ms<150};
+    mode='play'; B.f=null; B.rc=null; B.loose=0; B.out=0;
+    seq=[];bu=0;stp=null;cele=null;pc=null;if(msg&&(msg.text==='Сейв'||msg.text==='Мимо'))msg=null;
     for(const p of P.flat())p.go=null;
+    // угловой, розыгрыш с центра, второй тайм: игроки далеко от своих мест — короткая склейка, как в трансляции
+    let far=0,n=0;for(const p of P.flat()){const u=frames[0].p[p.sd*11+p.i];if(!u)continue;far+=Math.hypot(u[0]-p.x,u[1]-p.y);n++}
+    far/=n||1;lead9=0;
+    if(!seen||tape.fast&&far>9)place9(frames[0]);
+    else if(!tape.fast&&far>8){lead9=(CUT+300)/Math.sqrt(o.sp());cutT=T;tape.cut=T+CUT}
+    else if(!tape.fast){const q=at9(frames[0].ball);if(q&&Math.hypot(B.x-q.x,B.y-q.y)>7){lead9=420/Math.sqrt(o.sp());B.fade=T}}
+    seen=1;own9=null;
   };
+  const place9=(f)=>{for(const p of P.flat()){const u=f.p[p.sd*11+p.i];if(!u)continue;p.x=u[0];p.y=u[1];p.vx=p.vy=0}B.x=f.point.x;B.y=f.point.y;B.z=0};
+  // плавная погоня за местом: скорость нарастает и гаснет сама
+  function follow(p,tx,ty,w,dt){const n=Math.max(1,Math.ceil(dt/.017)),h=dt/n;for(let i=0;i<n;i++){p.vx+=(w*w*(tx-p.x)-2*w*p.vx)*h;p.vy+=(w*w*(ty-p.y)-2*w*p.vy)*h;p.x+=p.vx*h;p.y+=p.vy*h}}
   function playback(dt){
-    if(!tape)return;
-    const t=tape, frames=t.frames;
-    t.elapsed+=dt*1000; T+=dt*1000;
-    const phase=Math.min(1,t.elapsed/t.ms)*(frames.length-1);
-    const j=Math.min(frames.length-2,Math.floor(phase)),a=frames[j],b=frames[j+1],f=phase-j;
-    const mix=f*f*(3-2*f);
+    T+=dt*1000;const t=tape,sq=Math.sqrt(o.sp());
+    if(t&&t.cut&&T>=t.cut){place9(t.frames[0]);t.cut=0}
+    if(t){if(lead9>0)lead9-=dt*1000;else t.elapsed+=dt*1000}
+    let a=t&&t.frames[0],b=a,f=0;
+    if(t){let j=0;while(j<t.frames.length-2&&t.elapsed>=t.at[j+1])j++;a=t.frames[j];b=t.frames[j+1];f=cl((t.elapsed-t.at[j])/Math.max(1,t.at[j+1]-t.at[j]),0,1);last9=b}
+    else a=b=last9;
+    if(!a)return;
+    const shot=['goal','miss','save'].includes(b.kind),moves=a.ball!==b.ball||shot;
+    const fly=!t||!moves?(t?0:1):shot?cl((f-.2)/.8,0,1):cl((f-.24)/.76,0,1);
     for(const team of P)for(const p of team){
-      const i=p.sd*11+p.i,u=a.p[i],v=b.p[i];
-      p.hidden=!u||!v;if(p.hidden)continue;
-      p.x=u[0]+(v[0]-u[0])*mix;p.y=u[1]+(v[1]-u[1])*mix;
+      const i=p.sd*11+p.i,u=a.p[i],v=b.p[i];p.hidden=!u||!v;if(p.hidden)continue;
+      const key=i===a.ball||i===b.ball,s=i*1.7+T*.0013,m=key||!p.i?0:.55;
+      const w=t&&t.fast?13:(key?7.5:shot&&!p.i?9:p===near9?6:4.1)*sq;
+      follow(p,u[0]+(v[0]-u[0])*f+Math.sin(s)*m,u[1]+(v[1]-u[1])*f+Math.cos(s*.8)*m,w,dt);
     }
-    const shot=['goal','miss','save'].includes(b.kind);
-    const fly=shot?cl((f-.12)/.88,0,1):cl((f-.22)/.71,0,1);
-    ballFlight=fly>0&&fly<1;
-    const r=fly*(1.24-.24*fly);
-    tip=fly<.52?a.ball:b.ball;
-    B.h=shot&&fly>.5?null:P[tip>=11?1:0].find(p=>p.i===tip%11);
-    B.x=a.point.x+(b.point.x-a.point.x)*r;
-    B.y=a.point.y+(b.point.y-a.point.y)*r;
-    B.z=Math.sin(fly*Math.PI)*(shot?2.5:Math.hypot(b.point.x-a.point.x,b.point.y-a.point.y)>30?3.5:.35);
-    if(t.elapsed>=t.ms){
-      tape=null;ballFlight=false;
+    // мяч идёт от ноги к ноге по тем фишкам, что видно на экране
+    const p0=at9(a.ball),p1=at9(b.ball);tip=fly<.52?a.ball:b.ball;
+    ballFlight=!!t&&moves&&fly>0&&fly<1;near9=p1;
+    if(ballFlight){
+      if(!wasFly)from9=[B.x,B.y];
+      const r=1-Math.pow(1-fly,shot?1.25:1.5),ex=shot?b.point.x:p1.x,ey=shot?b.point.y:p1.y,len=Math.hypot(ex-from9[0],ey-from9[1]);
+      B.x=from9[0]+(ex-from9[0])*r;B.y=from9[1]+(ey-from9[1])*r;B.h=null;
+      B.z=Math.sin(fly*Math.PI)*(shot?1.6:b.kind==='cross'?4.6:len>26?3.4:.25);
+    }else if(shot&&fly>=1){B.x+=(b.point.x-B.x)*Math.min(1,dt*14);B.y+=(b.point.y-B.y)*Math.min(1,dt*14);B.z=0;B.h=null}
+    else{const h=fly>=1?p1:p0;if(h&&!h.hidden){const k=1-Math.exp(-dt*(t&&t.fast?40:16));B.x+=(h.x-B.x)*k;B.y+=(h.y-B.y)*k;B.z=0;B.h=h}}
+    wasFly=ballFlight;
+    if(t&&t.elapsed>=t.ms){
+      tape=null;ballFlight=wasFly=false;
       if(b.kind==='goal'){net=b.point.y>50?1:2;netT=T}
+      else if(!t.fast&&(b.kind==='save'||b.kind==='miss'))msg={text:b.kind==='save'?'Сейв':'Мимо',t:T};
       if(t.callback)t.callback();
     }
   }
-  const api = { replay, kick, away, note: (text, c) => { msg = { text, t: T, c }; }, get ready() { if(o.sim && mode!=='piece')return !tape; return mode === 'play' && !seq.length && !stp && !bu && !B.out; }, play, approach, caught, scene, run, shoot, step, hit: (a, b) => hit(a, b), st, P, B, get T() { return T; }, get mode() { return mode; }, get msg() { return msg; }, offs, corner, get cor() { return cor; }, get busy() { return seq.length + bu; }, get cuts() { return cuts; }, sync: () => { form(o.form()).forEach(([a, b], i) => { const q = P[0].find((z) => z.i === i); if (q) { q.a = a * 1.05; q.b = b / 100 * W; } }); sp = {}; }, stop() { dead = 1; cancelAnimationFrame(raf); } };
+  let last9=null,near9=null;
+  const api = { replay, pick: (px2, py2) => { let b = -1, bd = 40; (o.opts ? o.opts() : []).forEach((i) => { const p = P[0].find((q) => q.i === i); if (!p) return; const d = Math.hypot((PX(p) - C.x) * C.z - px2, (PY(p) - C.y) * C.z - py2); if (d < bd) { bd = d; b = i; } }); return b; }, kick, away, note: (text, c) => { msg = { text, t: T, c }; }, get ready() { if(o.sim && mode!=='piece')return !tape; return mode === 'play' && !seq.length && !stp && !bu && !B.out; }, play, approach, caught, scene, run, shoot, step, hit: (a, b) => hit(a, b), st, P, B, get T() { return T; }, get mode() { return mode; }, get msg() { return msg; }, offs, corner, get cor() { return cor; }, get busy() { return seq.length + bu; }, get cuts() { return cuts; }, sync: () => { form(o.form()).forEach(([a, b], i) => { const q = P[0].find((z) => z.i === i); if (q) { q.a = a * 1.05; q.b = b / 100 * W; } }); sp = {}; }, stop() { dead = 1; cancelAnimationFrame(raf); } };
   let dead = 0, raf = 0, last = 0, sp = {}, bg = null, w = 0, h = 0, k = 1, z0 = 1; if (!cv) return api;
 
   // ---------- рисование: поле и фишки заготовлены заранее, в кадре только переставляем картинки ----------
@@ -391,7 +415,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   const pics = new Map(), pic = (u) => { if (!u) return null; let q = pics.get(u); if (!q) { q = new Image(); q.onload = () => { q.ok = q.naturalWidth > 2; if (q.ok && o.photo) q.bb = bbox(q); sp = {}; }; q.src = u; pics.set(u, q); } return q.ok ? q : null; };
   const tone = (c, f) => `rgb(${[1, 3, 5].map((i) => Math.min(255, Math.round((parseInt(c.slice(i, i + 2), 16) + (f > 1 ? 14 : 0)) * f))).join()})`;
   function token(p) {
-    const n = o.num(p.sd, p.i) || 1, u = o.photo(p.sd, p.i), q = pic(u), key = `${p.sd}|${p.i}|${n}|${u}|${q ? 1 : 0}`; if (sp[key]) return sp[key]; const c = p.i ? o.kits[p.sd][0] : p.sd ? '#ff9130' : '#ffd23c', d = dark(c);
+    const n = o.num(p.sd, p.i) || 1, u = o.photo(p.sd, p.i), q = pic(u), key = `${p.sd}|${p.i}|${n}|${u}|${q ? 1 : 0}`; if (sp[key]) return sp[key]; const c = p.i ? o.kits[p.sd][0] : p.sd ? '#df9758' : '#e1c462', d = dark(c);
     // объёмная фишка: тень от солнца стадиона (падает влево), тёмный борт, эмалевое кольцо с фаской, лицо под стеклом
     return sp[key] = layer(52, 52, (g) => { const R = 15.4, O = 26, disc = (r, f) => { g.beginPath(); g.arc(O, O, r, 0, 7); g.fillStyle = f; g.fill(); }, lin = (x0, y0, x1, y1, ...s) => { const q = g.createLinearGradient(x0, y0, x1, y1); s.forEach((v, i) => q.addColorStop(i / (s.length - 1), v)); return q; };
       g.save(); g.shadowColor = 'rgba(0,8,4,.62)'; g.shadowBlur = 5 * k; g.shadowOffsetX = -5 * k; g.shadowOffsetY = 3.6 * k; disc(R - 1, '#0b1118'); g.restore(); g.save(); g.shadowColor = 'rgba(0,4,2,.7)'; g.shadowBlur = 2.4 * k; g.shadowOffsetY = 1.2 * k; disc(R, '#0b1118'); g.restore();
@@ -408,7 +432,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
     const e = C.snap ? 1 : 1 - Math.exp(-dt * 9), lim = 15 * z0; for (const p of L) { const a = cl(p.tx - X(p.x), -lim, lim), b = cl(p.ty - Y(p.y), -lim, lim); p.ox = (p.ox || 0) + (a - (p.ox || 0)) * e; p.oy = (p.oy || 0) + (b - (p.oy || 0)) * e; }
   }
   function chip(p) {
-    const n = o.num(p.sd, p.i) || 1, key = `${p.sd}|${p.i ? 1 : 0}|${n}`; if (sp[key]) return sp[key]; const c = p.i ? o.kits[p.sd][0] : p.sd ? '#ff9130' : '#ffd23c', r = 9.6; return sp[key] = layer(30, 32, (g) => { g.fillStyle = 'rgba(0,3,12,.45)'; g.beginPath(); g.ellipse(15, 18.5, r, r * 0.95, 0, 0, 7); g.fill(); g.fillStyle = c; g.strokeStyle = p.i ? (dark(c) ? '#ffffff' : o.kits[p.sd][1]) : '#20262b'; g.lineWidth = 2; g.beginPath();
+    const n = o.num(p.sd, p.i) || 1, key = `${p.sd}|${p.i ? 1 : 0}|${n}`; if (sp[key]) return sp[key]; const c = p.i ? o.kits[p.sd][0] : p.sd ? '#df9758' : '#e1c462', r = 9.6; return sp[key] = layer(30, 32, (g) => { g.fillStyle = 'rgba(0,3,12,.45)'; g.beginPath(); g.ellipse(15, 18.5, r, r * 0.95, 0, 0, 7); g.fill(); g.fillStyle = c; g.strokeStyle = p.i ? (dark(c) ? '#ffffff' : o.kits[p.sd][1]) : '#20262b'; g.lineWidth = 2; g.beginPath();
       g.arc(15,15,r,0,Math.PI*2);g.lineWidth=1.7;g.fill(); const light=g.createLinearGradient(10,4,19,26); light.addColorStop(0,'rgba(255,255,255,.30)'); light.addColorStop(.46,'rgba(255,255,255,0)'); light.addColorStop(1,'rgba(0,0,0,.26)'); g.fillStyle=light; g.fill(); g.stroke(); g.fillStyle = dark(c) ? '#fff' : '#14191d'; g.font = `900 ${z0 < 0.95 ? 11.6 : 11}px ${FN}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 15, 15.5, 15); });
   }
   // варианты момента: стрелки в цветах кнопок и кружки там, куда пойдёт мяч
@@ -435,21 +459,22 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   const spin = (ux, uy, a) => { const c = Math.cos(a), k9 = Math.sin(a); PT.forEach((v) => { const f = v[0] * ux + v[1] * uy, z = v[2], f1 = f * c + z * k9; v[2] = z * c - f * k9; v[0] += ux * (f1 - f); v[1] += uy * (f1 - f); }); };
   // фамилии тех, кто рядом с мячом; если подписи мешают друг другу, остаётся ближняя
   const labels = []; function names(hp) {
-    labels.length = 0; x.font = `700 ${9.5 * z0}px ${FN}`; x.textAlign = 'center'; x.textBaseline = 'middle'; const L = draw11.filter((p) => !p.hidden && p !== hp && Math.hypot(p.x - B.x, p.y - B.y) < 24).sort((a, b) => dist(a, B) - dist(b, B));
+    labels.length = 0; x.font = `700 ${9.5 * z0}px ${FN}`; x.textAlign = 'center'; x.textBaseline = 'middle'; const op = o.sim ? (o.opts && o.opts()) || [] : null, L = draw11.filter((p) => !p.hidden && p !== hp && (op ? p === near9 || (!p.sd && op.includes(p.i)) : Math.hypot(p.x - B.x, p.y - B.y) < 24)).sort((a, b) => dist(a, B) - dist(b, B));
     for (const p of L) { const n = o.name(p.sd, p.i); if (!n) continue; const a = PX(p), b = PY(p) + 21.5 * z0, l = x.measureText(n).width / 2 + 3; if (labels.some(([u, v, s]) => Math.abs(u - a) < s + l && Math.abs(v - b) < 12) || draw11.some((q) => q !== p && !q.hidden && Math.abs(PX(q) - a) < l + 11 && Math.abs(PY(q) - b) < 17)) continue; labels.push([a, b, l]); x.lineWidth = 2.6; x.lineJoin = 'round'; x.strokeStyle = 'rgba(4,14,8,.8)'; x.strokeText(n, a, b); x.fillStyle = '#fff'; x.fillText(n, a, b); }
   }
   function draw(now) {
     if (dead || !cv.isConnected) return; raf = requestAnimationFrame(draw); const hold = o.hold(); if (document.hidden || hold === 2) { last = now; return; } const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; const cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;
-    if (cw !== w || ch !== h) { w = cw; h = ch; k = Math.min(navigator.hardwareConcurrency && navigator.hardwareConcurrency<=4?1.5:o.photo?2.5:2, devicePixelRatio || 1); cv.width = Math.round(w * k); cv.height = Math.round(h * k); z0 = cl(h / 380, 0.78, 1); if (o.photo) { fit(); z0 = cl(ms / 4.9, 0.72, 0.98); } bg = field(); sp = {}; } if(o.sim && mode!=='piece' && !seq.length && !bu && !pc){if(!hold)playback(dt)}
+    if (cw !== w || ch !== h) { w = cw; h = ch; k = Math.min(navigator.hardwareConcurrency && navigator.hardwareConcurrency<=4?1.5:o.photo?2.5:2, devicePixelRatio || 1); cv.width = Math.round(w * k); cv.height = Math.round(h * k); z0 = cl(h / 380, 0.78, 1); if (o.photo) { fit(); z0 = cl(ms / 4.9, 0.72, 0.98); } bg = field(); sp = {}; } if(o.sim && mode!=='piece' && !seq.length && !bu && !pc){if(!hold)playback(dt);else if(!tape)T+=dt*1000}
     else if (!hold || seq.length || mode !== 'play') step(B.f && B.f.shot && o.sp() < 3 && !calm ? dt * 0.5 : dt); /* удар по воротам — чуть замедленно */ else P.flat().forEach((p) => steer(p, p.x, p.y, 0, dt));
     x.setTransform(1, 0, 0, 1, 0, 0); cam(dt); const Z = C.z; x.setTransform(k * Z, 0, 0, k * Z, -C.x * k * Z, -C.y * k * Z); x.drawImage(bg, 0, 0, w, h); const wob = (i) => (net === i && T - netT < 700 ? Math.max(0, Math.sin((T - netT) / 90) * (1 - (T - netT) / 700)) * 5 + 2 : 0); if (!stad || wob(1)) goalAt(Y(H), -1, wob(1)); if (!stad || wob(2)) goalAt(Y(0), 1, wob(2));
     if (o.photo && o.rest && o.rest()) return; // перерыв: команды в раздевалке
     if (mode === 'piece' && pc && pc.marks && pc.marks.length) marksOn(now);
     draw11.length=0; draw11.push(...P[0],...P[1]); for(const p of away)if(p.x>-5 && p.x<W+5)draw11.push(p); if (o.photo) apart(draw11, dt);
-    const hp = ballFlight || B.f || (pc && pc.marks && pc.marks.length) ? null : cele || (pc && mode === 'piece' ? pc.p : B.h); if (hp) { x.strokeStyle = hp.sd ? 'rgba(255,255,255,.9)' : '#c6ff3d'; x.lineWidth = 3; x.beginPath(); if (o.photo) { x.lineWidth = 2; x.arc(PX(hp), PY(hp), 18.4 * z0, 0, 7); x.stroke(); x.globalAlpha = 0.22; x.lineWidth = 6; x.stroke(); x.globalAlpha = 1; } else { x.arc(X(hp.x), Y(hp.y), 14.6 * z0, 0, 7); x.stroke(); } }
+    const hp = ballFlight || B.f || (pc && pc.marks && pc.marks.length) ? null : cele || (pc && mode === 'piece' ? pc.p : B.h); const op9 = o.opts ? o.opts() : null; if (op9 && op9.length && hp) for (const i of op9) { const q = P[0].find((z) => z.i === i); if (!q || q.hidden) continue; const ax = PX(hp), ay = PY(hp), bx9 = PX(q), by9 = PY(q), n = Math.hypot(bx9 - ax, by9 - ay) || 1, e = 22 * z0; x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 2; x.setLineDash([6, 6]); x.lineDashOffset = -now / 45; x.beginPath(); x.moveTo(ax + (bx9 - ax) / n * e, ay + (by9 - ay) / n * e); x.lineTo(bx9 - (bx9 - ax) / n * e, by9 - (by9 - ay) / n * e); x.stroke(); x.setLineDash([]); x.lineWidth = 2.5; x.strokeStyle = '#fff'; x.beginPath(); x.arc(bx9, by9, (19.5 + Math.sin(now / 220) * 1.4) * z0, 0, 7); x.stroke(); }
+    if (hp) { x.strokeStyle = hp.sd ? 'rgba(255,255,255,.9)' : '#bce163'; x.lineWidth = 3; x.beginPath(); if (o.photo) { x.lineWidth = 2; x.arc(PX(hp), PY(hp), 18.4 * z0, 0, 7); x.stroke(); x.globalAlpha = 0.22; x.lineWidth = 6; x.stroke(); x.globalAlpha = 1; } else { x.arc(X(hp.x), Y(hp.y), 14.6 * z0, 0, 7); x.stroke(); } }
     draw11.sort((a, b) => b.y - a.y).forEach((p) => { if(p.hidden)return; const c = o.photo ? token(p) : chip(p), j = cele && p.sd === cele.sd && p.go && Math.hypot(p.vx, p.vy) < 3 ? Math.abs(Math.sin(now / 150 + p.i)) * 6 : 0, sv = Math.hypot(p.vx, p.vy); if (sv > 2.5) { const g = Math.atan2(-p.vy, p.vx); p.g = p.g === undefined ? g : p.g + Math.atan2(Math.sin(g - p.g), Math.cos(g - p.g)) * Math.min(1, dt * 9); } if (o.photo) x.drawImage(c, PX(p) - 26 * z0, PY(p) - 26 * z0 - j, 52 * z0, 52 * z0); else x.drawImage(c, X(p.x) - 15 * z0, Y(p.y) - 15 * z0 - j, 30 * z0, 32 * z0); }); if (o.photo) names(hp);
     // мяч лежит рядом с кружком игрока, а не под номером; катится — крутится, летит — растёт, тень уходит в сторону
-    { let ox = 0, oy = 0; const H9 = !ballFlight && !B.f && B.h; if (H9) { const dx = o.sim ? (H9.x>34?-1:1)*.86 : X(B.x) - X(H9.x), dy = o.sim ? (H9.sd?1:-1) : Y(B.y) - Y(H9.y) || (H9.sd?1:-1), d = Math.hypot(dx, dy) || 1, need = (o.photo ? 21 : 17) * z0; if (d < need) { ox = dx / d * (need - d); oy = dy / d * (need - d); } } const q9 = C.snap || o.sim ? 1 : Math.min(1, dt * 11); BO[0] += (ox - BO[0]) * q9; BO[1] += (oy - BO[1]) * q9; }
+    { let ox = 0, oy = 0; const H9 = !ballFlight && !B.f && B.h; if (H9) { const v9 = o.sim && Math.hypot(H9.vx, H9.vy) > 2.5, dx = o.sim ? (v9 ? H9.vx : (H9.x>34?-1:1)*.86) : X(B.x) - X(H9.x), dy = o.sim ? (v9 ? -H9.vy : (H9.sd?1:-1)) : Y(B.y) - Y(H9.y) || (H9.sd?1:-1), d = Math.hypot(dx, dy) || 1, need = (o.photo ? 21 : 17) * z0; if (o.sim) { ox = dx / d * need; oy = dy / d * need; } else if (d < need) { ox = dx / d * (need - d); oy = dy / d * (need - d); } } const q9 = C.snap ? 1 : Math.min(1, dt * 11); BO[0] += (ox - BO[0]) * q9; BO[1] += (oy - BO[1]) * q9; }
     const h9 = o.photo && !ballFlight && !B.f && B.h, bx = X(B.x) + BO[0] + (h9 ? h9.ox || 0 : 0), by = Y(B.y) + BO[1] + (h9 ? h9.oy || 0 : 0), r = 6.4 * z0 + 0.6 + Math.min(5, B.z * 0.7), up9 = by - B.z * 2.2; { const dx = bx - BP[0], dy = by - BP[1], d = Math.hypot(dx, dy); if (d > 0.01 && d < 60) spin(dx / d, dy / d, d / (r * 1.5)); BP = [bx, by]; }
 
     if (o.photo) {
@@ -459,7 +484,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
     x.save(); x.beginPath(); x.arc(bx, up9, r, 0, 7); x.fillStyle = '#fff'; x.fill(); x.clip(); x.fillStyle = '#161d30'; PT.forEach((v) => { if (v[2] < 0.05) return; x.beginPath(); x.ellipse(bx + v[0] * r, up9 + v[1] * r, r * 0.36, r * 0.36 * Math.max(0.25, v[2]), Math.atan2(v[1], v[0]) + Math.PI / 2, 0, 7); x.fill(); }); x.restore(); x.strokeStyle = '#0c1224'; x.lineWidth = 1.2; x.beginPath(); x.arc(bx, up9, r, 0, 7); x.stroke();
     }
     { const u = T - cutT, al = u < 0 || u > CUT + 300 ? 0 : u < CUT ? u / CUT : 1 - (u - CUT) / 300; if (al > 0) { x.fillStyle = `rgba(9,13,28,${Math.min(1, al * 1.1)})`; x.fillRect(0, 0, w, h); if (u >= CUT) { tail.length = 0; if (!C.cut) { C.cut = 1; C.snap = 1; } } } else C.cut = 0; }
-    if (msg && T >= msg.t && T - msg.t < 1500) { const u = T - msg.t, al = Math.min(1, u / 120, (1500 - u) / 250); x.globalAlpha = al; if (msg.ln !== undefined) { x.strokeStyle = '#ffd23c'; x.lineWidth = 2.5; x.setLineDash([7, 6]); x.lineDashOffset = 0; x.beginPath(); x.moveTo(X(0), Y(msg.ln)); x.lineTo(X(W), Y(msg.ln)); x.stroke(); x.setLineDash([]); } x.setTransform(k, 0, 0, k, 0, 0); x.font = `800 16px ${FN}`; const mt = (o.top || 0) + 12, tw = x.measureText(msg.text).width + 26; x.fillStyle = msg.c || (msg.ln !== undefined ? '#ffd23c' : 'rgba(255,255,255,.94)'); x.beginPath(); if (x.roundRect) x.roundRect(w / 2 - tw / 2, mt, tw, 30, 10); else x.rect(w / 2 - tw / 2, mt, tw, 30); x.fill(); x.fillStyle = msg.c === '#e23b4a' ? '#fff' : '#10162a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(msg.text, w / 2, mt + 15.5); x.globalAlpha = 1; x.setTransform(k * Z, 0, 0, k * Z, -C.x * k * Z, -C.y * k * Z); }
+    if (msg && T >= msg.t && T - msg.t < 1500) { const u = T - msg.t, al = Math.min(1, u / 120, (1500 - u) / 250); x.globalAlpha = al; if (msg.ln !== undefined) { x.strokeStyle = '#e1c462'; x.lineWidth = 2.5; x.setLineDash([7, 6]); x.lineDashOffset = 0; x.beginPath(); x.moveTo(X(0), Y(msg.ln)); x.lineTo(X(W), Y(msg.ln)); x.stroke(); x.setLineDash([]); } x.setTransform(k, 0, 0, k, 0, 0); x.font = `800 16px ${FN}`; const mt = o.sim ? h * 0.5 - 15 : (o.top || 0) + 12, tw = x.measureText(msg.text).width + 26; x.fillStyle = msg.c || (msg.ln !== undefined ? '#e1c462' : 'rgba(255,255,255,.94)'); x.beginPath(); if (x.roundRect) x.roundRect(w / 2 - tw / 2, mt, tw, 30, 10); else x.rect(w / 2 - tw / 2, mt, tw, 30); x.fill(); x.fillStyle = msg.c === '#cb5a64' ? '#fff' : '#10162a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(msg.text, w / 2, mt + 15.5); x.globalAlpha = 1; x.setTransform(k * Z, 0, 0, k * Z, -C.x * k * Z, -C.y * k * Z); }
     const nm = hp && !ballFlight && o.name(hp.sd, hp.i); if (nm) { const nx = (PX(hp) - C.x) * Z, ny = (PY(hp) - C.y) * Z, gap = 6 * (Z - 1) * 3; x.setTransform(k, 0, 0, k, 0, 0); x.font = `700 13px ${FN}`; const tw=x.measureText(nm).width+14,center=cl(nx-tw/2,3,w-tw-3),down=ny+(o.photo?21:17)+gap,above=ny-(o.photo?42:38)-gap;
       const options=[[center,hp.sd?above:down],[nx-tw-(o.photo?23:19),ny-10],[nx+(o.photo?23:19),ny-10],[center,hp.sd?down:above]];
       const pos=options.find(([l,t])=>{
@@ -472,4 +497,5 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   }
   raf = requestAnimationFrame((t) => { last = t; draw(t); }); return api;
 };
+CareerPitch.time = (frames) => frames.slice(1).reduce((s, f, i) => s + segT(frames[i], f), 0);
 if (typeof module !== 'undefined') module.exports = CareerPitch;
