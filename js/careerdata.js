@@ -242,6 +242,9 @@ const CAREER = {
     const LINE = ['GK', 'GK', 'DF', 'DF', 'DF', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW', 'FW', 'FW']; let z = 20261224; const rn = (n) => { z = (Math.imul(z, 1103515245) + 12345) >>> 0; return Math.floor((z >>> 8) / 16777216 * n); };
     out.forEach((x) => { x.t = x.t.replace(/\s*\([^)]*\)$/, ''); }); /* уточнение клуба в скобках в карьере не нужно */
     const [A, B] = this.NAMES.ukr; Object.entries(this.UKR2).forEach(([club, lv], ci) => { L2[club] = 'ukr'; if (eu[club]) return; /* настоящая заявка есть в careereu.js */ const seen = new Set(); LINE.forEach((p, i) => { let t; do { t = `${A[rn(A.length)]} ${B[rn(B.length)]}`; } while (seen.has(t)); seen.add(t); out.push({ k: `Y:0:${ci}:${i}`, t, r: lv + 1 - [0, 5, 0, 1, 2, 3, 5, 6, 8, 0, 1, 3, 4, 6, 8, 0, 2, 4, 6, 9][i], p, c: club, fl: '', y: 2026 - 18 - rn(15), v: 0 }); }); });
+    // Михаил Мудрик: в базе карточек его нет, поэтому живёт только в карьере. Клуб — Челси, рейтинг и цена наши
+    if (out.some((x) => x.c === 'Челси') && !out.some((x) => x.t === 'Михаил Мудрик')) out.push({ k: 'X:mudryk', t: 'Михаил Мудрик', r: 76, pt: 81, p: 'FW', d: ['ЛФА', 'ЛП'], w: 0, c: 'Челси', fl: '🇺🇦', nt: 'Украина', y: 2001, v: 15000, n: 10, ph: 'mudryk' });
+    const NA = typeof CAREER_NAT !== 'undefined' ? CAREER_NAT : typeof module !== 'undefined' ? require('./data/careernat.js') : null; if (NA) NA.apply(out, new Set(Object.keys(L).filter((c) => L[c] === 'ukr').concat(Object.keys(L2).filter((c) => L2[c] === 'ukr'))));
     return [out, L, L2];
   },
 };

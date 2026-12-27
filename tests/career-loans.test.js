@@ -1,0 +1,28 @@
+// Карьера: лимит и платная отмена аренды, статистика в аренде, история переходов, туры лиг, фразы перерыва, свежий состав, страны, доля лучшего бомбардира.
+const assert = require('assert'), fs = require('fs'); global.CareerMoments = require('../js/careermoments.js'); global.CareerField = require('../js/careerfield.js');
+const D = require('../js/careerdata.js'), E = require('../js/careereng.js'), DB = require('../js/data/careerdb.js'), LOW = new Function(fs.readFileSync(__dirname + '/../js/data/cards-low.js', 'utf8') + ';return CARDS_LOW')();
+E.setWorld(...D.world(LOW.map(([id, name, r, pos, club, lg, nat, , born]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, born })), DB)); global.CareerEng = E; const S = require('../js/careerside.js');
+const play = (s) => { const m = E.next(s), o = E.opp(s, m), L = E.live(s, m, o); while (L.min < 90) E.tick(s, L, o); E.finish(s, m, o, L.sc, L.ev.filter((e) => e.k === 'goal' && !e.side).map((e) => e.who), 'sim', Math.random, L); };
+{ // лимит считает и тех, кто ещё едет
+  const s = E.create('Динамо Киев'); s.bud = 1e6; let n = 0; E.search(s, { ln: 1, all: 1 }, 300).forEach((x) => { if (E.sign9(s, x.p.k, () => E.loan(s, x.p.k))) n++; }); assert.strictEqual(n, E.LOANS); assert.strictEqual(E.loaned(s), E.LOANS); }
+{ // отмена аренды платная, без денег нельзя
+  const s = E.create('Динамо Киев'); s.bud = 1e6; let r; for (const x of E.search(s, { ln: 1, all: 1 }, 300)) if ((r = E.loan(s, x.p.k))) break; const c = E.dropCost(s, r.p), b = s.bud; assert.ok(c >= 5); s.bud = c - 1; assert.strictEqual(E.drop(s, r.p.i), false); s.bud = b; assert.ok(E.drop(s, r.p.i)); assert.strictEqual(s.bud, b - c); assert.strictEqual(E.loaned(s), 0); assert.strictEqual(E.thOf(s)[0][6], 'r'); }
+{ // свой в аренде: статистика, строка за сезон, туры сходятся с таблицей
+  const s = E.create('Динамо Киев'); s.nf = 1; const p = s.sq.find((q) => E.canLend(s, q)); assert.ok(p); E.lend(s, p.i); while (E.next(s)) play(s); const x = p.lx; assert.ok(x.t > 10 && x.gm <= x.t && x.st <= x.gm && x.mn <= x.gm * 90 && x.l.length <= 6); x.l.forEach((m) => assert.ok(m[5] + m[6] <= m[2]));
+  const R = E.rounds(s, 'ukr', 1), g = {}; assert.strictEqual(R.length, E.tours(s)); R.forEach(([, m]) => m.forEach(([a, b, u, v]) => { g[a] = (g[a] || 0) + u; g[b] = (g[b] || 0) + v; })); Object.keys(g).forEach((c) => assert.strictEqual(g[c], s.tbl[c][4], c));
+  assert.ok(E.moveOf(s, p).length === 1); E.nextSeason(s); if (x.gm) assert.ok(p.sh.some((q) => q[6] && q[0] === 1 && q[2] === x.gm)); assert.ok(!p.lx && !p.lo); E.W.L.ukr.forEach((c) => assert.ok(E.strength(s, c) > 45 && E.strength(s, c) < 95)); }
+{ // перерыв: ведём — никто не просит отыграться, проигрываем — никто не хвалит план
+  const s = E.create('Динамо Киев'), m = E.next(s), o = E.opp(s, m); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (const home of [0, 1]) { const T = S.talks(s, { sc: [a, b], min: 45, home, ev: [] }, o).map((x) => x[0]); assert.strictEqual(T.length, 5); if (a > b) assert.ok(!T.some((k) => ['believe', 'next', 'angry'].includes(k)), T.join()); if (a < b) assert.ok(!T.some((k) => ['calm', 'hungry'].includes(k)), T.join()); } }
+{ // свежие: уставшая основа садится
+  const s = E.create('Динамо Киев'); s.cal = Array(10).fill({}); const a = s.xi.slice(); a.forEach((i) => { const p = E.by(s, i); p.gm = 10; p.f = 60; }); assert.ok(E.autoFresh(s)); assert.ok(s.xi.filter((i) => a.includes(i)).length < 6); assert.strictEqual(new Set(s.xi).size, 11); }
+{ // страны
+  const s = E.create('Динамо Киев'), L = E.search(s, { nt: 'Грузия', all: 1 }, 50); assert.ok(L.length); L.forEach((x) => assert.strictEqual(E.natOf(s, x.p), 'Грузия')); assert.ok(E.nations(s).length > 20); }
+{ // один игрок не забивает за всю команду
+  let top = 0, all = 0; for (let n = 0; n < 4; n++) { const s = E.create('Динамо Киев'); E.setForm(s, '4-2-3-1'); while (E.next(s)) play(s); const G = s.sq.map((p) => p.g); top += Math.max(...G); all += G.reduce((a, b) => a + b, 0); } assert.ok(top / all < 0.48, 'доля ' + (top / all).toFixed(2)); console.log('доля лучшего бомбардира', (top / all).toFixed(2)); }
+{ // история: без повторов, приезд в аренду записан с суммой
+  const s = E.create('Динамо Киев'); s.bud = 1e6; s.nf = 1; let k; for (const x of E.search(s, { ln: 1, all: 1 }, 300)) if (E.sign9(s, x.p.k, () => E.loan(s, x.p.k))) { k = x.p.k; break; } const mk = E.mark9(s); E.fast(s); E.spread(s, mk); for (let i = 0; i < 5; i++) { E.dayOn(s); const x = (s.tg || []).find((q) => q.md === 2); if (x) E.medic(s, x.p.i, true); } const T = E.thOf(s).map((x) => x.slice(0, 6).join()); assert.strictEqual(new Set(T).size, T.length, 'повтор'); const m = E.clubMoves(s, s.club).find((x) => x[0] === k); assert.ok(m && m[6] === 'l' && m[3] === s.club && m[4] > 0); }
+{ // контракт платится один раз при подписании, за матчи зарплаты не списываются
+  const s = E.create('Динамо Киев'), x = E.search(s, {}, 200).find((q) => E.clubOf(s, q.p.k)), k = x.p.k; s.bud = 1e6; const y1 = E.contract(s, x.p, 10, 1), y3 = E.contract(s, x.p, 10, 3); assert.ok(y1 > 500 && y3 > y1 * 2.8); const b = s.bud, r = E.buy(s, k, 0, { w: 10, y: 3 }); assert.strictEqual(b - s.bud, r.$ + y3); assert.strictEqual(r.p.c, s.season + 2); assert.strictEqual(r.p.wg, 10);
+  play(s); assert.ok(!(s.last.L || []).some((q) => /арплат/.test(q[0])));
+  const p = s.sq.find((q) => q.p === 'MF' && !q.ln && q !== r.p); p.c = s.season; p.h = 70; const b1 = s.bud, sum = E.renewSum(s, p); assert.ok(sum > E.renewCost(s, p)); assert.strictEqual(E.renew(s, p.i), sum); assert.strictEqual(b1 - s.bud, sum); s.bud = 0; p.c = s.season; assert.strictEqual(E.renew(s, p.i), false); }
+console.log('career-loans ok');
