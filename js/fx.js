@@ -87,10 +87,13 @@ const FX = (() => {
   }
   // ---- безопасная зона и автоподгонка окон под экран телефона ----
   // зона без кнопок Telegram сверху, выреза камеры по бокам и полоски «домой» снизу (переменные --fm-t/l/r/b из css/fcm.css)
+  // мерка одна и остаётся на странице: если вставлять и убирать её каждый раз, наблюдатель ниже запускает подгонку без конца
+  let probe = null;
   function safe() {
-    const p = document.createElement('i');
+    if (probe && probe.isConnected) { const q = probe.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; }
+    const p = probe = document.createElement('i');
     p.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;top:var(--fm-t,6px);left:var(--fm-l,10px);right:var(--fm-r,10px);bottom:var(--fm-b,0px)';
-    document.body.appendChild(p); const r = p.getBoundingClientRect(); p.remove();
+    document.body.appendChild(p); const r = p.getBoundingClientRect();
     return { l: r.left, t: r.top, r: r.right, b: r.bottom };
   }
   // окно больше экрана — уменьшаем его целиком (не обрезаем и не заставляем листать)
@@ -117,7 +120,8 @@ const FX = (() => {
   }
   const fitSoon = () => { if (!fitQ) fitQ = requestAnimationFrame(() => requestAnimationFrame(fitAll)); };
   function init() {
-    new MutationObserver(fitSoon).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(fitSoon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    document.addEventListener('load', (e) => { if (e.target.closest && e.target.closest(FIT)) fitSoon(); }, true); // картинка догрузилась и окно подросло
     addEventListener('resize', fitSoon);
     try { if (window.Telegram && Telegram.WebApp && Telegram.WebApp.onEvent) ['viewportChanged', 'safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged'].forEach((ev) => Telegram.WebApp.onEvent(ev, fitSoon)); } catch (e) { /* не в Telegram */ }
     document.addEventListener('pointermove', move, { passive: true });
