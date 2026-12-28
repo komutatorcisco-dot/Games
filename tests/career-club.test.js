@@ -28,8 +28,8 @@ console.log('career: спонсоры ok');
 // отступные и премия: зарплата ниже, чужой клуб может забрать, игрока можно уговорить остаться
 {
   const s = E.create('Динамо Киев'), p = s.sq.find((q) => q.p === 'FW' && !q.lo && E.canSell(s, q)); p.c = s.season; s.bud += 50000;
-  const w0 = E.renewO(s, p, { rc: 0, bn: 0 }), w1 = E.renewO(s, p, { rc: 1, bn: 0 }), w2 = E.renewO(s, p, { rc: 2, bn: 1 }); assert.ok(w2 < w1 && w1 < w0, `${w0} ${w1} ${w2}`); assert.ok(E.rcSum(s, p, 1) > E.rcSum(s, p, 2) && E.rcSum(s, p, 2) > E.valM(s, p));
-  E.renew(s, p.i, { rc: 2, bn: 1 }); assert.ok(p.rc > 0 && p.bn > 0);
+  const w0 = E.renewO(s, p, { rc: 0, bn: 0 }), w1 = E.renewO(s, p, { rc: E.rcAt(s, p, 8), bn: 0 }), w2 = E.renewO(s, p, { rc: E.rcAt(s, p, 0), bn: 1 }); assert.ok(w2 < w1 && w1 <= w0, `${w0} ${w1} ${w2}`); assert.ok(E.rcAt(s, p, E.RCN) > E.rcAt(s, p, 0) * 4 && E.rcRisk(s, p, E.rcAt(s, p, 0)) > E.rcRisk(s, p, E.rcAt(s, p, E.RCN))); assert.ok(E.rcW(s, p, E.rcAt(s, p, E.RCN)) > 1, 'огромная сумма игроку не нравится');
+  { const c = E.rcAt(s, p, 5); E.renew(s, p.i, { rc: c, bn: 1 }); assert.strictEqual(p.rc, c, 'ровно та сумма, что поставили'); } assert.ok(p.rc > 0 && p.bn > 0);
   let stay = 0, go = 0; const J = JSON.stringify(s); for (let i = 0; i < 60; i++) { const c = JSON.parse(J), q = E.by(c, p.i), b = { i: p.i, c: 'Реал Мадрид', $: q.rc, n: c.step, sp: 'rc' }, bud = c.bud; c.bid = b; c.bq = []; const x = E.rcKeep(c, b, Math.random); if (x) { stay++; assert.ok(E.by(c, p.i) && !E.by(c, p.i).rc); } else { go++; assert.ok(!E.by(c, p.i) || E.leaving(c, p.i)); assert.ok(c.bud > bud || E.leaving(c, p.i)); } } assert.ok(stay && go, `${stay} ${go}`);
   // чужого берём за отступные: не дешевле честной цены, дальше только разговор с игроком
   s.kn = {}; s.bud = 1e7; let n = 0; for (const [k, q] of E.W.P) { const $ = E.rcOf(s, k); if (!$) continue; assert.ok($ > E.ask(s, k), q.t); if (n) continue; s.kn[k] = s.season; if (!E.wants(s, q) || E.rcNo(s, k)) continue; assert.strictEqual(E.rcPay(s, k), $); assert.strictEqual(E.deal(s, k).$, $); assert.strictEqual(E.rcPay(s, k), null); n++; } assert.ok(n);
