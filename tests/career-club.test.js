@@ -12,7 +12,7 @@ const season = (s) => { for (let g = 0; g < 120 && E.next(s); g++) { E.fast(s); 
     for (const k of SP) {
       const O = E.spOffers(s, k); assert.strictEqual(O.length, 3); assert.strictEqual(new Set(O.map((o) => o.b)).size, 3); assert.deepStrictEqual(O.map((o) => o.b), E.spOffers(s, k).map((o) => o.b), 'предложения не скачут');
       O.forEach((o) => { assert.ok(o.$ > 0 && o.n >= 1 && o.n <= 3 && o.B[2] === k, k); assert.strictEqual(!!o.now, o.c === 'up'); });
-      const b = s.bud, x = E.spSign(s, k, O[0].b); assert.ok(x); assert.ok(Math.abs(s.bud - b - x.now) < 0.01); assert.strictEqual(E.spSign(s, k, O[1].b), null, 'место занято');
+      const b = s.bud, c9 = E.kassa(s), x = E.spSign(s, k, O[0].b); assert.ok(x); assert.strictEqual(s.bud, b, 'спонсор платит клубу, а не в трансферный бюджет'); assert.ok(Math.abs(E.kassa(s) - c9 - x.now) < 1); assert.strictEqual(E.spSign(s, k, O[1].b), null, 'место занято');
     }
     assert.strictEqual(E.spFree(s).length, 0); assert.ok(E.arena(s)); season(s); assert.ok(Object.values(s.spo).every((x) => x.m >= 0));
     for (let i = 0; i < 3; i++) { E.nextSeason(s); s.ev = null; } assert.ok(E.spFree(s).length, 'договоры кончаются');

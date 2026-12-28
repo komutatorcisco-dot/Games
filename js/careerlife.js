@@ -69,7 +69,7 @@ const CareerLife = ((E, D) => {
   const relK = (s, k) => 1 + (rel(s, k) - 50) / 250 + bon(s, 'md') * 0.02 + (has(s, 'face') ? 0.06 : 0);
   function amb(s, k, i) { const x = (s.spo || {})[k], p = by(s, i); if (!x || !p || p.ln || p.lo || x.am === i || Object.values(s.spo).some((y) => y.am === i)) return false; x.am = i; hp(p, 6); relAdd(s, k, 4); return true; }
   const rnOf = (s, k) => ((s.lf && s.lf.rn) || []).find((x) => x.k === k) || null;
-  function renew(s, k) { const x = rnOf(s, k); if (!x || (s.spo || {})[k]) return false; s.spo = s.spo || {}; s.spo[k] = { b: x.b, c: x.c, $: x.$, y: s.season + 1, m: x.now, rl: x.rl }; s.bud += x.now; s.lf.rn = s.lf.rn.filter((q) => q !== x); E.tzFill(s); return true; }
+  function renew(s, k) { const x = rnOf(s, k); if (!x || (s.spo || {})[k]) return false; s.spo = s.spo || {}; s.spo[k] = { b: x.b, c: x.c, $: x.$, y: s.season + 1, m: x.now, rl: x.rl }; E.fin(s, 'sp', x.now); s.lf.rn = s.lf.rn.filter((q) => q !== x); E.tzFill(s); return true; }
 
   // ---------- личный соперник: тренер из нашей лиги ----------
   function rival(s) {

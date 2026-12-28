@@ -51,7 +51,7 @@ const N = +process.env.N || 1, Y = +process.env.Y || 3, ONLY = process.env.ONLY;
 { // прокачка: набор раз за окно, курсы по счёту, десять уровней
   const s = E.create('Черноморец'); s.bud = 1e7; const n0 = s.yt.length, sq0 = s.sq.length, L = E.tryout(s, 2); assert.strictEqual(L.length, 3); assert.strictEqual(s.yt.length, n0 + 3); assert.strictEqual(s.sq.length, sq0); assert.strictEqual(E.tryout(s, 0), null, 'второй набор в то же окно'); const a0 = E.kidsAt(s, 0), a9 = E.kidsAt(s, 9); assert.ok(a9[0] > a0[0] + 7 && a9[1] > a0[1] + 8);
   const y = E.akUp(s, E.takeYouth(s, 0).i), r0 = y.r, c = E.course(s, y.i); assert.ok(c && y.r > r0); assert.strictEqual(E.course(s, y.i), null, 'второй курс тому же'); assert.strictEqual(E.crsLeft(s), 2);
-  let k = 0; while (E.upgrade(s, 'ac')) k++; assert.strictEqual(k, 10); assert.strictEqual(E.upCost(s, 'ac'), 0); assert.strictEqual(E.CRS(s), 5); }
+  let k = 0; s.cash = 1e9; while (E.upgrade(s, 'ac')) k++; assert.strictEqual(k, 10); assert.strictEqual(E.upCost(s, 'ac'), 0); assert.strictEqual(E.CRS(s), 5); }
 { // цены: вырос и забивает — дорожает, потолок таланта стоит денег, миллиардов нет; таланту нужен сильный клуб
   const s = E.create('Черноморец'), P = (r, a, pt, o) => E.valM(s, { r, pt, y: 2026 - a, p: 'FW', gm: 0, rs: 0, g: 0, a: 0, ...o }), cheap = [...W.P.values()].find((p) => p.v && p.v < 500 && p.r < 70 && p.p === 'FW');
   assert.ok(P(81, 27, 81, { k: cheap.k }) > 15000, 'выросший до 81 стоит как 81'); assert.ok(P(81, 27, 81, { gm: 49, rs: 49 * 7.6, g: 37, a: 7 }) > P(81, 27, 81) * 1.4); assert.ok(P(62, 16, 90) > 5000 && P(62, 16, 90) > P(62, 16, 70) * 3); assert.ok(P(97, 22, 97) < 5e5);

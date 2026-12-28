@@ -1,0 +1,9 @@
+const assert = require('assert'), fs = require('fs'); global.CareerMoments = require('../js/careermoments.js'); global.CareerField = require('../js/careerfield.js');
+const D = require('../js/careerdata.js'), E = require('../js/careereng.js'), DB = require('../js/data/careerdb.js'), LOW = new Function(fs.readFileSync(__dirname + '/../js/data/cards-low.js', 'utf8') + ';return CARDS_LOW')();
+E.setWorld(...D.world(LOW.map(([id, name, r, pos, club, lg, nat, , born]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, born })), DB)); global.CareerEng = E; const S = require('../js/careerside.js');
+const play = (s) => { const m = E.next(s), o = E.opp(s, m), L = E.live(s, m, o); while (L.min < 90) E.tick(s, L, o); E.finish(s, m, o, L.sc, L.ev.filter((e) => e.k === 'goal' && !e.side).map((e) => e.who), 'sim', Math.random, L); };
+{ // старое сохранение без кассы и присмотра открывается, бюджет на месте
+  const s = E.create('Динамо Киев'); play(s); play(s); ['cash', 'fL', 'fP', 'cQ', 'iq'].forEach((k) => delete s[k]); s.sq.forEach((p) => delete p.ns); const o = JSON.parse(JSON.stringify(s)), b = o.bud; assert.ok(E.kassa(o) > 0); assert.strictEqual(o.bud, b); assert.deepStrictEqual(E.eyesOn(o), []); let n = 0; while (E.next(o) && n++ < 80) play(o); E.nextSeason(o); assert.ok(o.fP && Number.isFinite(o.cash) && Number.isFinite(o.bud)); play(o); }
+{ // «не продаётся»: заявок заметно меньше, кто присмотрелся — тот и приходит
+  const cnt = (v) => { let n = 0, seen = 0; for (let g = 0; g < 6; g++) { const s = E.create('Шахтёр'); s.sq.forEach((p) => E.setT(s, p.i, v)); for (let i = 0; i < 12 && E.next(s); i++) { play(s); n += E.bids(s).filter((b) => !b.sp).length; seen += E.eyesOn(s).length; s.bid = null; s.bq = []; } } return [n, seen]; }, a = cnt(0), z = cnt(2); assert.ok(z[0] < a[0] * 0.5, `${a} ${z}`); assert.ok(a[1] > 0); console.log('заявки', a, z); }
+console.log('Касса и подходы клубов: OK');
