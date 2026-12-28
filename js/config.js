@@ -8,7 +8,7 @@ const STAGE = /[?&]stage=1(&|$)/.test(location.search) || /(^|\.)jackson-games-p
 const CONFIG = {
   api: STAGE ? 'https://jackson-games-staging.komutatorcisco.workers.dev' : 'https://jackson-games.komutatorcisco.workers.dev',
   stage: STAGE,
-  eco: false, // этап 1 выкладки: новый вид со старыми монетами; этап 2 — true: новый сезон, монеты и карточки на сервере
+  eco: true, // новый сезон (29.12): монеты и карточки хранит сервер и в основной игре; false — выключить
   donateApi: '',
   donateUrl: '',
 };
