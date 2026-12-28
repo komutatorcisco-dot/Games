@@ -7,7 +7,7 @@ const CareerField = (()=>{
   // Подобрано по записи матчей: 4-5 передач во владении, удар в среднем с 15-16 м, издали около трети.
   // ST сила команд, XD борьба на навесе, SH удар издали, BT точность, RK риск паса, G1-G3 тяга вперёд по третям, BX штрафная,
   // AD с какого расстояния спрашивать тренера, FD отдать вместо удара, RS рывок в атаке, WD фланг, TB и TR пас на ход и его риск.
-  const ST=.13,XD=1.6,SH0=.65,SH1=.06,BT=1.12,RK=.02,G1=.16,G2=.7,G3=1.1,BX=12,AD=25,FD=.3,RS=9.4,WD=9,TB=12,TR=.04,FAR=.012,WEAK=.35,PA=.55,PB=.6;
+  const ST=.13,XD=1.6,SH0=.65,SH1=.06,BT=1,RK=.02,G1=.16,G2=.7,G3=1.1,BX=12,AD=25,FD=.3,RS=9.4,WD=9,TB=12,TR=.04,FAR=.012,WEAK=.35,PA=.55,PB=.6;
   const tapes=new WeakMap(), cache=new WeakMap();
   function shape(f){
     const rows=f.split('-').map(Number), result=[[34,4]];
@@ -99,9 +99,11 @@ const CareerField = (()=>{
     function arrange(b,{sd,p,z,line,tac,plan,call,press,pace},free){
       const theirs=lists[1-sd],near=pressure(P,theirs,p),rows=[0,1].map(q=>A.filter(a=>a.sd===q&&a.y===24).length);
       const mids=lists[sd].filter(i=>i!==b&&A[i].y>30&&A[i].y<65).sort((a,c)=>A[a].y-A[c].y||Math.abs(A[a].x-34)-Math.abs(A[c].x-34)),pivot=mids[0];
-      const low=clamp(z*.6+3,12,54),high=clamp(z*.52+43,47,line-.4),bx=p.x-34;
+      const low=clamp(z*.68+3,13,56),high=clamp(z*.52+43,47,line-.4),bx=p.x-34;
       // Поддержка мяча (замер Codex: у игрока с мячом часто нет никого рядом). Роли держатся хотя бы одно действие.
       const help=free?{}:support(b,sd,p,z,line,pivot);
+      // Кто при обороне остаётся впереди (замер по двум матчам Metrica: самый высокий в 43–47 м от своих ворот): один нападающий, второй чуть ниже.
+      const fw=theirs.filter(i=>A[i].y>62&&Math.abs(A[i].x-34)<=16).sort((u,v)=>skill(v,'run')-skill(u,'run')),out9=fw.length?fw:theirs.filter(i=>A[i].y>55).sort((u,v)=>skill(v,'run')-skill(u,'run')).slice(0,1);
       for(let j=0;j<22;j++){
         const a=A[j];if(j===b||a.off)continue;
         const own=a.sd===sd,v=P[j],h=local(a.sd,p.y),w=a.x-34,wing=Math.abs(w)>16,k=clamp((a.y-24)/47,0,1),sg=Math.sign(w)||1;
@@ -123,7 +125,7 @@ const CareerField = (()=>{
           if(z>64&&a.y>42){const far=wing&&sg!==(Math.sign(bx)||1);
             if(a.y>50||far){
               // Нападающий через раз оттягивает защитника на себя, в его зону врываются инсайды и десятка.
-              const drop=a.y>65&&!wing&&(S.stats[sd].ok+j)%2,edge=!wing&&a.y<=65&&!((S.stats[sd].ok+j)%2);
+              const drop=a.y>65&&!wing&&(S.stats[sd].ok+j)%2,edge=!wing&&a.y<=65&&(S.stats[sd].ok+j)%3>0;
               y=line-.4-(drop?8:edge?9:(j%3)*1.6);y=Math.min(y,z>86?97:94);
               if(wing)x=34+sg*(far?7:Math.abs(bx)>15?11:20);else if(drop)x+=(bx>0?-5:5);
             }}
@@ -133,14 +135,16 @@ const CareerField = (()=>{
           if(help[j])[x,y]=help[j];
           y=clamp(y,8,Math.min(99,line-.4));
         }else{
-          const lo=clamp(h*.56-6,5.5,47)+(press?5:0),deep=h<32?21:29;
+          const lo=clamp(h*.57-1,6,47)+(press?4:0),deep=h<32?21:27,up9=out9.indexOf(j);
           x=34+w*.72+bx*.34;y=lo+deep*k+push(a.sd)*(a.y===24?3:6);
-          if(h<62&&k>.3)y=Math.min(y,Math.max(lo+5,h-1));
+          if(up9>=0&&h<62){const c9=a.sd?o.real==='c':L.tac==='c';y=(up9?27:38)+h*.33+(c9?4:0);x=34+w*.5-bx*(up9?-.2:.25)}
+          else if(wing&&a.y>55&&h<40)y=Math.min(y,Math.max(lo+10,h+3));
+          else if(h<62&&k>.3)y=Math.min(y,Math.max(lo+5,h-1));
           if(a.sd&&o.read11==='side')x+=(x-34)*.17;
           if(a.sd&&o.read11==='mid')x+=(34-x)*.18;
           if(a.sd&&o.read11==='far'&&a.y>35&&h<36)y=Math.max(y,20);
           // Свой защитник держит ближайшего нападающего, стоя ближе к воротам.
-          if(h<45&&k<.6){let m=-1,md=11;for(const i of lists[sd]){if(i===b)continue;const q=P[i],r9=Math.hypot(q.x-x,local(a.sd,q.y)-y);if(r9<md){md=r9;m=i}}
+          if(h<45&&k<.6&&up9<0){let m=-1,md=11;for(const i of lists[sd]){if(i===b)continue;const q=P[i],r9=Math.hypot(q.x-x,local(a.sd,q.y)-y);if(r9<md){md=r9;m=i}}
             if(m>=0){x+=(P[m].x-x)*.5;y=Math.min(y,y+(local(a.sd,P[m].y)-1.6-y)*.5)}}
           // Защитников с мячом у их ворот не накрывают, пока нет прессинга.
           if(j===near.j){const gap=h>72&&!press?6.5:h>52&&!press?3.4:1.8;x=p.x+(34-p.x)*.06;y=h-gap}

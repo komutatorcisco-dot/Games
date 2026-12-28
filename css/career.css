@@ -920,14 +920,14 @@ body[data-scr] .ck.m11.m11 { display: grid; z-index: 950; } body.m11-on { overfl
 
 /* перерыв: раздевалка на весь экран, поля нет */
 .ck.livem:not(.m11) .ck-lv.rm27 { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; gap: 0; background: #10141b; }
-.ck.livem:not(.m11) .ck-lv.rm27::before, .ck.livem:not(.m11) .ck-lv.rm27::after { content: ""; position: absolute; z-index: -2; left: 0; right: 0; top: 0; height: min(440px, 62vh); }
-.ck.livem:not(.m11) .ck-lv.rm27::before { background: url(../img/career/locker.webp?v=1) center 0 / auto 100% no-repeat; filter: brightness(1.12); }
-.ck.livem:not(.m11) .ck-lv.rm27::after { z-index: -1; background: var(--us); mix-blend-mode: color; opacity: .42; }
+.ck.livem:not(.m11) .ck-lv.rm27::before, .ck.livem:not(.m11) .ck-lv.rm27::after { content: ""; position: absolute; z-index: -2; left: 0; right: 0; top: 0; height: min(560px, 66vh); }
+.ck.livem:not(.m11) .ck-lv.rm27::before { background: url(../img/career/sc/locker.webp?v=1) center 0 / cover no-repeat; filter: brightness(1.15); }
+.ck.livem:not(.m11) .ck-lv.rm27::after { z-index: -1; background: var(--us); mix-blend-mode: multiply; -webkit-mask: url(../img/career/sc/locker-m.webp?v=1) center 0 / cover no-repeat; mask: url(../img/career/sc/locker-m.webp?v=1) center 0 / cover no-repeat; }
 .ck.livem:not(.m11) .ck-lv.rm27 .ck-pitch { position: absolute; inset: 0; height: auto; visibility: hidden; border: 0; }
 .ck.livem:not(.m11) .ck-lv.rm27 .ck-feed { position: relative; flex: none; overflow: visible !important; padding-top: 12px; border: 0; background: #10141b; } .ck.livem:not(.m11) .ck-lv.rm27 .ck-feed::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 84px; background: linear-gradient(180deg, rgba(16,20,27,0), #10141b); pointer-events: none; }
 .ck.livem:not(.m11) .ck-lv.rm27 .ck-feed p { display: none !important; }
 .ck.livem:not(.m11) .ck-lv.rm27 .ck-cmd { flex: none; padding-top: 10px; background: #10141b; } .ck.livem:not(.m11) .ck-lv.rm27 .ck-cmd .t { font-size: 17px; line-height: 1.25; letter-spacing: -.3px; }
-@media (max-height: 700px) { .ck.livem:not(.m11) .ck-lv.rm27::before { background-position: center -52px; background-size: auto 120%; } }
+
 
 /* штаб карточками */
 .ck .st27h { display: flex; align-items: baseline; justify-content: space-between; } .st27h small { font: 500 13.5px "Inter T", sans-serif; color: #aeb6c6; }
@@ -999,3 +999,24 @@ body[data-scr] .ck.m11.m11 { display: grid; z-index: 950; } body.m11-on { overfl
 /* матч: мягкая главная кнопка, плашка гола не закрывает ворота */
 .ck .k27.go { border-color: transparent; background: var(--gn); box-shadow: var(--gs); }
 .ck.livem:not(.m11) .ck-pitch .gl, .ck.livem:not(.m11) .fl-bad .ck-pitch .gl { border-radius: 18px; } .ck.livem:not(.m11) .fl-bad .ck-pitch .gl { top: 58%; bottom: auto; }
+
+/* табло ниже ростом: на телефоне с шапкой Telegram поле целиком помещается под ним */
+.ck.livem:not(.m11) .ck-lv header { height: 50px; top: calc(4px + var(--fm-sa, 0px) + var(--fm-ca, 0px)); } .ck.livem:not(.m11) .ck-lv header > button { top: 3px; }
+.ck.livem:not(.m11) .ck-lv header > span, .ck.livem:not(.m11) .ck-lv header > div + span { width: 54px; height: 50px; } .ck.livem:not(.m11) .ck-lv header > span > .cm-cr { width: 38px !important; height: 38px !important; }
+.ck.livem:not(.m11) .ck-lv header strong { font-size: 34px; } .ck.livem:not(.m11) .ck-lv header em { font-size: 17px; }
+
+/* сцены: снимок, поверх него цвет клуба по маске */
+.sc27 { position: absolute; inset: 0; display: block; overflow: hidden; isolation: isolate; background: var(--sp, 50% 50%) / cover no-repeat; } .sc27::after { content: ""; position: absolute; inset: 0; background: var(--sc); mix-blend-mode: multiply; -webkit-mask: var(--sp, 50% 50%) / cover no-repeat; mask: var(--sp, 50% 50%) / cover no-repeat; } .sc27.hall::after { display: none; }
+.sc27.office { --sp: 50% 42%; } .sc27.hall { --sp: 0 34%; background-size: 136% auto; } .sc27.campus { --sp: 50% 62%; } .sc27.gear { --sp: 50% 34%; }
+.ck-cer > .sc27 { z-index: 0; } .ck-cer.new .c3d { z-index: 1; } .ck-cer.new > header, .ck-cer.new .lo { z-index: 2; }
+.ck-hero.lo27 { height: 138px; } .ck-hero.lo27 > div { justify-content: space-between; } .ck-hero .gb9 { font-size: 30px; }
+.sc27.tunnel { background-image: url(../img/career/sc/tunnel.webp?v=1); } .sc27.tunnel::after { -webkit-mask-image: url(../img/career/sc/tunnel-m.webp?v=1); mask-image: url(../img/career/sc/tunnel-m.webp?v=1); }
+.sc27.sign { background-image: url(../img/career/sc/sign.webp?v=1); } .sc27.sign::after { -webkit-mask-image: url(../img/career/sc/sign-m.webp?v=1); mask-image: url(../img/career/sc/sign-m.webp?v=1); }
+.sc27.office { background-image: url(../img/career/sc/office.webp?v=1); } .sc27.office::after { -webkit-mask-image: url(../img/career/sc/office-m.webp?v=1); mask-image: url(../img/career/sc/office-m.webp?v=1); }
+.sc27.campus { background-image: url(../img/career/sc/campus.webp?v=1); } .sc27.campus::after { -webkit-mask-image: url(../img/career/sc/campus-m.webp?v=1); mask-image: url(../img/career/sc/campus-m.webp?v=1); }
+.sc27.gear { background-image: url(../img/career/sc/gear.webp?v=1); } .sc27.gear::after { -webkit-mask-image: url(../img/career/sc/gear-m.webp?v=1); mask-image: url(../img/career/sc/gear-m.webp?v=1); }
+.sc27.hall { background-image: url(../img/career/sc/hall.webp?v=1); }
+/* выход из тоннеля */
+.tn27 { position: absolute; inset: 0; z-index: 9; overflow: hidden; background: #0b0f16; transition: opacity .4s; } .tn27.out { opacity: 0; pointer-events: none; } .tn27 .sc27 { animation: tn27 2.7s cubic-bezier(.5,0,.8,.5) both; transform-origin: 50% 47%; } @keyframes tn27 { from { transform: scale(1.02); } to { transform: scale(1.9); } }
+.tn27 .vs { position: absolute; left: 14px; right: 14px; top: 56%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; animation: tn27b .5s .15s both; } .tn27 .vs span { display: grid; justify-items: center; gap: 10px; min-width: 0; } .tn27 .vs .cm-cr { filter: drop-shadow(0 6px 12px rgba(0,0,0,.6)); } .ck .tn27 .vs b { color: #fff; font-size: 19px; line-height: 1.15; text-align: center; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+.tn27 p { position: absolute; left: 0; right: 0; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); margin: 0; text-align: center; font-size: 16px; font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.7); } @keyframes tn27b { from { opacity: 0; transform: translateY(18px); } } @media (prefers-reduced-motion: reduce) { .tn27 .sc27, .tn27 .vs { animation: none; } }
