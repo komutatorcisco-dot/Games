@@ -46,7 +46,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;800&family=Montserrat:wght@600;800;900&display=swap&subset=cyrillic">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700;800&family=Rubik:ital,wght@0,500;0,700;0,800;0,900;1,900&family=Oswald:wght@500;700&family=Russo+One&family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,700;1,800&family=Roboto+Condensed:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261104-b1">
+<link rel="stylesheet" href="css/style.css?v=20261228-m11b">
 <link rel="stylesheet" href="css/skins.css?v=20261015-ref1">
 <style>
 /* Экран загрузки (28.10): сразу в стиле нового вида — ночной стадион, лучи прожекторов, герб JG, салатовая полоска.
@@ -670,21 +670,9 @@
   </section>
 
   <!-- ===== ПРОРЫВ К ВОРОТАМ (3D) ===== -->
-  <section class="screen runner-screen" id="runner" hidden>
-    <button class="runner-back" data-act="home" aria-label="В хаб">← В хаб</button>
-    <iframe id="runner-frame" title="Прорыв к воротам" allow="autoplay; fullscreen"></iframe>
-  </section>
 
-  <!-- ===== «МОМЕНТЫ»: экран перед игрой (js/football.js) ===== -->
-  <section class="screen" id="fbpick" hidden>
-    <header class="topbar">
-      <button class="back" data-act="home" aria-label="Назад">←</button>
-      <div class="topbar-title"><span>Футбол</span><small>Формат, соперники и состав</small></div>
-    </header>
-    <div id="fbp"></div>
-  </section>
 
-  <!-- ===== ФУТБОЛ 3 НА 3 (3D, prototypes/shot) ===== -->
+  <!-- ===== «ИСТОРИЯ» во фрейме (prototypes/hero) ===== -->
   <section class="screen runner-screen" id="football" hidden>
     <iframe id="football-frame" title="Футбол" allow="autoplay; fullscreen"></iframe>
   </section>
@@ -806,11 +794,10 @@
 <script defer src="js/playerkit.js?v=20261228-foto1"></script>
 <script defer src="js/xdraft/match.js?v=20261230-e3"></script>
 <script defer src="js/squad.js?v=20261230-e3"></script>
-<script defer src="js/football.js?v=20261230-e3"></script>
 <script defer src="js/data/fcpos.js?v=20261010-clubs1"></script>
 <script defer src="js/data/runames.js?v=20261230-f4"></script>
 <script defer src="js/data/careerfaces.js?v=20261230-f4"></script>
-<script defer src="js/data/careerheroes.js?v=20261228-foto1"></script>
+<script defer src="js/data/careerheroes.js?v=20261228-m11b"></script>
 <script defer src="js/positions.js?v=20261219-leg94"></script>
 <script defer src="js/data/cards-low.js?v=20261230-f4"></script>
 <script defer src="js/data/cards.js?v=20261219-leg94"></script>
@@ -822,7 +809,7 @@
 <link rel="stylesheet" href="css/land.css?v=20261223-p1">
 <link rel="stylesheet" href="css/onboard.css?v=20261029-f2">
 <link rel="stylesheet" href="css/market.css?v=20261220-vert1">
-<link rel="stylesheet" href="css/fcm.css?v=20261220-vert5">
+<link rel="stylesheet" href="css/fcm.css?v=20261228-m11b">
 <link rel="stylesheet" href="css/lime.css?v=20261220-vert1">
 <link rel="stylesheet" href="css/division.css?v=20261230-e3">
 <link rel="stylesheet" href="css/result.css?v=20261114-rs2">
@@ -840,7 +827,7 @@
 <link rel="stylesheet" href="css/start.css?v=20261223-h4">
 <link rel="stylesheet" href="css/menu4.css?v=20261223-n1">
 <link rel="stylesheet" href="css/draft.css?v=20261224-a4">
-<link rel="stylesheet" href="css/career.css?v=20261228-tac1">
+<link rel="stylesheet" href="css/career.css?v=20261228-m11b">
 <link rel="stylesheet" href="css/beta.css?v=20261231-13">
 <script defer src="js/social.js?v=20261015-shop1"></script>
 <script defer src="js/packs.js?v=20261230-f2"></script>
@@ -901,9 +888,9 @@
 <script defer src="js/release.js?v=20261027-u1"></script>
 <script defer src="js/board.js?v=20261105-ad1"></script>
 <script defer src="js/track.js?v=20261230-f3"></script>
-<script defer src="js/clubpath.js?v=20261230-e3"></script>
-<script defer src="js/app.js?v=20261231-1"></script>
-<script defer src="js/onboard.js?v=20261231-4"></script>
+<script defer src="js/clubpath.js?v=20261228-m11b"></script>
+<script defer src="js/app.js?v=20261228-m11b"></script>
+<script defer src="js/onboard.js?v=20261228-m11b"></script>
 <script defer src="js/hero3d.js?v=20261224-r1"></script>
 <script defer src="js/league.js?v=20261122-lg4"></script>
 <script defer src="js/storydata.js?v=20261230-f2"></script>
@@ -919,10 +906,10 @@
 <script defer src="js/careerlifeui.js?v=20261228-tac1"></script>
 <script defer src="js/beta.js?v=20261231-13"></script>
 <script defer src="js/careerlive.js?v=20261228-foto1"></script>
-<script defer src="js/careermode.js?v=20261228-tac1"></script>
+<script defer src="js/careermode.js?v=20261228-m11b"></script>
 <script defer src="js/m11eng.js?v=20261230-e3"></script>
-<script defer src="js/match11.js?v=20261230-f4"></script>
-<script defer src="js/fcm.js?v=20261231-11"></script>
+<script defer src="js/match11.js?v=20261228-m11b"></script>
+<script defer src="js/fcm.js?v=20261228-m11b"></script>
 <script defer src="js/fx.js?v=20261228-foto1"></script>
 <script>
 /* Автообновление: Telegram держит старую копию игры. При запуске (и при возврате в игру на главной) сверяем

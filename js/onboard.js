@@ -1,6 +1,6 @@
 // Первый выход в игру (29.10): короткий путь новичка, один шаг за другим, всё в стиле логотипа канала.
-//   1 тренировка (урок «Основы») → 2 испытание «Кто сильнее в FC 27?» → 3 «Моменты» (3 атаки) →
-//   4 матч 11 на 11 с 60-й минуты при 0:1 (js/match11.js) → выбор сборной → стартовый пак (4 золотых, 6 серебряных, 8 бронзовых;
+//   1 испытание «Кто сильнее в FC 27?» →
+//   2 матч 11 на 11 с 60-й минуты при 0:1 (js/match11.js) → выбор сборной → стартовый пак (4 золотых, 6 серебряных, 8 бронзовых;
 //   часть — игроки выбранной сборной) → короткий показ главной: дивизионы, карьера, мини-игры, прокачка, магазин.
 // Состояние: Store.d.ob = { step, nat, res: {…}, done }. Только для новых игроков (нет карточек и трофеев);
 // старые игроки его не видят. ?ob=1 — пройти заново (проверка). Каждый шаг можно пропустить.
@@ -9,7 +9,7 @@
 const Onboard = (() => {
   const S = () => Store.d.ob || (Store.d.ob = { step: 0, res: {} });
   const STEPS = ['intro', 'train', 'quiz', 'mom', 'match', 'nation', 'pack', 'tour'];
-  const PLAY = { train: 1, quiz: 2, mom: 3, match: 4 }; // номер шага «из 4» на экране
+  const GONE = ['train', 'mom']; // игры с бегом убраны 28.12; места в списке остались, чтобы не сбить сохранённый шаг
   let el = null, waiting = null;
   const forced = /[?&]ob=1(&|$)/.test(location.search);
   const isNew = () => { const own = (Store.d.cards && Store.d.cards.own) || {}; return !Object.keys(own).some((k) => own[k] > 0) && !((Store.d.rw && Store.d.rw.trophies) > 0); };
@@ -23,30 +23,27 @@ const Onboard = (() => {
   function close() { if (el) { el.remove(); el = null; } }
   const save = () => Store.save();
   const go = (step) => { S().step = STEPS.indexOf(step); save(); show(); };
-  const next = () => { S().step = Math.min(STEPS.length - 1, S().step + 1); save(); show(); };
+  const next = () => { const s = S(); do s.step = Math.min(STEPS.length - 1, s.step + 1); while (GONE.includes(STEPS[s.step])); save(); show(); };
   // старый «тренер» (js/coach.js) больше не нужен: новый первый вход его заменяет
   const coachOff = () => { const u = Store.d.ui || (Store.d.ui = {}); u.tut = 99; };
   function finish() { const s = S(); s.done = true; coachOff(); save(); close(); if (typeof FCM !== 'undefined') FCM.render(); }
 
   // ---------- экраны ----------
   const logo = '<img class="ob-logo" src="img/brand/logo-white.png?v=1" alt="Джексоны">';
-  const dots = (n) => `<div class="ob-steps">${[1, 2, 3, 4].map((i) => `<i class="${i < n ? 'done' : i === n ? 'on' : ''}"></i>`).join('')}</div>`;
+  const dots = (n) => `<div class="ob-steps">${[1, 2].map((i) => `<i class="${i < n ? 'done' : i === n ? 'on' : ''}"></i>`).join('')}</div>`;
   // 22.12: шаг — кадр из игры и футболист сверху, снизу панель: что будет, одна кнопка во всю ширину
   const face = (k, cls = '') => `<img class="ob-f ${cls}" src="img/story/${k}.webp" alt="" decoding="sync" draggable="false">`;
   const scene = (img, faces) => `<div class="ob-art">${img ? `<img class="ob-bg" src="${img}" alt="" decoding="sync" draggable="false">` : ''}${faces}</div>`;
   const card = (n, title, text, btn, o = {}) => `${scene(o.img, o.face ? face(o.face) : '')}<div class="ob-panel">${dots(n)}<b>${title}</b><p>${text}</p>${o.extra || ''}<button class="ob-go" data-ob="${o.act || 'run'}">${btn}</button></div>`;
-  const PAD = '<div class="ob-pad"><span><i class="joy"></i>Бег</span><span><i class="ps"></i>Пас</span><span><i class="sh"></i>Удар</span></div>';
   // картинки следующих шагов — заранее, чтобы экран не открывался пустым
-  const PRE = ['img/fcm/poster-train.webp', 'img/story/jac.webp', 'img/fcm/poster-three.webp', 'img/fcm/poster-mom.webp', 'img/story/ram.webp', 'img/packs/fp5-640.webp?v=f1'];
+  const PRE = ['img/story/jac.webp', 'img/fcm/poster-three.webp', 'img/story/ram.webp', 'img/packs/fp5-640.webp?v=f1'];
   let pre = null;
   function show() {
     if (!pre) pre = PRE.map((u) => Object.assign(new Image(), { src: u }));
-    const s = S(), step = STEPS[s.step] || 'intro', L = layer(); L.dataset.step = step;
-    if (step === 'intro') L.innerHTML = `${scene('img/story/ch4.webp', face('zid', 'l') + face('ron', 'r') + face('mba', 'c'))}<div class="ob-panel">${logo}<p>Собери команду из настоящих футболистов. Четыре коротких шага, и стартовый пак твой.</p><div class="ob-prize"><img src="img/packs/fp5-160.webp?v=f1" alt=""><span><strong>18 карточек</strong>в подарок за старт</span></div><button class="ob-go" data-ob="next">Начать</button></div>`;
-    else if (step === 'train') L.innerHTML = card(1, 'Разминка', 'Попробуй бег, пас и удар. Это минута.', 'На тренировку', { img: 'img/fcm/poster-train.webp', face: 'jac', extra: PAD });
+    const s = S(); if (GONE.includes(STEPS[s.step])) s.step++; const step = STEPS[s.step] || 'intro', L = layer(); L.dataset.step = step;
+    if (step === 'intro') L.innerHTML = `${scene('img/story/ch4.webp', face('zid', 'l') + face('ron', 'r') + face('mba', 'c'))}<div class="ob-panel">${logo}<p>Собери команду из настоящих футболистов. Два коротких шага, и стартовый пак твой.</p><div class="ob-prize"><img src="img/packs/fp5-160.webp?v=f1" alt=""><span><strong>18 карточек</strong>в подарок за старт</span></div><button class="ob-go" data-ob="next">Начать</button></div>`;
     else if (step === 'quiz') { quiz(); return; }
-    else if (step === 'mom') L.innerHTML = card(3, 'Три атаки', 'Выход один на один, двое против одного и атака с фланга. Забей хотя бы раз.', 'В атаку', { img: 'img/fcm/poster-mom.webp', face: 'mba' });
-    else if (step === 'match') L.innerHTML = card(4, 'Спаси матч', 'Осталось полчаса, мы проигрываем. В опасный момент решаешь ты.', 'На поле', { img: 'img/story/ch4.webp', face: 'ram', extra: `<div class="ob-score"><span>Джексоны</span><em>0 : 1</em><span>Гости</span><i>60'</i></div>` });
+    else if (step === 'match') L.innerHTML = card(2, 'Спаси матч', 'Осталось полчаса, мы проигрываем. В опасный момент решаешь ты.', 'На поле', { img: 'img/story/ch4.webp', face: 'ram', extra: `<div class="ob-score"><span>Джексоны</span><em>0 : 1</em><span>Гости</span><i>60'</i></div>` });
     else if (step === 'nation') nation();
     else if (step === 'pack') pack();
     else if (step === 'tour') tour(0);
@@ -56,9 +53,9 @@ const Onboard = (() => {
     const s = S(), q = s.q || (s.q = { i: 0, ok: 0, pairs: null });
     if (!q.pairs) { const G = Cards.all().filter((c) => c.rar === 'gold' && c.r >= 80 && c.face); const pick = () => G[(Math.random() * G.length) | 0];
       q.pairs = []; while (q.pairs.length < 3) { const a = pick(), b = pick(); if (a && b && a.key !== b.key && Math.abs(a.r - b.r) >= 3) q.pairs.push([a.key, b.key]); } save(); }
-    if (q.i >= 3) { el.innerHTML = card(2, q.ok >= 2 ? 'Знаток!' : 'Неплохо', `Угадано ${q.ok} из 3. Теперь на поле.`, 'Дальше', { img: 'img/fcm/poster-three.webp', face: q.ok >= 2 ? 'ron' : 'jac', act: 'next' }); return; }
+    if (q.i >= 3) { el.innerHTML = card(1, q.ok >= 2 ? 'Знаток!' : 'Неплохо', `Угадано ${q.ok} из 3. Теперь на поле.`, 'Дальше', { img: 'img/fcm/poster-three.webp', face: q.ok >= 2 ? 'ron' : 'jac', act: 'next' }); return; }
     const [a, b] = q.pairs[q.i].map((k) => Cards.get(k));
-    el.innerHTML = `<div class="ob-quiz">${dots(2)}<b>Кто сильнее в FC 27?</b><p>Нажми на игрока с рейтингом выше · ${q.i + 1} из 3</p>
+    el.innerHTML = `<div class="ob-quiz">${dots(1)}<b>Кто сильнее в FC 27?</b><p>Нажми на игрока с рейтингом выше · ${q.i + 1} из 3</p>
       <div class="ob-pair">${[a, b].map((c) => `<button class="ob-pc" data-ob="pick" data-k="${esc(c.key)}">${Cards.html(c, { w: Math.min(160, Math.floor((innerWidth - 64) / 2)), cls: 'ob-hide' })}</button>`).join('<span class="ob-vs">VS</span>')}</div>
       </div>`;
     if (typeof Photos !== 'undefined' && Photos.hydrate) Photos.hydrate(el);
@@ -160,9 +157,7 @@ const Onboard = (() => {
     if (a === 'tour') return tour(+b.dataset.i);
     if (a === 'run') {
       waiting = step; close();
-      if (step === 'train') App.openFootball('fk', 'basics');
-      else if (step === 'mom') App.openFootball('moments', null, { mode: 'moments', n: '3', ep: '1v1,2v1,flank' });
-      else if (step === 'match') rescue();
+      if (step === 'match') rescue();
       else next();
     }
   }

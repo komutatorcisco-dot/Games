@@ -12,7 +12,7 @@ const ClubPath = (() => {
     { id: 1, t: 'Дворовая команда', d: 'Первый состав, первые матчи. Покажи, что ты тренер.', col: '#7fe0a0',
       tasks: [
         { t: 'Сыграй матч в дивизионе', ev: 'end:football:match', n: 1, tok: 20, ic: 'play', go: { fb: 'match' } },
-        { t: 'Выиграй «Моменты»', ev: 'win:football:moments', n: 1, tok: 20, ic: 'bolt', go: { fb: 'moments' } },
+        { t: 'Выиграй матч в дивизионе', ev: 'win:football:match', n: 1, tok: 20, ic: 'bolt', go: { fb: 'match' } },
         { t: 'Угадай «Игрока дня»', ev: 'win:act:dly', n: 1, tok: 15, ic: 'daily', go: { act: 'dly' } },
         { t: 'Открой пак', ev: 'pack', n: 1, tok: 15, ic: 'store', go: { tab: 'store' } },
         { t: 'Собери состав с ОБЩ 65+', ovr: 65, tok: 20, ic: 'team', go: { tab: 'team' } },
@@ -46,7 +46,7 @@ const ClubPath = (() => {
       tasks: [
         { t: 'Обыграй бота в «Этого или того»', ev: 'win:act:pick-bot', n: 2, tok: 25, ic: 'target', go: { act: 'pick-bot' } },
         { t: 'Угадай игрока по карьере', ev: 'win:act:guess-career', n: 2, tok: 25, ic: 'daily', go: { act: 'guess-career' } },
-        { t: 'Выиграй «Моменты» 3 раза', ev: 'win:football:moments', n: 3, tok: 30, ic: 'bolt', go: { fb: 'moments' } },
+        { t: 'Выиграй 3 матча в дивизионе', ev: 'win:football:match', n: 3, tok: 30, ic: 'bolt', go: { fb: 'match' } },
         { t: 'Пройди 3 испытания ИПК', ev: 'sbc', n: 3, tok: 35, ic: 'cards', go: { act: 'sbc' } },
         { t: 'Собери состав с ОБЩ 82+', ovr: 82, tok: 35, ic: 'team', go: { tab: 'team' } },
         { t: 'Выиграй 15 игр', ev: 'win', n: 15, tok: 35, ic: 'star', go: { tab: 'modes' } },

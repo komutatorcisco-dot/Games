@@ -89,10 +89,8 @@ const FCM = (() => {
 
   // ---------- Играть (главная) ----------
   const MODES = [
-    { id: 'mom', t: 'Моменты', d: 'Короткие атаки: забей за несколько секунд', ico: 'img/fcm/mode-mom.webp?v=3', cls: 'big lime' },
     { id: 'draft', t: 'Драфт', d: 'Собери состав из случайных карточек и пройди турнир', act: 'xdraft', ico: 'img/fcm/player-stand.webp', cls: 'blue' },
     { id: 'mgr', t: 'Товарищеский', d: 'Матч «Моим составом» против клуба или друга', ico: 'img/fcm/mode-mgr.webp?v=3', cls: 'dark' },
-    { id: 'train', t: 'Тренировки', d: 'Удары, дриблинг, штрафные', ico: 'img/fcm/mode-train.webp?v=3', cls: 'dark' },
   ];
   // Главная как в FC Mobile (28.10): слева столбик плиток, в центре большой баннер со слайдами, справа карточка
   // предложения, под ней «Клуб» (ОБЩ) и «Играть». Режимы — на отдельной странице «Играть» (modes()).
@@ -281,7 +279,6 @@ const FCM = (() => {
   // плашка футбола запускает режим, плашка разделов (Угадай, Викторины…) открывает его игры. Назад — снова сюда.
   const PLATES = [
     { go: 'data-fm-mode="hero"', t: 'Голевой момент', d: 'Новое · рисуй пас пальцем', img: 'img/fcm/poster-hero.webp?v=1', c: '#ffd23c' },
-    { go: 'data-fm-mode="mom"', t: 'Моменты', d: 'Забей в коротких атаках', img: 'img/fcm/poster-mom.webp?v=1', c: '#c6ff3d' },
     { go: 'data-act="xdraft"', t: 'Драфт', d: 'Собери состав и пройди турнир', img: 'img/fcm/plate-draft.webp?v=2', c: '#b98bff' },
     { go: 'data-fm-mode="mgr"', t: 'Товарищеский', d: 'Матч против клуба или друга', img: 'img/fcm/poster-mgr.webp?v=1', c: '#ffd23c' },
     { go: 'data-fm-sub="modes:guess"', t: 'Угадай', d: 'Wordle, клубы, карьеры', cat: 'guess', c: '#56d4ff' },
@@ -289,7 +286,6 @@ const FCM = (() => {
     { go: 'data-fm-sub="modes:cards"', t: 'Карточные', d: 'Козыри, аукцион, ИПК', cat: 'cards', c: '#ff4f66' },
     { go: 'data-fm-sub="modes:duo"', t: 'С другом', d: 'Дуэли и онлайн', cat: 'duo', c: '#7fe0a0' },
     { go: 'data-fm-sub="modes:pz"', t: 'Головоломки', d: '2048, пятнашки, поп-ит', cat: 'pz', c: '#c59bff' },
-    { go: 'data-fm-train="basics"', t: 'Тренировки', d: 'Удары, дриблинг, мишени', img: 'img/fcm/poster-train.webp?v=1', c: '#9fb2cc' },
   ];
   function plate(x) {
     const art = x.img ? `<img class="fm-pl-img${/poster-/.test(x.img) ? ' full' : ''}" src="${x.img}" alt="" loading="lazy" style="--z:${x.z || 1}">`
@@ -332,7 +328,7 @@ const FCM = (() => {
   // «Играть» в задании карьеры: футбол, игра, раздел меню или матч «Моим составом»
   function carGo(g) {
     if (!g) return;
-    if (g.fb === 'moments') return startMode('mom'); if (g.fb) return Division.play();
+    if (g.fb) return Division.play();
     if (g.tab) { tab = g.tab; return render(); }
     if (g.act === 'squad-match') return Squad.play();
     if (g.ng && typeof NG !== 'undefined') return NG.open(g.ng);
@@ -341,8 +337,7 @@ const FCM = (() => {
   function startMode(id) {
     if (id === 'mgr') return Squad.play();
     if (id === 'hero') { Story.sync(); return App.openStory(Story.cur()); }
-    if (id === 'train') return App.openFootball('fk', 'basics');
-    Football.open(); // «Моменты»
+    Division.play();
   }
 
   // ---------- Команда ----------
@@ -524,9 +519,9 @@ const FCM = (() => {
   // Путь события по главам, как в FC Mobile. Макет: узлы открывают существующие режимы, награды пока не выдаются.
   const JG = [
     { t: 'Подарок', d: 'Билет события', ico: 'gift', rw: 'Билет', gift: true },
-    { t: 'Тренировка', d: 'Основы: бег, пас, удар', ico: 'target', rw: '50 монет', go: { train: 'basics' } },
+    { t: 'Сборная', d: 'Угадай сборную по клубам игроков', ico: 'target', rw: '50 монет', go: { act: 'nation' } },
     { t: 'Головоломка', d: '«Куда перешёл?»', ico: 'puzzle', rw: '50 монет', go: { act: 'transfer' } },
-    { t: 'Моменты', d: 'Забей в коротких атаках', ico: 'bolt', rw: '100 монет', go: { mode: 'mom' } },
+    { t: 'Драфт', d: 'Собери состав и выиграй матч', ico: 'bolt', rw: '100 монет', go: { act: 'xdraft' } },
     { t: 'С 70-й минуты', d: 'Бавария ведёт 1:0 — переверни игру своим составом', ico: 'timer', rw: '100 монет', lock: true },
     { t: 'Николас Джексон', d: 'Особая карточка 84', ico: 'star', rw: 'Карточка', lock: true, fin: true },
   ];
@@ -540,13 +535,7 @@ const FCM = (() => {
   ];
   // Экран события как в FC Mobile (27.10): вкладки сверху; слева логотип события, описание и главная награда,
   // справа путь главы «пазлом» (змейкой: 1→2→3, вниз, 4→5→6). Нажатие на узел — окно задания, как в FC.
-  const TRAIN = [
-    { t: 'Основы', d: 'Бег, пас, удар', lv: 'Новичок', go: { train: 'basics' }, img: 'img/fcm/mode-train.webp?v=3', c: '#19d3b0' },
-    { t: 'Дриблинг', d: 'Гонка через фишки', lv: 'Любитель', go: { train: 'dribble' }, img: 'img/fcm/mode-dribble.webp?v=3', c: '#ffb23c' },
-    { t: 'Мишени', d: 'Штрафные по мишеням', lv: 'Профи', go: { train: 'targets' }, img: 'img/fcm/mode-targets.webp?v=3', c: '#ff4f66' },
-    { t: 'Моменты', d: 'Забей в коротких атаках', lv: 'Матч', go: { mode: 'mom' }, img: 'img/fcm/mode-mom.webp?v=3', c: '#c6ff3d' },
-  ];
-  const goAttr = (go) => (go.act ? `data-act="${go.act}"` : go.train ? `data-fm-train="${go.train}"` : `data-fm-mode="${go.mode}"`);
+  const goAttr = (go) => (go.act ? `data-act="${go.act}"` : `data-fm-mode="${go.mode}"`);
   function events() {
     const T = [['car', 'Путь'], ['jg', 'Джексон'], ['daily', 'Ежедневные']]; // 22.11: тренировки убраны по просьбе пользователя
     if (!T.some((x) => x[0] === sub.events)) sub.events = 'car';
@@ -559,14 +548,12 @@ const FCM = (() => {
       body = `<div class="fm-evm">
         <div class="fm-evl">
           <div class="fm-logo"><small>JACKSON GAMES · СОБЫТИЕ</small><b>ДЖЕКСОН</b><em>Глава 1 · Знакомство</em></div>
-          <p class="fm-evd">Пройди путь главы: тренировка, головоломка, моменты и матч с 70-й минуты. В конце — особая карточка Николаса Джексона.</p>
+          <p class="fm-evd">Пройди путь главы: сборная, головоломка, драфт и матч с 70-й минуты. В конце — особая карточка Николаса Джексона.</p>
           <button class="fm-evprize" data-fm-node="5"><span class="fm-evcard">${jg ? Cards.html(jg, { w: 84 }) : ''}</span><span><small>Главная награда</small><b>Карточка 84</b><i>Подробнее ›</i></span></button>
         </div>
         <div class="fm-puz"><b class="fm-puz-h">Путь главы</b><div class="fm-puz-g">${ord.map((k) => { const n = JG[k];
           return `<button class="fm-pz ${n.lock ? 'lock' : ''} ${n.fin ? 'fin' : ''} c${k}" data-fm-node="${k}"><i class="fm-pz-m">${ico(n.ico)}</i>${n.lock ? `<u class="fm-pz-l">${lock}</u>` : ''}<b>${n.t}</b><small>${n.rw}</small></button>`; }).join('')}</div></div>
       </div>`;
-    } else if (sub.events === 'train') {
-      body = `<div class="fm-trs">${TRAIN.map((x) => `<button class="fm-trn" ${goAttr(x.go)} style="--tc:${x.c}"><img src="${x.img}" alt="" loading="lazy"><span class="fm-trn-t"><b>${x.t}</b><small>${x.d}</small></span><em>${x.lv}</em><i class="fm-trn-go">Играть</i></button>`).join('')}</div>`;
     } else {
       body = `<div class="fm-grid fm-all">${allGames().map((g, i) => gameTile(g, i, 'fm-gc')).join('')}</div>`; // 22.11: все игры, открываются за трофеи
     }
@@ -593,7 +580,7 @@ const FCM = (() => {
       if (e.target.closest('[data-fm-gift]')) { close(); Modal.open('<h2>Билет события</h2><p>Здесь будет подарок события: билет, который открывает главу. Награды подключим с проверкой на сервере.</p>', [{ label: 'Понятно' }]); return; }
       const r = e.target.closest('[data-fm-run]'); if (!r) return;
       Sound.play('tap'); close(); const go = n.go;
-      if (go.train) App.openFootball('fk', go.train); else if (go.mode) startMode(go.mode); else if (go.act) setTimeout(() => { const b = document.createElement('button'); b.dataset.act = go.act; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, 0);
+      if (go.mode) startMode(go.mode); else if (go.act) setTimeout(() => { const b = document.createElement('button'); b.dataset.act = go.act; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, 0);
     });
   }
   const rail = (L, key) => `<div class="fm-rail">${L.map(([id, t, d]) => `<button class="${sub[key] === id ? 'on' : ''}" data-fm-sub="${key}:${id}"><b>${t}</b>${d !== undefined ? `<small class="${/наград/.test(d) ? 'hot' : ''}">${d}</small>` : ''}</button>`).join('')}</div>`; // hot — «есть награды»: видна и без мелких подписей
@@ -1069,7 +1056,6 @@ const FCM = (() => {
       { const pb = e.target.closest('[data-dv-play]'); if (pb) { Sound.play('tap'); return kickToPlay(pb); } }
       if (e.target.closest('[data-dv-week]')) { Division.claimWeek(); return setTimeout(render, 60); }
       if (e.target.closest('[data-dv-team]')) { Sound.play('tap'); tab = 'team'; return render(); }
-      const tr = e.target.closest('[data-fm-train]'); if (tr) { Sound.play('tap'); return App.openFootball('fk', tr.dataset.fmTrain); }
       const ps = e.target.closest('[data-fm-ps]'); if (ps) { const [line, i] = ps.dataset.fmPs.split(':'); Rewards.claimPass(+i, line); return setTimeout(render, 50); }
       if (e.target.closest('[data-fm-psbuy]')) { Sound.play('tap'); return Rewards.buyPass(); }
       if (e.target.closest('[data-rd-all]')) { roadAll = !roadAll; Sound.play('tap'); return render(); }

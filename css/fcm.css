@@ -292,24 +292,9 @@
   body.fcm-on #sq-body :is(.sq-k, .sq-form) { background: rgba(10,20,40,.78) !important; box-shadow: inset 0 0 0 1.5px rgba(120,140,255,.35) !important; }
 
   /* Футбол → выбор перед матчем: кнопка «Играть» больше не висит поверх карточек — стоит в потоке справа */
-  body.fcm-on #fbp { padding-bottom: 12px; }
-  body.fcm-on .fbp-go { position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(180deg, transparent, rgba(6,10,28,.92) 45%); }
-  body.fcm-on #fbp:has(> .fbp-slots) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; row-gap: 8px; align-content: start; }
-  body.fcm-on #fbp:has(> .fbp-slots) > * { grid-column: 2; }
-  body.fcm-on #fbp:has(> .fbp-slots) > .fbp-slots { grid-column: 1; grid-row: 1 / span 6; align-self: start; position: sticky; top: 4px; }
-  body.fcm-on #fbp > .fbp-slots:has(> :nth-child(4)) { display: grid !important; grid-template-columns: repeat(2, auto); gap: 6px 10px; } /* 4 на 4 — места 2×2 */
-  body.fcm-on #fbp > .fbp-slots:has(> :nth-child(4)) .cc { zoom: .78; }
-  body.fcm-on #fbp:has(> .fbp-slots) .fbp-les { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  body.fcm-on #fbp:has(> .fbp-slots) .fbp-l { padding: 6px; } body.fcm-on #fbp:has(> .fbp-slots) .fbp-none { font-size: 13px; line-height: 1.3; }
-  body.fcm-on #fbp:has(> .fbp-slots) .fbp-go { position: static; background: none; padding: 4px 0 0; justify-content: flex-start; }
-  body.fcm-on .fbp-seg button.on, body.fcm-on .fbp-go .btn { background: linear-gradient(180deg, #d8ff6a, #8fe61e) !important; color: #06101c !important; }
 }
 @media all {
   body.fcm-on #sq-body .sq-pitch { height: calc(var(--l-body) - 40px) !important; margin-top: 10px !important; }
-  body.fcm-on #fbp:has(> .fbp-slots) .fbp-l { display: flex !important; align-items: center; gap: 8px; padding: 6px 8px; text-align: left; }
-  body.fcm-on #fbp:has(> .fbp-slots) .fbp-l i { width: 22px; height: 22px; flex: none; font-size: 12px; }
-  body.fcm-on #fbp:has(> .fbp-slots) .fbp-l b { font-size: 12.5px; line-height: 1.1; }
-  body.fcm-on #fbp:has(> .fbp-slots) .fbp-none { font-size: 12px; opacity: .65; }
 }
 
 /* ---------- «Команда»: панель компактнее (низкие телефоны), наезд камеры на игрока ---------- */

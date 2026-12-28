@@ -385,19 +385,6 @@ const App = (() => {
   }
 
   // where: вкладка ('games'), раздел игр ('puzzles') или ничего — вернуться туда, где был
-  // lesson — тренировка для новичка (basics / dribble / targets): состав не нужен
-  function openFootball(mode, lesson, extra) { // extra — свои параметры игры (первый выход: ?min=75&sc=0-1, ?ep=…)
-    const u = Store.d && Store.d.user, q = new URLSearchParams({ mode, embed: '1', snd: Store.d && Store.d.sound ? '1' : '0' });
-    if (u && u.nick) q.set('name', String(u.nick).slice(0, 14));
-    if (lesson) q.set('lesson', lesson);
-    else for (const [k, v] of Object.entries(Football.params())) q.set(k, v); // состав, размер команды, сложность
-    if (extra) for (const [k, v] of Object.entries(extra)) q.set(k, v);
-    const fr = $('#football-frame'); fr.onload = fbInsets; fr.src = 'prototypes/shot/index.html?' + q;
-    /* 19.12: матч тоже стоя — экран не отпускаем */ // игра горизонтальная — экран должен поворачиваться
-    // на телефоне матч — во весь экран Telegram, без верхней панели; при выходе панель вернётся
-    try { if (TG && TG.requestFullscreen && TG.isFullscreen === false && ['ios', 'android'].includes(TG.platform) && (!TG.isVersionAtLeast || TG.isVersionAtLeast('8.0'))) { TG.requestFullscreen(); fbFull = true; } } catch (e) { /* старый Telegram */ }
-    Screens.show('football');
-  }
   // «История» (22.12): режим prototypes/hero в том же фрейме — меню не перезагружается, «Назад» и отступы общие с матчем
   function openStory(lv) {
     const fr = $('#football-frame'); fr.onload = fbInsets; fr.src = `prototypes/hero/index.html?embed=1&lv=${+lv || 0}&snd=${Store.d && Store.d.sound ? '1' : '0'}`;
@@ -417,13 +404,7 @@ const App = (() => {
   function footballBack() { const w = $('#football-frame').contentWindow; if (w) w.postMessage({ jg: 'back' }, location.origin); else home(); }
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
-    if (e.data.jg === 'football-result' && typeof Onboard !== 'undefined') Onboard.result(e.data); // результат урока, «Моментов», матча — шагу обучения
-    // футбол засчитывается как остальные игры: трофеи, пропуск, задания и карьера (раньше матч и «Моменты» не считались)
-    if (e.data.jg === 'football-result' && typeof Rewards !== 'undefined' && !(typeof Onboard !== 'undefined' && Onboard.active)) safe('football result', () => {
-      const d = e.data;
-      if (d.mode === 'moments') Rewards.onEnd((d.goals || 0) >= (d.need || 1), 'football:moments');
-    });
-    if (e.data.jg === 'football-exit' && Screens.current === 'football') { home(); if (typeof Onboard !== 'undefined') Onboard.back(); }
+    if (e.data.jg === 'football-exit' && Screens.current === 'football') { home(); }
     else if (e.data.jg === 'haptic') haptic(e.data.kind);
   });
   function home(where) {
@@ -524,15 +505,6 @@ const App = (() => {
     // старое меню магазина → теперь отдельная вкладка «Магазин»
     shopmenu: () => Shop.open(),
     remind: () => { const ui = Store.d.ui || (Store.d.ui = {}); ui.noRemind = !ui.noRemind; Store.save(); Track.hello({ remind: !ui.noRemind }); renderProfile(); toast(ui.noRemind ? 'Напоминания выключены' : 'Напоминания включены'); },
-    // футбол («Моменты», тренировки): игра во фрейме грузится при входе и выгружается при выходе (как «Прорыв к воротам»);
-    // звук — по настройке хаба, выход и вибрация — сообщениями из фрейма, «Назад» Telegram передаётся игре
-    football: () => Football.open(), // сначала выбор состава
-    'football-go': () => openFootball('match'),
-    runner: () => {
-      const f = $('#runner-frame');
-      if (!f.getAttribute('src')) f.src = 'runner.html';
-      Screens.show('runner');
-    },
     nation: () => Nation.start(),
     dly: () => Daily.start(),
     'dly-hint': () => Daily.hint(),
@@ -624,12 +596,11 @@ const App = (() => {
     // Нижнее меню видно только на главной и в профиле
     const orig = Screens.show.bind(Screens);
     Screens.show = (id) => {
-      if (Screens.current === 'runner' && id !== 'runner') $('#runner-frame').removeAttribute('src');
       if (Screens.current === 'football' && id !== 'football') { $('#football-frame').removeAttribute('src'); fbExitFull(); } // игра выгружается целиком: цикл, звук, обработчики
       if (Screens.current === 'ng' && id !== 'ng') NG.leave();
       orig(id);
       document.body.dataset.scr = id;
-      document.body.classList.toggle('in-runner', id === 'runner' || id === 'football');
+      document.body.classList.toggle('in-runner', id === 'football');
       $('#tabbar').hidden = !(id === 'hub' || id === 'profile' || id === 'shop' || id === 'board' || id === 'achievements' || id === 'rewards');
       tabs();
       try { if (TG && TG.BackButton) id === 'hub' && !(typeof CMode !== 'undefined' && CMode.isOpen) ? TG.BackButton.hide() : TG.BackButton.show(); } catch (e) { /* не в Telegram */ }
@@ -674,7 +645,7 @@ const App = (() => {
 
   function refresh() { if (Screens.current === 'hub') renderHub(); if (Screens.current === 'profile') renderProfile(); }
 
-  return { init, home, refresh, openFootball, openStory };
+  return { init, home, refresh, openStory };
 })();
 
 App.init();
