@@ -133,7 +133,7 @@ const CareerField = (()=>{
               if(wing)x=34+sg*(far?7:Math.abs(bx)>15?11:20);else if(drop)x+=(bx>0?-5:5);
             }}
           if(plan==='far'&&a.y>35&&a.y<65&&z>63)y=78;
-          if(!sd)y+=call==='go'?6:call==='hold'?-6:0;
+          if(!sd)y+=(call==='go'?6:call==='hold'?-6:0)+E.TK[E.tkOf(s)][5];
           y+=push(sd)*(a.y===24?(wing&&sg>0?6:1):4);
           if(help[j])[x,y]=help[j];
           y=clamp(y,8,Math.min(99,line-.4));
@@ -171,7 +171,7 @@ const CareerField = (()=>{
     const steps=3;
     for(let n=0;n<steps;n++){
       const b=S.ball,sd=A[b].sd, theirs=lists[1-sd],ours=lists[sd],p=P[b],z=local(sd,p.y),d=dist(p,{x:34,y:local(sd,105)});
-      const plan=!sd&&!s.nat&&s.lf&&s.lf.pl?s.lf.pl.k:'',tac=sd?o.real:L.tac;
+      const plan=!sd?E.way(s):'',tac=sd?o.real:L.tac;
       const st=S.stats[sd];if(S.corner!=null){
         S.corner=null;
         const t={x:24+r()*20,y:local(sd,94+r()*3)};

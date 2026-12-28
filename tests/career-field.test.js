@@ -9,7 +9,7 @@ const assert=require('node:assert/strict'),m=E.next(s),o=E.opp(s,m);
 function run(seed,k,mode,action='shoot',tactic='k'){
   const state=JSON.parse(JSON.stringify(s)),opp={...o};
   let L=E.live(state,m);assert.equal(L.sim11,1);
-  L.hand=1;L.tac=tactic;state.lf={pl:k?{k,r:1}:null};const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  L.hand=1;L.tac=tactic;const tk9=Object.keys(E.TK).find(x=>E.TK[x][3]===(k||''));state.tk=tk9;state.tac=E.TK[tk9][2];const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   let asks=0;
   for(let i=0;i<90;i++){
     if(i===41&&mode==='reload')L=JSON.parse(JSON.stringify(L));

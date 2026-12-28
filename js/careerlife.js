@@ -31,15 +31,16 @@ const CareerLife = ((E, D) => {
   function stFire(s, k) { if (!stf(s, k)) return false; delete s.lf.st[k]; return true; }
 
   // ---------- план на матч: где соперник слабее нас ----------
-  const PLAN = { side: ['Идти флангами', 'Наши края против их крайних защитников'], mid: ['Давить центр', 'Наша полузащита против их'], far: ['Бить издали', 'Наш удар против их вратаря'] };
+  const PLAN = { side: ['Через фланги', 'Наши края против их крайних защитников'], mid: ['Через центр', 'Наша полузащита против их'], far: ['Дальние удары', 'Наш удар против их вратаря'] };
   function planV(s, o) {
     const his = E.foeXI(s, o.id, o.r), hc = E.FM9[E.fmOf(s, o.id)].split(' '), my = s.xi.map((i) => by(s, i)), mc = E.codes(s), av = (L, d) => (L.length ? avg(L) : d), h9 = (f) => his.filter((x, i) => f(x[2], hc[i])).map((x) => x[5]), m9 = (f) => my.filter((p, i) => p && f(p.p, mc[i])).map((p) => E.eff(p));
     const wing = (c) => /^[ЛП]/.test(c), V = { side: [av(m9((l, c) => l !== 'GK' && wing(c)), o.r), av(h9((l, c) => l === 'DF' && wing(c)), o.r)], mid: [av(m9((l) => l === 'MF'), o.r), av(h9((l) => l === 'MF'), o.r)], far: [av(m9((l) => l === 'FW' || l === 'MF').sort((a, b) => b - a).slice(0, 4), o.r), av(h9((l) => l === 'GK'), o.r) + 1] };
-    const d = Object.keys(PLAN).map((k) => [k, V[k][0] - V[k][1]]).sort((a, b) => b[1] - a[1]), rank = Object.fromEntries(d.map(([k], i) => [k, i])), see = Math.min(3, Math.ceil(bon(s, 'an') * 0.7)), ord = Object.keys(PLAN).sort((a, b) => E.hash(a + s.seed + s.step + o.id) - E.hash(b + s.seed + s.step + o.id));
+    const d = Object.keys(PLAN).map((k) => [k, V[k][0] - V[k][1]]).sort((a, b) => b[1] - a[1]), rank = Object.fromEntries(d.map(([k], i) => [k, i])), see = lf(s).an1 === s.season * 100 + s.step ? 3 : Math.min(3, Math.ceil(bon(s, 'an') * 0.7)), ord = Object.keys(PLAN).sort((a, b) => E.hash(a + s.seed + s.step + o.id) - E.hash(b + s.seed + s.step + o.id));
     return Object.keys(PLAN).map((k) => ({ k, me: Math.round(V[k][0]), he: Math.round(V[k][1]), rank: rank[k], see: ord.indexOf(k) < see, tip: see > 2 && !rank[k] }));
   }
   const PK = [1.08, 1.01, 0.96];
-  function planSet(s, o, k) { if (s.nat || !PLAN[k]) return; const L = lf(s); if (L.pl && L.pl.k === k) { delete L.pl; return; } L.pl = { k, r: planV(s, o).find((x) => x.k === k).rank }; }
+  // насколько направление атаки подходит к этому сопернику: 0 лучшее, 2 худшее. Считаем один раз за матч
+  const planR = (s, o) => { const k = E.way(s); if (!k) return -1; o.pr = o.pr || Object.fromEntries(planV(s, o).map((x) => [x.k, x.rank])); return o.pr[k]; };
 
   // ---------- сборы: дважды за сезон, перед стартом и зимой ----------
   const CAMP = { sea: ['Море', 'Все отдохнут', 'свежесть 100%, настрой +8', 0.012], hill: ['Горы', 'Работа на силу', 'восстановление выше 8 матчей', 0.009], ball: ['Своя база', 'Сыгранность', 'атака +3% на 8 матчей', 0.005] };
@@ -95,7 +96,7 @@ const CareerLife = ((E, D) => {
   // ---------- вопросы дня: q = { k вид, … }. Один на перерыв; не ответил до завтра — решилось само ----------
   // эффекты: m настрой, f свежесть, x молодым рост, b деньги (доля дохода за тур), t доверие, l спонсоры, h настроение того, о ком речь
   const CHAT = [
-    ['an', 'Нашёл дыру у следующего соперника, но нужен ещё вечер работы. Оплатишь ребятам смену?', ['Давай', { b: -0.06, plan: 1 }, 'Готово. План лежит на странице матча.'], ['Обойдёмся', {}, 'Понял, играем по-своему.']],
+    ['an', 'Нашёл дыру у следующего соперника, но нужен ещё вечер работы. Оплатишь ребятам смену?', ['Давай', { b: -0.06, plan: 1 }, 'Готово. Подсказка лежит в выборе тактики.'], ['Обойдёмся', {}, 'Понял, играем по-своему.']],
     ['an', 'Собрал нарезку наших ошибок. Показать всей команде или только защите?', ['Всем', { m: -2, x: 1 }, 'Было неловко, но полезно.'], ['Только защите', { x: 0.4 }, 'Сели впятером, разобрали каждую.']],
     ['ps', '{n} плохо спит после критики в сети. Поговоришь с ним сам?', ['Поговорю', { h: 12 }, 'Он вышел улыбаясь. Спасибо.'], ['Займись ты', { h: 5 }, 'Хорошо, взял на себя.']],
     ['ps', 'Команда напряжена. Предлагаю вечер без телефонов: ужин и настолки.', ['Отличная идея', { m: 6, b: -0.03 }, 'Проиграли все, кроме повара.'], ['Лучше тренировка', { f: -2, x: 0.8 }, 'Поработали. Но смеха было бы больше.']],
@@ -132,7 +133,7 @@ const CareerLife = ((E, D) => {
   }
   function eff9(s, x, q) {
     const p = by(s, q.n), y = by(s, q.y), b = x.b ? E.evMoney(s, x.b) : 0; s.bud += b; if (x.m) mo(s, x.m); if (x.t) tru(s, x.t); if (x.l) relAll(s, x.l); if (x.h) hp(p, x.h); if (x.pf && p) p.f = cl(p.f + x.pf, 0, 100); if (x.f) s.sq.forEach((z) => { z.f = cl(z.f + x.f, 35, 100); }); if (x.x) s.sq.forEach((z) => { if (E.ageOf(s, z) < 24 && z.r < z.pt) { z.x += x.x; X.grow(z); } }); if (x.yx && y && y.r < y.pt) { y.x += x.yx; X.grow(y); } if (x.yh) hp(y, x.yh);
-    if (x.plan) { const m = E.next(s); if (m) { const o = E.opp(s, m), v = planV(s, o).find((z) => !z.rank); lf(s).pl = { k: v.k, r: 0 }; } } if (x.eye) E.shortlist(s, any(['DF', 'MF', 'FW'])).slice(0, 2).forEach((z) => E.spy(s, z.p.k));
+    if (x.plan) { const m = E.next(s); if (m) lf(s).an1 = s.season * 100 + s.step; } if (x.eye) E.shortlist(s, any(['DF', 'MF', 'FW'])).slice(0, 2).forEach((z) => E.spy(s, z.p.k));
   }
   function reply(s, i, r = R) {
     const q = pend(s); if (!q || q.r) return null; if (q.k === 'hj') return hijack(s, i, r);
@@ -154,9 +155,9 @@ const CareerLife = ((E, D) => {
 
   // ---------- точки подключения к движку ----------
   const rate = (s, o) => {
-    if (s.nat || !s.lf) return [1, 1]; const L = s.lf; let a = 1, d = 1; if (L.pl) {
-      a *= PK[L.pl.r];
-      if(o.read11) a *= o.read11===L.pl.k ? .94 : 1.025;
+    if (s.nat) return [1, 1]; const L = lf(s); let a = 1, d = 1; const w = E.way(s); if (w) {
+      a *= PK[planR(s, o)];
+      if(o.read11) a *= o.read11===w ? .94 : 1.025;
     } if (L.ct && L.ct.k === 'ball') a *= 1.03; if (has(s, 'wall')) d *= 0.95; if (has(s, 'fire') && s.form[s.form.length - 1] === 'l') a *= 1.08; if (L.ps === 'fire') d *= 1.03; if (L.rv && L.rv.c === o.id && L.rv.h > 2) d *= 1.02; return [a, d];
   };
   const heal = (s) => (s.nat || !s.lf ? 0 : bon(s, 'fz') * 0.012 + (s.lf.ct && s.lf.ct.k === 'hill' ? 0.05 : 0));
@@ -175,7 +176,7 @@ const CareerLife = ((E, D) => {
         delete L.fallout11;
       }
     }
-    if (L.pl) { out.pl = [L.pl.k, L.pl.r]; delete L.pl; } if (L.ct && --L.ct.n < 1) delete L.ct;
+    delete L.pl; const w = s.book11 && s.book11.games.slice(-1)[0]; if (PLAN[w]) { const r = (c.o.pr || Object.fromEntries(planV(s, c.o).map((x) => [x.k, x.rank])))[w]; if (r !== 1) out.pl = [w, r]; } if (L.ct && --L.ct.n < 1) delete L.ct;
     if (L.ps) { const ok = c.res === 'w', v = { calm: [1, 0, 3], bold: [3, -1, -5], fire: [5, -2, -8] }[L.ps][ok ? 0 : c.res === 'd' ? 1 : 2]; mo(s, v); if (L.ps === 'fire' && ok) relAll(s, 4); out.ps = [L.ps, c.res]; delete L.ps; }
     if (c.res === 'l') mo(s, bon(s, 'ps') * 0.6); if (Object.values(L.st).some((x) => x.q === 'calm')) mo(s, 1); if (stf(s, 'ps')) s.sq.forEach((p) => { if (p.h < 45) hp(p, Math.round(bon(s, 'ps') * 0.7)); });
     if (stf(s, 'fz')) s.sq.forEach((p) => { if (p.inj > 1 && !(L.ij || []).includes(p.i) && R() < bon(s, 'fz') * 0.14) p.inj--; }); L.ij = s.sq.filter((p) => p.inj > 0).map((p) => p.i);
@@ -199,6 +200,6 @@ const CareerLife = ((E, D) => {
   }
   const old = (s, p, a) => typeOf(p) === 'long' && a > 30; // долгожителю возраст отнимает меньше
   E.life((x) => { X = x; return { rate, heal, grow, talk, after, year, old, day: onDay, bill: stBill, relK, }; });
-  return { ROLE, QUIRK, stf, bon, stTop, stCand, stHire, stFire, stBill, PLAN, planV, planSet, CAMP, cmOn, cmCost, camp, TYPE, typeOf, MNN, mnOld, mnYng, mentor, unMen, menOf, STYLE, styN, styFree, has, style, rel, relK, amb, rnOf, renew, rival, prText, CHAT, PRESS, TONE, pend, chatText, reply, hjK, onDay, LN };
+  return { ROLE, QUIRK, stf, bon, stTop, stCand, stHire, stFire, stBill, PLAN, planV, CAMP, cmOn, cmCost, camp, TYPE, typeOf, MNN, mnOld, mnYng, mentor, unMen, menOf, STYLE, styN, styFree, has, style, rel, relK, amb, rnOf, renew, rival, prText, CHAT, PRESS, TONE, pend, chatText, reply, hjK, onDay, LN };
 })(typeof CareerEng !== 'undefined' ? CareerEng : require('./careereng.js'), typeof CAREER !== 'undefined' ? CAREER : require('./careerdata.js'));
 if (typeof module !== 'undefined') module.exports = CareerLife;
