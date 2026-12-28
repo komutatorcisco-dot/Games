@@ -88,7 +88,7 @@ const Music = (() => {
   }
 
   // песни с сервера: список общий для всех, файл собирается из кусков и остаётся в памяти до конца игры
-  const HUSH = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==', api = () => (typeof CONFIG !== 'undefined' && CONFIG.stage ? CONFIG.api : ''), blobs = new Map(); let wait = '', asked = 0;
+  const HUSH = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==', api = () => (typeof CONFIG !== 'undefined' && (CONFIG.stage || CONFIG.eco) ? CONFIG.api : ''), blobs = new Map(); let wait = '', asked = 0;
   const bytes = (b) => { const x = atob(b), u = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); return u; };
   async function pull(t) { if (blobs.has(t.id)) return blobs.get(t.id); const P = []; if (t.my) { const d = await db('d', 'readonly', (o) => o.get(t.my)); if (!d) throw new Error('part'); P.push(d); } else for (let i = 0; i < t.parts; i += 3) P.push(...await Promise.all(Array.from({ length: Math.min(3, t.parts - i) }, async (_, k) => { const r = await fetch(`${api()}/music/part?id=${t.net}&i=${i + k}`); if (!r.ok) throw new Error('part'); return bytes(await r.text()); }))); const u = URL.createObjectURL(new Blob(P, { type: t.mime })); blobs.set(t.id, u); if (blobs.size > 4) { const [k, old] = [...blobs].find(([q]) => q !== t.id); blobs.delete(k); if (el && el.dataset.u !== k) URL.revokeObjectURL(old); } return u; }
   const COL = ['#ff7a3d', '#5b8cff', '#3ecf6a', '#a66bff', '#ffb52e', '#ff5d8f', '#2fc4c9'];

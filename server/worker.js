@@ -413,10 +413,10 @@ async function saveScore(env, user, body) {
 
 // кеш таблиц: в памяти воркера и в settings (между копиями воркера), живёт 90 секунд
 const BOARD_TTL = 300e3, boardMem = {}; // рейтинги пересчитываются раз в 5 минут (своё место — по готовому списку очков)
-async function boardCache(db, key, build) {
+async function boardCache(db, key, build, ttl = BOARD_TTL) {
   const now = Date.now(), m = boardMem[key];
-  if (m && now - m.ts < BOARD_TTL) return m;
-  try { const c = JSON.parse((await getSetting(db, 'top:' + key)) || 'null'); if (c && now - c.ts < BOARD_TTL) { boardMem[key] = c; return c; } } catch (e) { /* пересчитаем */ }
+  if (m && now - m.ts < ttl) return m;
+  try { const c = JSON.parse((await getSetting(db, 'top:' + key)) || 'null'); if (c && now - c.ts < ttl) { boardMem[key] = c; return c; } } catch (e) { /* пересчитаем */ }
   const c = { ts: now, ...(await build()) };
   boardMem[key] = c;
   await setSetting(db, 'top:' + key, JSON.stringify(c));
@@ -2264,15 +2264,18 @@ async function league(env, user, body) {
     const ids = all.slice(0, TOP).map((r) => r.id);
     const users = ids.length ? (await db.prepare(`SELECT id, nick, emoji FROM users WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
     const by = new Map(users.map((u) => [u.id, u]));
-    return { rows: all.slice(0, TOP).map((r) => ({ id: r.id, nick: (by.get(r.id) || {}).nick || 'Игрок', emoji: (by.get(r.id) || {}).emoji || '⚽', score: r.s })), scores: all.map((r) => r.s) };
-  });
+    return { rows: all.slice(0, TOP).map((r) => ({ id: r.id, nick: (by.get(r.id) || {}).nick || 'Игрок', emoji: (by.get(r.id) || {}).emoji || '⚽', score: r.s })), scores: all.map((r) => r.s), ids: all.map((r) => r.id) };
+  }, LIVE ? 600000 : BOARD_TTL); // вся неделя читается раз в 10 минут на всех: у бесплатной базы дневной предел чтений
   const mine = await db.prepare(`SELECT ${lgScore()} AS s FROM wtro WHERE week = ? AND id = ? AND tro > start`).bind(wk, id).first();
   let me = null, above = null, below = null;
   if (mine && mine.s > 0) {
     let lo = 0, hi = c.scores.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (c.scores[mid] > mine.s) lo = mid + 1; else hi = mid; }
     me = { place: lo + 1, score: mine.s };
-    const nb = async (cmp, ord) => db.prepare(`SELECT u.nick, u.emoji, ${lgScore()} AS score FROM wtro w JOIN users u ON u.id = w.id WHERE w.week = ? AND w.id != ? AND ${lgScore()} ${cmp} ? ORDER BY score ${ord}, w.ts ASC LIMIT 1`).bind(wk, id, mine.s).first();
-    above = await nb('>=', 'ASC'); below = await nb('<=', 'DESC');
+    // соседи — из того же готового списка, без перебора таблицы
+    const at = (k, d) => { while (k >= 0 && k < c.scores.length && (c.ids || [])[k] === id) k += d; return c.ids && k >= 0 && k < c.scores.length ? { id: c.ids[k], score: c.scores[k] } : null; }, a = at(lo - 1, -1), z = at(lo, 1), L = [a, z].filter(Boolean);
+    const who = L.length ? (await db.prepare(`SELECT id, nick, emoji FROM users WHERE id IN (${L.map(() => '?').join(',')})`).bind(...L.map((x) => x.id)).all()).results : [];
+    const nb = (x) => { const u = x && who.find((y) => y.id === x.id); return u ? { nick: u.nick, emoji: u.emoji, score: x.score } : null; };
+    above = nb(a); below = nb(z);
   }
   const prize = await db.prepare('SELECT week, place, score FROM lprize WHERE id = ? AND got = 0 ORDER BY week DESC LIMIT 1').bind(id).first();
   const last = (await db.prepare('SELECT l.place, l.score, u.nick, u.emoji FROM lprize l JOIN users u ON u.id = l.id WHERE l.week = ? ORDER BY l.place LIMIT 10').bind(pw).all()).results;

@@ -3,11 +3,11 @@ const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:a
 const mk = (text, a) => { let i = 0; const v = [], q = text.replace(/\?(\d+)?/g, (_, n) => { v.push(a[n ? n - 1 : i++]); return '?'; }), st = () => sql.prepare(q), run = () => { const r = st().run(...v); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; }; return { first: async () => st().get(...v) || null, all: async () => ({ results: st().all(...v) }), run: async () => run(), runSync: run }; };
 const db = { prepare: (t) => ({ bind: (...a) => mk(t, a), ...mk(t, []) }), batch: async (L) => L.map((x) => x.runSync()) };
 const ctx = { console, Date, Math, JSON, setTimeout, atob, btoa, crypto: require('node:crypto').webcrypto, TextEncoder, URL, Response, Request, fetch: () => { throw Error('net'); } }; vm.createContext(ctx);
-vm.runInContext(fs.readFileSync('server/worker.js', 'utf8').replace(/^export \{[^}]+\};/gm, '').replace('export default {', 'const worker = {').replace(/^export /gm, '') + '\nglobalThis.T = { eco, musGet, ecoOn, MUS };', ctx);
+vm.runInContext(fs.readFileSync('server/worker.js', 'utf8').replace(/^export \{[^}]+\};/gm, '').replace('export default {', 'const worker = {').replace(/^export /gm, '') + '\nglobalThis.T = { setSetting, eco, musGet, ecoOn, MUS };', ctx);
 const { T } = ctx, env = { DB: db, ADMIN_IDS: '1' }, call = (uid, act, b = {}) => T.eco(env, { id: uid }, { act, ...b }), get = (p) => T.musGet(env, new URL('https://jackson-games-staging.x.workers.dev' + p)), list = async () => (await (await get('/music/list')).json()).list;
 (async () => {
-  assert.equal(T.ecoOn({}, new URL('https://jackson-games.komutatorcisco.workers.dev/music/list')), false, 'на рабочем сервере выключено');
-  assert.ok((await call(1, 'a_claim')).ok);
+  assert.equal(T.ecoOn({}, new URL('https://jackson-games.komutatorcisco.workers.dev/music/list')), true, 'в основной игре песни админа тоже слышны');
+  await call(1, 'state'); await T.setSetting(db, 'admins', '[1]');
   const buf = Buffer.alloc(T.MUS.part * 2 + 12345, 7); for (let i = 0; i < buf.length; i += 97) buf[i] = i % 251; buf.write('ID3', 0); const P = (i) => buf.subarray(i * T.MUS.part, (i + 1) * T.MUS.part).toString('base64'), meta = { n: 'Гимн <b>', a: 'Джексоны', size: buf.length, mime: 'audio/mpeg' };
   for (const a of ['mus_new', 'mus_put', 'mus_done', 'mus_del']) assert.equal((await call(2, a, { id: 1, ...meta })).error, 'forbidden', a);
   assert.equal((await call(1, 'mus_new', { ...meta, size: 13e6 })).error, 'size'); assert.equal((await call(1, 'mus_new', { ...meta, mime: 'text/html' })).error, 'type');
