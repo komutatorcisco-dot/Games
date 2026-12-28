@@ -223,7 +223,7 @@ const FCM = (() => {
       <h3>Одиночная игра</h3>
       <button class="st-c car" data-fm-tab="career"><span class="st-cr">${cs ? cr(cs.club, 104) : cr('Барселона', 62) + cr('Черноморец', 80) + cr('Реал Мадрид', 62)}</span><span class="st-t"><b>Карьера</b><small>${cs ? `${esc(cs.club)}, сезон ${cs.season}` : 'Стань тренером клуба'}</small></span></button>
       <div class="st-2"><button class="st-c sto" data-fm-tab="story"><img class="bg" src="img/story/ch${ch}.webp?v=1" alt=""><img class="jx" src="img/story/jac.webp?v=1" alt=""><span class="st-t"><b>История</b><small>Глава ${ch}</small></span></button>
-      <button class="st-c mg" data-fm-tab="modes"><span class="st-gi">${G.map((x) => `<img src="${x}" alt="">`).join('')}</span><span class="st-t"><b>Мини-игры</b><small>Одному и с другом</small></span></button></div></div>`;
+      <button class="st-c mg" data-fm-tab="modes"><span class="st-gi">${G.map((x) => `<img src="${x}" alt="">`).join('')}</span><span class="st-t"><b>Мини-игры</b><small>Одному и с другом</small></span></button></div>${typeof Donate !== 'undefined' ? Donate.strip() : ''}</div>`;
   }
   function play() {
     const jg = Cards.get('JG:nicolas-jackson');
