@@ -111,6 +111,9 @@ const PlayerKit = (() => {
       x.strokeText(String(k.number), S * 0.75, S * 0.33);
       x.fillStyle = ink; x.fillText(String(k.number), S * 0.75, S * 0.33);
     }
+    // карьера: фамилия над номером и спонсор на груди (js/careerlive.js)
+    const word = (w, u, v, max, px) => { x.fillStyle = k.ink || (lum(k.c1) > 0.55 ? '#141414' : '#ffffff'); x.textAlign = 'center'; x.textBaseline = 'middle'; let f = px; do { x.font = `800 ${f}px Arial, sans-serif`; f -= 1; } while (x.measureText(w).width > max && f > 8); x.fillText(w, S * u, S * v); };
+    if (k.back) word(String(k.back).toUpperCase(), 0.75, 0.185, S * 0.24, S * 0.06); if (k.chest) word(String(k.chest).toUpperCase(), 0.25, 0.3, S * 0.21, S * 0.055);
     return c;
   }
 

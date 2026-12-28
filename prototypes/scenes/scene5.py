@@ -11,7 +11,7 @@ def gpu(sc):
             for d in p.devices: d.use=(d.type==t)
             sc.cycles.device='GPU'; return
         except Exception: pass
-SRC={'sponsor':('zip-atelier/sponsor/sponsor.blend',(1200,640)),'bay':('zip-atelier/locker/locker.blend',(900,1260)),'reveal':('zip-v2/Reveal/Reveal.blend',(1080,1920)),'teams':('zip-atelier/tunnel/Teams.blend',(900,1260)),'bye':('zip-atelier/tunnel/Teams.blend',(1200,860)),'lineup':('zip-atelier/lineup/lineup.blend',(900,1260))}
+SRC={'sponsor':('zip-atelier/sponsor/sponsor.blend',(1200,640)),'bay':('zip-atelier/locker/locker.blend',(900,1260)),'reveal':('zip-v2/Reveal/Reveal.blend',(1080,1920)),'teams':('zip-atelier/tunnel/Teams.blend',(900,1260)),'bye':('zip-atelier/tunnel/Teams.blend',(1200,860)),'gate':('zip-atelier/tunnel/Teams.blend',(900,1260)),'gone':('zip-atelier/tunnel/Teams.blend',(1200,860)),'lineup':('zip-atelier/lineup/lineup.blend',(900,1260))}
 base=lambda m:m.name.split('.')[0]
 def box(o):
     q=[o.matrix_world@Vector(c) for c in o.bound_box]; return sum(q,Vector())/8
@@ -50,11 +50,19 @@ for s in only:
             if o.type in('MESH','CURVE') and any(m.material and base(m.material) in('Knit','Dynamo') for m in o.material_slots) and abs(d.z)<.62 and Vector((d.x,d.y)).length<.6: o.hide_render=True
             elif o.type!='FONT': print('@@ bay',o.name,[m.material.name for m in o.material_slots if m.material],[round(v,2) for v in box(o)],[round(v,2) for v in o.dimensions])
         j=jersey(); j.scale=(1.3,)*3; j.location=(c.x,c.y,c.z+.06); a=math.atan2(c.x,c.y); j.rotation_euler=(0,0,math.pi-a); mid(j,1.86)
+        rt=Vector((math.cos(a),-math.sin(a),0))*.3; j.location+=rt
+        for o in kids:
+            d=box(o)-c
+            if o.type in('MESH','CURVE') and Vector((d.x,d.y)).length<.3 and .2<d.z<.75 and max(o.dimensions)<.6: print('@@ hang',o.name,[round(v,2) for v in o.dimensions]); m=o.matrix_world.copy(); m.translation+=rt; o.matrix_world=m
         sc.camera=cam[0]; look(cam[0],(0,0,1.62),(c.x,c.y,1.62+.02),42)
     if s=='reveal':
         crop=(.40,.86)
         for o in bpy.data.objects:
             if 'Hair' in o.name: o.hide_render=True
+    if s in('gate','gone'):
+        for o in bpy.data.objects:
+            if o.name.startswith('JG_') and o.type!='ARMATURE': o.hide_render=True
+        sc.camera=cam[3]; look(cam[3],(0,-3.0 if s=='gate' else -3.5,1.5),(0,3,1.36),22 if s=='gate' else 27)
     if s in('teams','bye'):
         for o in bpy.data.objects:
             if o.name.startswith('JG_Player'):
@@ -85,7 +93,7 @@ for s in only:
                     v=n.inputs['Base Color'].default_value; g=(v[0]+v[1]+v[2])/3; n.inputs['Base Color'].default_value=(g*.92,g*.97,g*1.15,1)
     r.engine='CYCLES'; gpu(sc); sc.cycles.samples=smp; sc.cycles.use_denoising=True; r.resolution_x=w; r.resolution_y=h; r.resolution_percentage=100; r.image_settings.file_format='PNG'; r.use_motion_blur=False
     if crop: r.use_border=True; r.use_crop_to_border=True; r.border_min_x=0; r.border_max_x=1; r.border_min_y=1-crop[1]; r.border_max_y=1-crop[0]
-    r.filepath=f"{S}/rn2/{s}.png"; bpy.ops.render.render(write_still=True)
+    r.filepath=f"{S}/rn3/{s}.png"; bpy.ops.render.render(write_still=True)
     M={}
     def em(c):
         if c not in M:
@@ -104,4 +112,4 @@ for s in only:
     for sl,o,c in todo: 
         sl.link='OBJECT'; sl.material=em(c)
     sc.world=None; sc.cycles.samples=24; sc.cycles.use_denoising=False; sc.view_settings.view_transform='Standard'; sc.view_settings.look='None'; sc.view_settings.exposure=0; sc.view_settings.gamma=1; sc.use_nodes=False
-    r.filepath=f"{S}/rn2/{s}-m.png"; bpy.ops.render.render(write_still=True); print('@@ готово',s)
+    r.filepath=f"{S}/rn3/{s}-m.png"; bpy.ops.render.render(write_still=True); print('@@ готово',s)
