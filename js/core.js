@@ -101,6 +101,32 @@ function haptic(kind) {
   } catch (e) { /* без вибрации */ }
 }
 
+// Новый сезон (29.12, только основная игра): карточки, монеты, состав и всё, что из них сделано, — с нуля; ник, трофеи, опыт,
+// рекорды, пропуск, купленные скины, карьера и настройки остаются. Старое сохранение целиком: в телефоне (OLD) и на сервере (saves_old).
+const Season = {
+  N: 1, OLD: 'oldjacksons.hub.old1',
+  on: () => typeof CONFIG !== 'undefined' && !!CONFIG.eco && !CONFIG.stage,
+  DROP: ['coins', 'cards', 'squad', 'div', 'legends', 'ult', 'lime', 'sbc', 'econ'],
+  move(d, keep) {
+    if (!this.on() || !d || typeof d !== 'object' || d.szn === this.N) return d;
+    const played = !!((d.rw && d.rw.trophies > 0) || (d.cards && d.cards.own && Object.keys(d.cards.own).length)); // открывал игру, но не играл — обычный новичок
+    if (keep && played) try { if (!localStorage.getItem(this.OLD)) localStorage.setItem(this.OLD, JSON.stringify(d)); } catch (e) { /* нет места — копия есть на сервере */ }
+    const o = JSON.parse(JSON.stringify(d)); this.DROP.forEach((k) => delete o[k]);
+    if (o.rw) o.rw.pending = 0;
+    o.szn = this.N; if (played) o.ob = { step: 0, res: {}, re: true };
+    return o;
+  },
+  // подарок старому игроку: показать, когда обучение пройдено и на главной ничего не открыто
+  gift(g) {
+    const T = setInterval(() => {
+      if ((typeof Onboard !== 'undefined' && Onboard.active) || Modal.isOpen || document.body.dataset.scr !== 'hub' || $('.po') || document.getElementById('boot')) return;
+      clearInterval(T); const c = Cards.get(g.key);
+      Modal.open(`<div class="rf" style="justify-items:center;text-align:center"><h3 class="sk-h">Спасибо, что ты с нами</h3>${c ? Cards.html(c, { w: 170 }) : ''}<p class="sk-p">Памятная карточка прошлого сезона и <b>${Eco.fmt(g.coins)} монет</b>. Они уже у тебя.</p></div>`, [{ label: 'Отлично', cls: 'gold' }]);
+      Sound.play('coin');
+    }, 1200);
+  },
+};
+
 // Сохранение прогресса в браузере игрока.
 const Store = {
   KEY: 'oldjacksons.hub.v1',
@@ -138,6 +164,7 @@ const Store = {
   load() {
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { raw = null; }
+    this.wasNew = !!(raw && raw.szn === Season.N); if (raw && !this.wasNew) raw = Season.move(raw, true);
     this.d = this.merge(raw);
     this.loadedTs = (raw && raw.ts) || 0; // время сохранения на момент запуска: с ним сравниваем облако
   },
@@ -150,6 +177,7 @@ const Store = {
         d[k] = (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) ? Object.assign(d[k], raw[k]) : raw[k];
       }
     }
+    if (Season.on()) d.szn = Season.N;
     return d;
   },
   save(local) {
@@ -185,11 +213,11 @@ const Cloud = (() => {
     old.filter((c) => !has.has(c.seed)).forEach((c) => { const i = [0, 1, 2].find((n) => n !== to.ccn && !to.ccs[n]); if (i !== undefined) to.ccs[i] = c; }); return to;
   }
   // из нескольких копий: прогресс — от лучшей, карьера — от самой свежей. ts0 — время нашей копии на момент запуска
-  function choose(mine, others, ts0) {
-    const L = others.filter((x) => x && typeof x === 'object'), me = { ...mine, ts: ts0 }; let best = null, car = mine; L.forEach((x) => { if (better(x, best || me)) best = x; if (fresher(x, car)) car = x; });
+  function choose(mine, others, ts0, sz0 = mine.szn) {
+    const L = others.filter((x) => x && typeof x === 'object'), me = { ...mine, ts: ts0, szn: sz0 }; let best = null, car = mine; L.forEach((x) => { if (better(x, best || me)) best = x; if (fresher(x, car)) car = x; });
     return { best, car: car === mine ? null : car };
   }
-  const better = (a, b) => tro(a) > tro(b) || (tro(a) === tro(b) && (a.ts || 0) > (b.ts || 0));
+  const better = (a, b) => tro(a) > tro(b) || (tro(a) === tro(b) && ((a.szn || 0) !== (b.szn || 0) ? (a.szn || 0) > (b.szn || 0) : (a.ts || 0) > (b.ts || 0)));
 
   async function push() {
     if (!cs()) return;
@@ -278,7 +306,9 @@ const Cloud = (() => {
       const [a, b, w] = await Promise.all([readTg(), readSrv(), cs() && pfx() ? call('getItems', [pfx() + 'wipe']) : null]);
       const since = Math.max(wipedAt(), +((w || {})[pfx() + 'wipe']) || 0);
       if (since && (Store.d.ts || 0) < since) { Store.d = Store.defaults(); Store.d.ts = since; } // сброс сделан на другом устройстве
-      const { best, car } = choose(Store.d, [a, b].filter((x) => x && (x.ts || 0) >= since), again0 ? Store.d.ts : Store.loadedTs); again0 = 1;
+      const pick = choose(Store.d, [a, b].filter((x) => x && (x.ts || 0) >= since), again0 ? Store.d.ts : Store.loadedTs, again0 || Store.wasNew || !Season.on() ? Store.d.szn : 0), { car } = pick; again0 = 1;
+      // копия прошлого сезона: переводим; если этот телефон уже в новом сезоне — состав и обучение остаются его
+      const best = Season.on() && pick.best && pick.best.szn !== Season.N ? { ...Season.move(pick.best, true), ...(Store.wasNew ? Object.fromEntries(['ob', ...Season.DROP].filter((k) => Store.d[k] !== undefined).map((k) => [k, Store.d[k]])) : {}) } : pick.best;
       if (best) {
         const ts = best.ts;
         const social = Store.d.social, mine = CAR.reduce((o, k) => { o[k] = Store.d[k]; return o; }, {});

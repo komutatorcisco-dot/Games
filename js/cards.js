@@ -55,6 +55,8 @@ const Cards = (() => {
     // особые Jackson Games: только за события, из паков не выпадают
     const jgFace = typeof FACES !== 'undefined' ? FACES['Николас Джексон'] : null;
     const jg = [{ key: 'JG:nicolas-jackson', name: 'Николас Джексон', r: 84, pos: 'ФРВ', club: 'Астон Вилла', flag: '🇸🇳', nat: 'Сенегал', lg: 'АПЛ', face: jgFace, rar: 'jg', sbcOnly: true, series: 'Jackson Games', st: [82, 83, 74, 84, 44, 81] }];
+    // памятные карточки прошлого сезона (29.12): выдаёт сервер один раз тем, кто играл до нового сезона; 86 — у кого был Джексон 99
+    [['OG:jackson-82', 82], ['OG:jackson-86', 86]].forEach(([key, r]) => jg.push({ ...jg[0], key, r, series: 'Старая гвардия', retired: true, st: jg[0].st.map((v) => Math.min(99, v + r - 84)) }));
     // бронза и серебро 65–69 из полной базы FC 27 (js/data/cards-low.js): ключ 'L:<номер EA>', лицо — по номеру EA через воркер
     const have = new Set(cur.map((c) => c.name));
     const low = typeof CARDS_LOW === 'undefined' ? [] : CARDS_LOW.filter((x) => !have.has(x[1])).map(([id, name, r, pos, club, lg, nat, flag, born, st]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, flag, born, face: id, st, rar: r >= 65 ? 'silver' : 'bronze' }));
@@ -418,7 +420,7 @@ const Cards = (() => {
     }
     if (c.roadT) { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>Путь трофеев</h2><p>Награда за ${c.roadT} трофеев. Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Закрыть', cls: 'ghost' }]); return; }
     if (c.rar === 'ps' || c.rar === 'psp') { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>Карточка пропуска</h2><p>${c.rar === 'psp' ? 'Премиум-линия' : 'Бесплатная линия'} пропуска, уровень ${c.passLv}. Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Закрыть', cls: 'ghost' }]); return; }
-    if (c.rar === 'jg') { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>Особая карточка</h2><p>Награда события Jackson Games. Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Понятно', cls: 'ghost' }]); return; }
+    if (c.rar === 'jg') { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>Особая карточка</h2><p>${c.key.startsWith('OG:') ? 'Памятная карточка прошлого сезона.' : 'Награда события Jackson Games.'} Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Понятно', cls: 'ghost' }]); return; }
     if (c.sbcOnly) {
       Modal.open(`<div class="cd">${html(c, { w: 180 })}<h2>${esc(c.name)} · ${c.r}</h2><p>Будущие звёзды · Барселона · левый защитник</p><p>Уникальная награда ИПК: выполни 10 составов. Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'К испытанию', onClick: () => SBC.open('fs:espart') }, { label: 'Закрыть', cls: 'ghost' }]);
       return;

@@ -259,7 +259,7 @@ const Online = (() => {
     document.body.appendChild(seekBar);
     haptic('pop');
   }
-  function watch(onPlay) { if (seekTimer) return; seekTimer = setInterval(() => seekTick(onPlay), 20000); setTimeout(() => seekTick(onPlay), 6000); }
+  function watch(onPlay) { if (seekTimer) return; seekTimer = setInterval(() => seekTick(onPlay), 60000); setTimeout(() => seekTick(onPlay), 6000); }
 
   return { open, stop, deep, startPresence, watch, seekHide, setActivity, refreshPresence, paintPresence, counts: () => onlineCounts, leaveScreen: id => { if (cur && cur.screen !== id) stop(); if (id === 'hub') setActivity('hub'); if (!['hub', 'profile', 'shop', 'rewards', 'board'].includes(id)) seekHide(); } };
 })();

@@ -12,7 +12,7 @@ const Onboard = (() => {
   const GONE = ['train', 'mom']; // игры с бегом убраны 28.12; места в списке остались, чтобы не сбить сохранённый шаг
   let el = null, waiting = null;
   const forced = /[?&]ob=1(&|$)/.test(location.search);
-  const isNew = () => { const own = (Store.d.cards && Store.d.cards.own) || {}; return !Object.keys(own).some((k) => own[k] > 0) && !((Store.d.rw && Store.d.rw.trophies) > 0); };
+  const isNew = () => { if (S().re) return true; const own = (Store.d.cards && Store.d.cards.own) || {}; return !Object.keys(own).some((k) => own[k] > 0) && !((Store.d.rw && Store.d.rw.trophies) > 0); };
 
   function layer() {
     if (el) return el;
@@ -41,7 +41,7 @@ const Onboard = (() => {
   function show() {
     if (!pre) pre = PRE.map((u) => Object.assign(new Image(), { src: u }));
     const s = S(); if (GONE.includes(STEPS[s.step])) s.step++; const step = STEPS[s.step] || 'intro', L = layer(); L.dataset.step = step;
-    if (step === 'intro') L.innerHTML = `${scene('img/story/ch4.webp', face('zid', 'l') + face('ron', 'r') + face('mba', 'c'))}<div class="ob-panel">${logo}<p>Собери команду из настоящих футболистов. Два коротких шага, и стартовый пак твой.</p><div class="ob-prize"><img src="img/packs/fp5-160.webp?v=f1" alt=""><span><strong>18 карточек</strong>в подарок за старт</span></div><button class="ob-go" data-ob="next">Начать</button></div>`;
+    if (step === 'intro') L.innerHTML = `${scene('img/story/ch4.webp', face('zid', 'l') + face('ron', 'r') + face('mba', 'c'))}<div class="ob-panel">${logo}<p>${s.re ? 'Начался новый сезон: карточки и монеты у всех с нуля. Трофеи, ник и рекорды остались. ' : ''}Собери команду из настоящих футболистов. Два коротких шага, и стартовый пак твой.</p><div class="ob-prize"><img src="img/packs/fp5-160.webp?v=f1" alt=""><span><strong>18 карточек</strong>в подарок за старт</span></div><button class="ob-go" data-ob="next">Начать</button></div>`;
     else if (step === 'quiz') { quiz(); return; }
     else if (step === 'match') L.innerHTML = card(2, 'Спаси матч', 'Осталось полчаса, мы проигрываем. В опасный момент решаешь ты.', 'На поле', { img: 'img/story/ch4.webp', face: 'ram', extra: `<div class="ob-score"><span>Джексоны</span><em>0 : 1</em><span>Гости</span><i>60'</i></div>` });
     else if (step === 'nation') nation();
@@ -93,6 +93,7 @@ const Onboard = (() => {
   let ecoTry = false; // запрос стартового пака уже ушёл (не сохраняется)
   function openPack() {
     const s = S(); if (s.packGot) return next();
+    if (typeof Eco !== 'undefined' && Eco.away && Eco.away()) return;
     // превью: стартовый пак собирает сервер (один раз на аккаунт), иначе — телефон
     if (typeof Eco !== 'undefined' && Eco.on() && !ecoTry) {
       ecoTry = true;

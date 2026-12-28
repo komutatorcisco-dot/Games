@@ -874,7 +874,7 @@ const FCM = (() => {
   // 23.11: пак коллекции — дешёвый, в основном новые для коллекции карточки (ECON.coll); превью — через сервер
   let collBusy = false;
   async function buyColl() {
-    if (collBusy) return; const P = ECON.coll;
+    if (collBusy || Eco.away()) return; const P = ECON.coll;
     if ((Store.d.coins || 0) < P.price) return toast('Недостаточно монет');
     collBusy = true;
     try {

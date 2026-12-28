@@ -58,7 +58,7 @@ function saveSpare(save, key) {
   return Math.max(0, Math.floor(Number(c.own[key]) || 0) - Math.floor(used));
 }
 // Особые карточки выдаёт только сервер — без его записи о выдаче карточку не показываем, что бы ни было в сохранении.
-const SERVER_GRANTED = /^FL:/;
+const SERVER_GRANTED = /^(FL|UL):/;
 async function verifyShowcase(db, uid, showcase, save) {
   const keys = [0, 1, 2].map((i) => { const k = Array.isArray(showcase) ? showcase[i] : null; return socialKey(k) && saveSpare(save, k) >= 1 ? k : null; });
   for (let i = 0; i < 3; i++) {
@@ -531,7 +531,11 @@ const setSetting = (db, k, v) => db.prepare('INSERT INTO settings (k, v) VALUES 
 // в самих UPDATE, следующие строки пачки срабатывают, только если первая сработала (метка op в строке).
 // =====================================================================================================
 const STAGING = false;
-const ecoOn = (env, url) => (STAGING && /^jackson-games-staging\./.test(url.hostname));
+const betaOn = (env, url) => (STAGING && /^jackson-games-staging\./.test(url.hostname)); // закрытый бета-тест — только проверочный сервер
+// 29.12: новый сезон в основной игре — монеты и карточки хранит рабочий сервер (по слову пользователя). ECO_LIVE = false — выключить.
+const ECO_LIVE = true;
+const ecoOn = (env, url) => betaOn(env, url) || (ECO_LIVE && !STAGING && /^jackson-games\./.test(url.hostname));
+const LIVE = ECO_LIVE && !STAGING;
 // ECON:BEGIN
 const ECON = {
   v: 1,
@@ -638,17 +642,17 @@ async function ecoSchema(db) {
   if (ecoReady) return;
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS eco_wallet (uid INTEGER PRIMARY KEY, coins INTEGER NOT NULL DEFAULT 0, jp INTEGER NOT NULL DEFAULT 0, op TEXT, ts INTEGER NOT NULL DEFAULT 0, bot INTEGER NOT NULL DEFAULT 0, CHECK (coins >= 0), CHECK (jp >= 0))'),
-    db.prepare('CREATE TABLE IF NOT EXISTS eco_cards (uid INTEGER NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, lk INTEGER NOT NULL DEFAULT 0, op TEXT, PRIMARY KEY (uid, key), CHECK (n >= 0), CHECK (lk >= 0 AND lk <= n))'),
-    db.prepare('CREATE TABLE IF NOT EXISTS eco_ops (uid INTEGER NOT NULL, op TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, op))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS eco_cards (uid INTEGER NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, lk INTEGER NOT NULL DEFAULT 0, op TEXT, PRIMARY KEY (uid, key), CHECK (n >= 0), CHECK (lk >= 0 AND lk <= n)) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS eco_ops (uid INTEGER NOT NULL, op TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, op)) WITHOUT ROWID'),
     db.prepare('CREATE TABLE IF NOT EXISTS eco_led (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL, ts INTEGER NOT NULL, kind TEXT NOT NULL, src TEXT, coins INTEGER NOT NULL DEFAULT 0, card TEXT, ref TEXT, bot INTEGER NOT NULL DEFAULT 0)'),
     db.prepare('CREATE INDEX IF NOT EXISTS eco_led_uid ON eco_led (uid, id)'),
     // лаймовые очки и прокачка карточек (5.11)
     db.prepare('CREATE TABLE IF NOT EXISTS eco_lime (uid INTEGER PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, op TEXT)'),
-    db.prepare('CREATE TABLE IF NOT EXISTS eco_up (uid INTEGER NOT NULL, key TEXT NOT NULL, up INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uid, key))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS eco_up (uid INTEGER NOT NULL, key TEXT NOT NULL, up INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uid, key)) WITHOUT ROWID'),
     // истории операций больше нет (5.11): строка сразу удаляется, остаётся только отметка о стартовых монетах (по ней их не дают дважды)
     db.prepare("CREATE TRIGGER IF NOT EXISTS eco_led_off AFTER INSERT ON eco_led WHEN NOT (NEW.kind = 'earn' AND NEW.src = 'start') BEGIN DELETE FROM eco_led WHERE id = NEW.id; END"),
-    db.prepare('CREATE TABLE IF NOT EXISTS eco_daily (uid INTEGER NOT NULL, day TEXT NOT NULL, src TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uid, day, src))'),
-    db.prepare('CREATE TABLE IF NOT EXISTS eco_once (uid INTEGER NOT NULL, k TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, k))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS eco_daily (uid INTEGER NOT NULL, day TEXT NOT NULL, src TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uid, day, src)) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS eco_once (uid INTEGER NOT NULL, k TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, k)) WITHOUT ROWID'),
     db.prepare('CREATE TABLE IF NOT EXISTS eco_cat (key TEXT PRIMARY KEY, name TEXT NOT NULL, r INTEGER NOT NULL, rar TEXT NOT NULL, pos TEXT, club TEXT, nat TEXT, dr INTEGER NOT NULL DEFAULT 1)'),
     db.prepare('CREATE TABLE IF NOT EXISTS mk_lots (id INTEGER PRIMARY KEY AUTOINCREMENT, seller INTEGER NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL, r INTEGER NOT NULL, rar TEXT NOT NULL, pos TEXT, club TEXT, nat TEXT, start INTEGER NOT NULL, bin INTEGER NOT NULL, bid INTEGER NOT NULL DEFAULT 0, bidder INTEGER, pbid INTEGER NOT NULL DEFAULT 0, pbidder INTEGER, ends INTEGER NOT NULL, status TEXT NOT NULL DEFAULT \'open\', price INTEGER NOT NULL DEFAULT 0, buyer INTEGER, op TEXT, ts INTEGER NOT NULL, bot INTEGER NOT NULL DEFAULT 0)'),
     db.prepare('CREATE INDEX IF NOT EXISTS mk_open ON mk_lots (status, ends)'),
@@ -666,7 +670,7 @@ async function ecoSchema(db) {
     db.prepare('CREATE INDEX IF NOT EXISTS wipe_backup_uid ON wipe_backup (uid, ts)'),
   ]);
   // карточки пропуска и пути трофеев (5.11, как PASS_CARDS и ROAD_CARDS в js/cards.js): в каталоге всегда, из паков не выпадают (dr = 0)
-  await db.batch(PASS_CAT.map((c) => db.prepare('INSERT INTO eco_cat (key, name, r, rar, pos, club, nat, dr) VALUES (?, ?, ?, ?, ?, ?, ?, 0) ON CONFLICT(key) DO UPDATE SET name = excluded.name, r = excluded.r, rar = excluded.rar, pos = excluded.pos, club = excluded.club, nat = excluded.nat, dr = 0').bind(...c)));
+  if (!LIVE) await db.batch(PASS_CAT.map((c) => db.prepare('INSERT INTO eco_cat (key, name, r, rar, pos, club, nat, dr) VALUES (?, ?, ?, ?, ?, ?, ?, 0) ON CONFLICT(key) DO UPDATE SET name = excluded.name, r = excluded.r, rar = excluded.rar, pos = excluded.pos, club = excluded.club, nat = excluded.nat, dr = 0').bind(...c)));
   // один раз: стереть накопленную историю (оставить отметки о стартовых монетах)
   if (!(await db.prepare("SELECT v FROM settings WHERE k = 'migration:eco-led-off'").first())) await db.batch([
     db.prepare("DELETE FROM eco_led WHERE NOT (kind = 'earn' AND src = 'start')"),
@@ -674,15 +678,57 @@ async function ecoSchema(db) {
   ]);
   ecoReady = true;
 }
+// историю операций не храним (триггер eco_led_off сразу стирал строку) — не пишем её вовсе: у бесплатной базы дневной предел записей
+const noLed = { led: true, bind() { return this; }, run: async () => ({ meta: { changes: 0 } }) };
+const leanDb = (db) => ({
+  prepare: (q) => (/^\s*INSERT INTO eco_led\b/.test(q) && !q.includes("'start'") ? noLed : db.prepare(q)),
+  async batch(L) { const real = L.filter((x) => !x.led), got = real.length ? await db.batch(real) : []; let i = 0; return L.map((x) => (x.led ? { meta: { changes: 0 } } : got[i++])); },
+});
+// момент запуска нового сезона: первый вход на новый сервер, пишется один раз
+let launchMem = 0;
+async function launchTs(db, now = Date.now()) {
+  if (launchMem) return launchMem;
+  const v = Number(await getSetting(db, 'launch:ts')); if (v) return (launchMem = v);
+  await db.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('launch:ts', ?)").bind(String(now)).run();
+  return (launchMem = Number(await getSetting(db, 'launch:ts')) || now);
+}
+// подарок тем, кто играл до нового сезона: монеты и памятная карточка, один раз на аккаунт. У кого был Джексон 99 — карточка сильнее
+const OLD_GIFT = { coins: 20000, card: 'OG:jackson-82', best: 'OG:jackson-86' };
+async function seasonGift(db, uid) {
+  if (!LIVE || (await db.prepare("SELECT 1 FROM eco_once WHERE uid = ? AND k = 'season1'").bind(uid).first())) return null;
+  const now = Date.now(), launch = await launchTs(db, now), was = await db.prepare(`SELECT s.first, COALESCE(u.trophies, 0) AS tro, (SELECT 1 FROM saves WHERE id = ?1) AS sv,
+    (SELECT 1 FROM legend_claims WHERE uid = ?1 AND card = 'UL:nicolas-jackson') AS ul FROM seen s LEFT JOIN ustats u ON u.id = s.id WHERE s.id = ?1`).bind(uid).first();
+  const old = !!was && was.first < launch && (was.tro > 0 || !!was.sv), key = was && was.ul ? OLD_GIFT.best : OLD_GIFT.card;
+  await ecoWallet(db, uid);
+  try {
+    await db.batch([
+      db.prepare("INSERT INTO eco_once (uid, k, ts) VALUES (?, 'season1', ?)").bind(uid, now),
+      ...(old ? [db.prepare('UPDATE eco_wallet SET coins = coins + ? WHERE uid = ?').bind(OLD_GIFT.coins, uid),
+        db.prepare('INSERT INTO eco_cards (uid, key, n, lk) VALUES (?, ?, 1, 1) ON CONFLICT(uid, key) DO UPDATE SET n = n + 1, lk = lk + 1').bind(uid, key)] : []),
+    ]);
+  } catch (e) { return null; } // второй запрос в ту же секунду
+  return old ? { coins: OLD_GIFT.coins, key } : null;
+}
 const ecoDay = (t = Date.now()) => new Date(t + 3 * 3600e3).toISOString().slice(0, 10); // день по Москве, как в игре
 const ecoOp = (op) => (typeof op === 'string' && /^[A-Za-z0-9_.:-]{6,64}$/.test(op) ? op : null);
 const BOT_UID = (i) => -1000 - i; // боты — отрицательные номера; в истории bot = 1
 
 // каталог карточек (ключ → рейтинг, редкость…) в памяти: читаем раз в 10 минут
 let ecoCatMem = null;
+// Рабочий сервер берёт каталог файлом с сайта игры (js/data/catalog.json, собирает tools/catalog.js): база не тратит чтения, и подменить его некому
+async function liveCat() {
+  try {
+    const r = await fetch(`${ORIGIN}/Games/js/data/catalog.json`, { cf: { cacheTtl: 600, cacheEverything: true } }); if (!r.ok) return [];
+    const C = await r.json(), K = String(C.k || '').split('\n'), at = (s, i) => s.charCodeAt(i) - 48; let names = null;
+    if (!(C.c > 0) || K.length !== C.c || ['r', 'rar', 'pos', 'nat', 'd'].some((x) => C[x].length !== C.c)) return [];
+    class Card { constructor(i) { this.i = i; this.key = K[i]; this.r = at(C.r, i); this.rar = C.R[at(C.rar, i)]; this.pos = C.P[at(C.pos, i)]; this.nat = C.N[at(C.nat, i)]; this.dr = at(C.d, i); this.club = ''; } get name() { return (names = names || C.n.split('\n'))[this.i]; } }
+    return K.map((_, i) => new Card(i));
+  } catch (e) { return []; }
+}
 async function ecoCat(db) {
   if (ecoCatMem && Date.now() - ecoCatMem.at < 600000) return ecoCatMem;
-  const rows = (await db.prepare('SELECT key, name, r, rar, pos, club, nat, dr FROM eco_cat').all()).results;
+  const rows = LIVE ? await liveCat() : (await db.prepare('SELECT key, name, r, rar, pos, club, nat, dr FROM eco_cat').all()).results;
+  if (!rows.length && ecoCatMem) { ecoCatMem.at = Date.now() - 540000; return ecoCatMem; } // сайт не ответил — работаем по прежнему списку
   const by = new Map(), drop = {};
   for (const c of rows) { by.set(c.key, c); if (c.dr) (drop[c.rar] = drop[c.rar] || []).push(c); }
   const min = {}; for (const k in drop) min[k] = Math.min(...drop[k].map((c) => c.r));
@@ -895,7 +941,9 @@ async function ecoPack(db, uid, body) {
 async function ecoBuy(db, uid, body, admin) {
   const item = String(body.item || ''), n = String(body.n || ''), X = Object.prototype.hasOwnProperty.call(ECON.shop, item) ? ECON.shop[item] : null, now = Date.now();
   if (!X || !/^(adm)?\d{1,17}$/.test(n)) return { ok: false, error: 'bad purchase' };
-  if (n.startsWith('adm') ? !admin : !(await db.prepare('SELECT 1 FROM purchases WHERE id = ? AND item = ? AND season = ?').bind(uid, item, Number(n)).first())) return { ok: false, error: 'not paid' };
+  let paid = null;
+  if (n.startsWith('adm') ? !admin : !(paid = await db.prepare('SELECT ts FROM purchases WHERE id = ? AND item = ? AND season = ?').bind(uid, item, Number(n)).first())) return { ok: false, error: 'not paid' };
+  if (LIVE && paid && paid.ts < (await launchTs(db))) return { ok: false, dup: true, error: 'old season' }; // куплено и открыто в прошлом сезоне
   const P = X.pack ? ECON.packs.find((x) => x.id === X.pack) : null, cat = P ? await ecoCat(db) : null; if (P && !cat.n) return { ok: false, error: 'no catalog' };
   const cards = P ? Array.from({ length: X.n }, () => ecoRoll(cat, P)).flat() : [];
   await ecoWallet(db, uid);
@@ -1298,19 +1346,21 @@ async function musAdmin(db, act, body) {
   return { ok: false, error: 'act' };
 }
 
+const STAGE_ACTS = ['a_claim', 'wipe', 'wipe_check', 'a_catalog', 'a_wipe']; // только проверочный сервер
 async function eco(env, user, body) {
-  const db = env.DB, uid = user.id, act = String(body.act || '');
-  await schema(db); await ecoSchema(db);
+  const db = leanDb(env.DB), uid = user.id, act = String(body.act || '');
+  if (LIVE && STAGE_ACTS.includes(act)) return { ok: false, error: 'forbidden' };
+  await schema(env.DB); await ecoSchema(env.DB);
   const admin = async () => isAdminId(env, uid);
   if (act.startsWith('mus_')) return (await admin()) ? musAdmin(db, act, body) : { ok: false, error: 'forbidden' };
   // рынок выключен: новых лотов, ставок и покупок нет, боты стоят; выставленное раньше доходит до конца само (карточка возвращается
   // продавцу или уходит победителю торгов), свой лот без ставок можно снять
   if (!ECON.market.on) {
     if (/^m_(list|bid|buy|search|fav)$/.test(act)) return { ok: false, error: 'market off' };
-    if (act === 'state' || act === 'm_mine') await mkSettle(db);
+    if (!LIVE && (act === 'state' || act === 'm_mine')) await mkSettle(db); // на рабочем сервере рынка не было — закрывать нечего
   } else if (/^m_/.test(act)) { await mkSettle(db); await mkBots(db).catch(() => 0); }
   switch (act) {
-    case 'state': { const ids = await adminIds(env); return { ok: true, cfg: { v: ECON.v }, catalog: Math.max(0, (await ecoCat(db)).n - PASS_CAT.length), catv: await ecoSetting(db, 'catv', ''), admin: ids.includes(Number(uid)), noAdmin: !ids.length, refgift: await refGiftReady(db, uid), ...(await ecoState(db, uid)) }; }
+    case 'state': { const ids = await adminIds(env), gift = await seasonGift(db, uid); return { ok: true, cfg: { v: ECON.v }, live: LIVE, gift, catalog: LIVE ? 1 : Math.max(0, (await ecoCat(db)).n - PASS_CAT.length), catv: LIVE ? '' : await ecoSetting(db, 'catv', ''), admin: ids.includes(Number(uid)), noAdmin: !ids.length, refgift: await refGiftReady(db, uid), ...(await ecoState(db, uid)) }; }
     // ---- админка проверочного сервера (5.11): /eco работает только на staging ----
     case 'a_claim': { // первый, кто нажмёт, пока админов нет, становится админом (рабочий сервер сюда не ходит — там /eco выключен)
       const ids = await adminIds(env); if (ids.length) return { ok: false, error: 'admin exists', admin: ids.includes(Number(uid)) };
@@ -1480,11 +1530,10 @@ async function hello(env, user, body) {
   const pass = (await db.prepare("SELECT season FROM purchases WHERE id = ? AND item = 'pass'").bind(user.id).all()).results.map((r) => r.season);
   // Пропуск из старой игры (5.11): кто купил премиум до запуска новой версии, получает премиум сезона запуска.
   // Момент запуска — первый /hello нового сервера (settings 'launch:ts', пишется один раз). Сезоны — как в js/rewards.js.
-  await db.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('launch:ts', ?)").bind(String(now)).run();
-  const launch = Number(await getSetting(db, 'launch:ts')) || now;
+  const launch = await launchTs(db, now);
   if (await db.prepare("SELECT 1 AS ok FROM purchases WHERE id = ? AND item = 'pass' AND ts < ?").bind(user.id, launch).first()) { const sn = passSeason(launch); if (!pass.includes(sn)) pass.push(sn); }
   // покупки в магазине: клиент сам выдаёт те, что ещё не выдал (номер покупки n)
-  const shop = (await db.prepare("SELECT item, season AS n FROM purchases WHERE id = ? AND item != 'pass' ORDER BY ts DESC LIMIT 60").bind(user.id).all()).results;
+  const shop = (await db.prepare("SELECT item, season AS n FROM purchases WHERE id = ?1 AND item != 'pass' AND (item LIKE 'skin:%' OR ts >= ?2) ORDER BY ts DESC LIMIT 60").bind(user.id, LIVE ? launch : 0).all()).results; // паки и монеты прошлого сезона уже открыты
   if (typeof body.remind === 'boolean') await db.prepare('INSERT INTO prefs (id, remind) VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET remind = ?2').bind(user.id, body.remind ? 1 : 0).run();
   // приз за кубок драфта прошлой недели
   const prev = weekKey(now - 7 * 864e5), cupWin = Number(await getSetting(db, 'cupwin:' + prev)) === user.id ? prev : null;
@@ -1535,8 +1584,10 @@ async function saveData(env, user, body) {
   const tro = Math.max(0, Math.min(15000, Math.floor(Number(d && d.rw && d.rw.trophies) || 0))), ts = Math.floor(Number(d && d.ts) || Date.now());
   if (d.rw) d.rw.trophies = tro;
   const safeData = JSON.stringify(d);
-  const old = await db.prepare('SELECT ts, tro FROM saves WHERE id = ?').bind(user.id).first();
+  const old = await db.prepare("SELECT ts, tro, instr(data, '\"szn\":1') > 0 AS szn FROM saves WHERE id = ?").bind(user.id).first();
   if (old && (tro < old.tro || (tro === old.tro && ts < old.ts))) return { ok: true, kept: true, ts: old.ts, tro: old.tro };
+  // первое сохранение нового сезона: прежнее целиком откладываем в saves_old (один раз), чтобы прогресс прошлого сезона можно было вернуть
+  if (old && !old.szn && d.szn === 1) { await db.prepare('CREATE TABLE IF NOT EXISTS saves_old (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, tro INTEGER NOT NULL, data TEXT NOT NULL)').run(); await db.prepare('INSERT OR IGNORE INTO saves_old (id, ts, tro, data) SELECT id, ts, tro, data FROM saves WHERE id = ?').bind(user.id).run(); }
   await db.prepare('INSERT INTO saves (id, ts, tro, data) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id) DO UPDATE SET ts = ?2, tro = ?3, data = ?4').bind(user.id, ts, tro, safeData).run();
   await reverifyOnSave(env, user.id, d);
   return { ok: true, ts, tro };
@@ -2256,6 +2307,7 @@ async function divOnline(env, user, body) {
 }
 
 async function legends(env, user, body) {
+  if (body && body.act === 'ult') return ultimate(env, user, body);
   // Испытание открыто всем (запуск 13.10.2026). FL_ENABLED: не задана или «1» — всем; «0»/«off» — выключено (кроме FL_TESTERS);
   // «admins» — только админам игры. FL_TESTERS — список Telegram ID через запятую, им открыто всегда.
   const mode = String(env.FL_ENABLED ?? '').trim(), testers = String(env.FL_TESTERS || '').split(/[\s,]+/).filter(Boolean).map(Number);
@@ -2281,6 +2333,23 @@ async function legends(env, user, body) {
     return { ok: true, granted: !!r.meta.changes, already: !r.meta.changes, ...st, claimed: true };
   }
   return { ok: true, ...(await flStatus(db, uid, start)) };
+}
+
+// ---------- «Ультимейт» (5.11): Николас Джексон 99 за ИПК и задание ----------
+// Составы сдаются и победы считаются на устройстве; сервер проверяет трофеи по своей таблице ustats и один раз отмечает выдачу
+// в legend_claims (по этой отметке в новой версии игры игрок получит Джексона 86 «OLD»).
+const UL = { card: 'UL:nicolas-jackson', tro: 8000, wins: 25 };
+async function ultimate(env, user, body) {
+  const db = env.DB, uid = user.id;
+  await schema(db);
+  const got = await db.prepare('SELECT 1 AS ok FROM legend_claims WHERE uid = ? AND card = ?').bind(uid, UL.card).first();
+  if (!body.claim) return { ok: true, card: UL.card, claimed: !!got };
+  if (got) return { ok: true, card: UL.card, claimed: true, already: true };
+  if ((Number(body.wins) || 0) < UL.wins) return { ok: false, error: `Нужно ${UL.wins} побед` };
+  const t = await db.prepare('SELECT trophies FROM ustats WHERE id = ?').bind(uid).first(), tro = t ? t.trophies : 0;
+  if (tro < UL.tro) return { ok: false, error: `На сервере у тебя ${tro} трофеев из ${UL.tro}. Сыграй ещё игру — счёт обновится` };
+  await db.prepare('INSERT OR IGNORE INTO legend_claims (uid, card, created) VALUES (?, ?, ?)').bind(uid, UL.card, Date.now()).run();
+  return { ok: true, card: UL.card, claimed: true, granted: true };
 }
 
 // ---------- онлайн: подбор случайного соперника для дуэли ----------
@@ -2494,7 +2563,7 @@ async function route(request, env) {
   // экономика, рынок и история — только проверочный сервер (см. STAGING)
   if (/^\/music\/(list|part)$/.test(url.pathname) && request.method === 'GET') return ecoOn(env, url) ? musGet(env, url) : json({ ok: false, error: 'off' }, 404);
   if (url.pathname === '/beta' && request.method === 'POST') { // закрытый бета-тест — только проверочный сервер
-    if (!ecoOn(env, url) || !env.DB) return json({ ok: false, error: 'off' });
+    if (!betaOn(env, url) || !env.DB) return json({ ok: false, error: 'off' });
     let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'bad json' }, 400); }
     if (body.act === 'one') return json(await betaOne(env, body)); // ссылка для браузера: Telegram там нет
     const user = await verifyInit(body.initData, botToken(env));
@@ -2510,7 +2579,7 @@ async function route(request, env) {
     if (!user) return json({ ok: false, error: 'unauthorized' }, 401);
     return json(await eco(env, user, body));
   }
-  if (['/score', '/top', '/hello', '/event', '/report', '/admin/stats', '/club', '/mm', '/presence', '/tour', '/save', '/load', '/legend', '/room', '/social', '/ref', '/div', '/league'].includes(url.pathname) && request.method === 'POST') {
+  if (['/score', '/top', '/hello', '/event', '/report', '/admin/stats', '/club', '/mm', '/presence', '/tour', '/save', '/load', '/legend', '/room', '/social', '/ref', '/div', '/league', '/admin/tro'].includes(url.pathname) && request.method === 'POST') {
     if (!env.DB) return json({ ok: false, error: 'no database' }, 500);
     let body;
     try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'bad json' }, 400); }
@@ -2532,6 +2601,14 @@ async function route(request, env) {
     if (url.pathname === '/social') return json(await social(env, user, body));
     if (url.pathname === '/save') return json(await saveData(env, user, body));
     if (url.pathname === '/load') return json(await loadData(env, user));
+    // админ ставит себе трофеи из «Админки» (только себе, 0…15 000); телефон берёт значение из ответа
+    if (url.pathname === '/admin/tro') {
+      if (!(await isAdminId(env, user.id))) return json({ ok: false, error: 'forbidden' }, 403);
+      const tro = Math.max(0, Math.min(15000, Math.floor(Number(body.tro) || 0)));
+      await schema(env.DB);
+      await env.DB.prepare('INSERT INTO ustats (id, trophies, updated) VALUES (?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET trophies = ?2, updated = ?3').bind(user.id, tro, Date.now()).run();
+      return json({ ok: true, tro });
+    }
     if (url.pathname === '/admin/stats') {
       if (!(await isAdminId(env, user.id))) return json({ ok: false, error: 'forbidden' }, 403);
       return json({ ok: true, ...(await stats(env)) });

@@ -1,10 +1,10 @@
 // Серверная экономика на превью (29.10): монеты и карточки хранит проверочный сервер (/eco), игра — их копия.
-// На рабочей версии (не CONFIG.stage) модуль ничего не меняет — экономика прежняя, на телефоне.
+// 29.12: в основной игре экономика тоже на сервере (CONFIG.eco), рабочий сервер — свой.
 // Здесь же экраны «Рынок» (поиск, лот, ставка, «купить сразу», мои лоты, ставки, избранное) и «История».
 'use strict';
 
 const Eco = (() => {
-  const stage = () => typeof CONFIG !== 'undefined' && !!CONFIG.stage;
+  const stage = () => typeof CONFIG !== 'undefined' && !!(CONFIG.stage || CONFIG.eco); // серверная экономика включена (тестовая версия и, с 29.12, основная)
   let srv = false, busy = 0;           // srv — сервер ответил и экономика на нём
   const opid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   // транспорт: в Telegram — подписанный запрос; тест может подменить Eco.transport
@@ -33,16 +33,19 @@ const Eco = (() => {
   async function sync() {
     const r = await post('state');
     if (!r || !r.ok) { srv = false; return false; }
-    srv = true; apply(r); if (typeof StarShop !== 'undefined') StarShop.flush();
+    srv = true; apply(r); if (r.gift && typeof Season !== 'undefined') Season.gift(r.gift); if (typeof StarShop !== 'undefined') StarShop.flush();
     if (r.refgift && typeof Refs !== 'undefined') Refs.welcome();
     if ((Store.d.admin || !r.catalog) && typeof Cards !== 'undefined') uploadCatalog(r).catch(() => {}); // пустой каталог может залить любой (первый вход)
     if (typeof App !== 'undefined') App.refresh();
     if (typeof FCM !== 'undefined' && FCM.refresh) FCM.refresh();
     return true;
   }
+  // в Telegram монеты и карточки только на сервере: нет ответа — ничего не продаём и не выдаём из телефона, пробуем связаться ещё раз
+  function away() { if (srv || !stage() || typeof Board === 'undefined' || !Board.ready()) return false; toast('Нет связи с сервером. Попробуй ещё раз'); sync(); return true; }
   // каталог карточек на сервер (только админ, когда в игре поменялась база)
   const CATV = () => { const A = Cards.all(); return A.length + ':' + A.reduce((h, c) => (h * 31 + c.r + c.key.length) >>> 0, 7); };
   async function uploadCatalog(st) {
+    if (st.live) return; // рабочий сервер берёт каталог файлом с сайта (js/data/catalog.json)
     const v = CATV(); if (st.catv === v && st.catalog > 0) return;
     const rows = Cards.all().map((c) => [c.key, c.name, c.r, c.rar, c.pos || '', c.club || '', c.nat || '', c.retired || c.sbcOnly || ['jg', 'future', 'forgotten'].includes(c.rar) ? 0 : 1]);
     for (let i = 0; i < rows.length; i += 550) await post('a_catalog', { rows: rows.slice(i, i + 550), done: i + 550 >= rows.length, ver: v });
@@ -90,7 +93,7 @@ const Eco = (() => {
     // в сезоне 1 легенды и «Джексон» из паков не выпадают — их слоты дают золото; описание без обещаний легенд
     if (typeof StarShop !== 'undefined') { const SUB = { legend: '15 карт · минимум 4 золотых', jack: '30 карт · минимум 9 золотых' }; StarShop.ITEMS.forEach((x) => { if (SUB[x.id]) x.sub = SUB[x.id]; }); }
   }
-  return { stage, on: () => srv, sync, post, apply, earn, spend, grant, pack, starter, quick, hook, opid, fmt, K, src: '', get busy() { return busy; }, set transport(f) { transport = f; } };
+  return { stage, away, on: () => srv, sync, post, apply, earn, spend, grant, pack, starter, quick, hook, opid, fmt, K, src: '', get busy() { return busy; }, set transport(f) { transport = f; } };
 })();
 
 // =========================== Рынок ===========================

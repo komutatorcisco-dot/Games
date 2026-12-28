@@ -3,7 +3,7 @@
 'use strict';
 
 const StarShop = (() => {
-  // новая экономика (проверочный сервер) — из ECON.shop, прежняя — 7000 (по слову пользователя, 25.12)
+  // новая экономика — из ECON.shop, прежняя — 7000 (по слову пользователя, 25.12)
   let COINS = 7000;
   const setCoins = (n) => { COINS = n; ITEMS.find((x) => x.id === 'coins').name = `${n / 1000} 000 монет`; }; // зовёт Eco.hook
   const ITEMS = [
@@ -44,6 +44,7 @@ const StarShop = (() => {
   // покупка за монеты без второго окна (новый магазин сам показывает состав и цену перед кнопкой)
   function buyCoinsNow(id) {
     const x = COIN_PACKS.find(x => x.id === id); if (!x) return false;
+    if (typeof Eco !== 'undefined' && Eco.away && Eco.away()) return false;
     if (Store.d.coins < x.coins) { toast('Недостаточно монет'); return false; }
     // превью: пак покупается на сервере, карточки выбирает сервер (несколько паков — по одному запросу)
     if (typeof Eco !== 'undefined' && Eco.on()) {

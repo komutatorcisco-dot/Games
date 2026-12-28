@@ -20,8 +20,8 @@ const db = {
 const ctx = { console, Date, Math, JSON, setTimeout, crypto: require('node:crypto').webcrypto, TextEncoder, URL, Response, Request, fetch: () => { throw Error('net'); } };
 vm.createContext(ctx);
 require('node:child_process').execFileSync('node', ['tools/sync-econ.js', '--check'], { stdio: 'inherit' }); // одна настройка экономики у сервера и игры
-const src = fs.readFileSync('server/worker.js', 'utf8');
-assert.match(src, /^const STAGING = false;$/m, 'в репозитории STAGING = false (рабочий сервер без экономики)');
+const src0 = fs.readFileSync('server/worker.js', 'utf8'), src = src0.replace('const STAGING = false;', 'const STAGING = true;'); // проверяем режим проверочного сервера; основной — tests/season-move.test.js
+assert.match(src0, /^const STAGING = false;$/m, 'в репозитории STAGING = false');
 vm.runInContext(src.replace(/^export \{[^}]+\};/gm, '').replace('export default {', 'const worker = {').replace(/^export /gm, '')
   + '\nglobalThis.T = { schema, ecoSchema, eco, ECON, Price, mkSettle, mkBots, ecoOn, setSetting };', ctx);
 const { T } = ctx;
@@ -33,7 +33,7 @@ const cards = (uid, key) => (sql.prepare('SELECT n FROM eco_cards WHERE uid = ? 
 const total = () => sql.prepare('SELECT SUM(coins) AS s FROM eco_wallet').get().s + sql.prepare("SELECT COALESCE(SUM(bid), 0) AS s FROM mk_lots WHERE status = 'open'").get().s;
 
 (async () => {
-  assert.equal(T.ecoOn({}, new URL('https://jackson-games.komutatorcisco.workers.dev/eco')), false, 'рабочий сервер: /eco выключен');
+  assert.equal(T.ecoOn({}, new URL('https://jackson-games.komutatorcisco.workers.dev/eco')), false, 'код проверочного сервера на рабочем адресе не включается');
   await T.schema(db); await T.ecoSchema(db);
   // выключатель торговли: выставить, поставить и купить нельзя, остальное работает
   assert.equal(T.ECON.market.on, false, 'торговля между игроками сейчас выключена');
