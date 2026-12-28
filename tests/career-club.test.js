@@ -62,3 +62,11 @@ console.log('career: отступные ok');
   let ok = 0, no = 0; for (const c of ['Динамо Киев', 'Реал Мадрид', 'Черноморец']) for (let g = 0; g < 4; g++) { const z = E.create(c); z.seed = 70 + g; E.camp(z); E.spFree(z).forEach((k) => E.spSign(z, k, E.spOffers(z, k)[0].b)); assert.strictEqual(z.tz.length, 2); while (E.next(z)) { E.fast(z); z.ev = null; z.pv = null; assert.ok(z.tz.length <= 2 && z.tz.every((x) => x.m > 0 && x.x < x.n)); z.last.tz.forEach((x) => (x.ok ? ok++ : no++)); } assert.ok(!z.gx || z.gx.it.length <= 14); }
   assert.ok(ok / (ok + no) > 0.35 && ok / (ok + no) < 0.85, `${ok} из ${ok + no}`); console.log('career: экипировка и задания ok', ok, 'из', ok + no);
 }
+// деньги рынка: звезду есть кому купить, а подписчики приносят доход
+{
+  const s = E.create('Эвертон'), p = s.sq.find((q) => q.p === 'FW'), was = E.fanK(s); assert.ok(was > 0.8 && was < 1.2, `на старте доход обычный: ${was}`);
+  Object.assign(p, { r: 94, pt: 95, y: 2001, c: s.season + 3, gm: 30, g: 25, a: 10, rs: 237, h: 80 }); const v = E.valM(s, p);
+  assert.ok(v < 260000, `цена не выше рекордов рынка: ${v}`); /* в тестовом мире нет грандов, поэтому покупателей проверяем на лучшем игроке их уровня */ Object.assign(p, { r: 70, pt: 71, gm: 0, g: 0, a: 0, rs: 0 }); delete p.vf; assert.ok(E.payers(s, p).length >= 1, 'сильного игрока кто-то потянет'); E.payers(s, p).forEach((c) => assert.ok(E.purse(s, c) >= E.valM(s, p) * 0.6));
+  s.cups.push(['lch', s.season, s.club], ['ch', s.season, s.club]); assert.ok(E.fanK(s) > was, 'титулы приводят подписчиков'); const L = E.shirts(s); assert.ok(L[0][1] >= L[1][1] && L[0][1] > 0);
+  const z = E.create('Реал Мадрид'); assert.ok(E.next(z)); E.fast(z); assert.ok(z.last.L.some((x) => x[0] === 'Футболки' && x[1] > 0)); assert.ok(z.tf.some((x) => x[3] > Math.max(...E.W.A.map((c) => E.W.C.get(c).w)) * 0.05), 'богатые клубы тратят');
+}

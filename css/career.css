@@ -1127,3 +1127,4 @@ body[data-scr] .ck.m11.m11 { display: grid; z-index: 950; } body.m11-on { overfl
 .ck-m, .ck-sh { overflow-anchor: none; }
 .ck .ck-oz9 .rc28 { padding: 4px 2px 8px; border-bottom: 1px solid rgba(255,255,255,.08); } .rc28 strong { font-size: 30px; } .ck-oz9 .rc28 em { font-size: 14.5px; font-weight: 500; color: #d5dbeb; }
 .ck .ck-oz9 .rc28 { display: grid; justify-items: center; gap: 3px; text-align: center; } .ck .ck-oz9 .rc28 button { background: rgba(255,255,255,.1); box-shadow: none; }
+.fn27 { display: grid; justify-items: center; gap: 6px; padding: 2px 10px 8px; text-align: center; } .fn27 strong { font: 800 38px/1 var(--fd); } .fn27 small { font-size: 14.5px; color: #c3cde6; } .ic28 { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: rgba(225,190,98,.16); color: #e1be62; } .ic28 svg { width: 22px; height: 22px; }
