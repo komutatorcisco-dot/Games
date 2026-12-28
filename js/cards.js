@@ -54,9 +54,9 @@ const Cards = (() => {
     [...legs, ...jack, ...future, ...forgotten].forEach((c) => { c.retired = true; });
     // особые Jackson Games: только за события, из паков не выпадают
     const jgFace = typeof FACES !== 'undefined' ? FACES['Николас Джексон'] : null;
-    const jg = [{ key: 'JG:nicolas-jackson', name: 'Николас Джексон', r: 84, pos: 'ФРВ', club: 'Астон Вилла', flag: '🇸🇳', nat: 'Сенегал', lg: 'АПЛ', face: jgFace, rar: 'jg', sbcOnly: true, series: 'Jackson Games', st: [82, 83, 74, 84, 44, 81] }];
+    const jg = [{ key: 'JG:nicolas-jackson', name: 'Николас Джексон', r: 84, pos: 'ФРВ', club: 'Астон Вилла', flag: '🇸🇳', nat: 'Сенегал', lg: 'АПЛ', face: jgFace, faceUrl: 'img/story/jac.webp', rar: 'jg', sbcOnly: true, series: 'Jackson Games', st: [82, 83, 74, 84, 44, 81] }];
     // памятные карточки прошлого сезона (29.12): выдаёт сервер один раз тем, кто играл до нового сезона; 86 — у кого был Джексон 99
-    [['OG:jackson-82', 82], ['OG:jackson-86', 86]].forEach(([key, r]) => jg.push({ ...jg[0], key, r, series: 'Старая гвардия', retired: true, faceUrl: 'img/story/jac.webp', st: jg[0].st.map((v) => Math.min(99, v + r - 84)) }));
+    [['OG:jackson-82', 82], ['OG:jackson-86', 86]].forEach(([key, r]) => jg.push({ ...jg[0], key, r, series: 'Старая гвардия', retired: true, st: jg[0].st.map((v) => Math.min(99, v + r - 84)) }));
     // бронза и серебро 65–69 из полной базы FC 27 (js/data/cards-low.js): ключ 'L:<номер EA>', лицо — по номеру EA через воркер
     const have = new Set(cur.map((c) => c.name));
     const low = typeof CARDS_LOW === 'undefined' ? [] : CARDS_LOW.filter((x) => !have.has(x[1])).map(([id, name, r, pos, club, lg, nat, flag, born, st]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, flag, born, face: id, st, rar: r >= 65 ? 'silver' : 'bronze' }));
