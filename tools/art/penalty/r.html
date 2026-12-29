@@ -6,7 +6,7 @@ const W=1200,H=1200,R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDra
 const S=new T.Scene(),C=new T.PerspectiveCamera(34,1,.1,200);C.position.set(0,1.9,17.5);C.lookAt(0,1.35,0);
 S.add(new T.HemisphereLight('#dfe8ff','#3b5a3a',1.5));for(const [x,y,z,i] of [[-9,11,9,2.1],[9,11,9,1.7],[0,9,-10,1.6]]){const l=new T.DirectionalLight('#fff',i);l.position.set(x,y,z);S.add(l);}
 const [sq,an,bl]=await Promise.all(['squad-hi.glb','player.glb','ball.glb'].map(u=>L.loadAsync(u)));
-const man=sq.scene;S.add(man);window.clips=an.animations;const mats={};
+const man=sq.scene;S.add(man);man.traverse(o=>{if(o.morphTargetInfluences)o.morphTargetInfluences.fill(0)});/* варианты лица в файле включены все сразу, раздувают шею */window.clips=an.animations;const mats={};
 man.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const n=o.material.name;(mats[n]=mats[n]||[]).push(o);});
 const mk=(c,r=.8)=>new T.MeshStandardMaterial({color:c,roughness:r});
 window.look=(gk,pass)=>{for(const n in mats)mats[n].forEach(o=>{const orig=o.userData.o||(o.userData.o=o.material);const shirt=/Home|Away|Cuff/.test(n),body=/body/i.test(n);
