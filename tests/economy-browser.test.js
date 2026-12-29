@@ -13,6 +13,7 @@ const {chromium}=require('playwright');
       if(!fs.existsSync(file))return route.fulfill({status:404,body:''});
       const contentType={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png'}[path.extname(file)]||'application/octet-stream';
       let body=fs.readFileSync(file);
+      if(url.pathname==='/js/config.js')body=body.toString().replace('eco: true','eco: false'); // здесь проверяется касса телефона; серверную проверяют season-move и eco-market
       if(url.pathname==='/js/sbc.js')body=body.toString().replace('return { open, bind, ready,','return { submit, qaFill: keys => { cur.sq = keys; render(); }, open, bind, ready,');
       return route.fulfill({contentType,body});
     });

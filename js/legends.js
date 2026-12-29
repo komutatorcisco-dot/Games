@@ -152,6 +152,7 @@ const Legends = (() => {
 
   // ---------- задание «7 итальянцев»: отправляем завершённый драфт (стартовые 11) ----------
   function onDraft(draftId, xi) {
+    if (!/[?&]fl=1/.test(location.search)) return;
     const names = xi.map((p) => p && p.name), ita = xi.filter((p) => p && p.nat === 'Италия').length;
     if (names.some((n) => !n) || ita < 7) return; // на сервер — только кандидаты в задание
     const L = S(); L.pendingDraft = { id: draftId, players: names }; Store.save();
@@ -211,7 +212,7 @@ const Legends = (() => {
   function listCard() {
     const ch = CH[ID], st = S().st;
     // карточка испытания видна, только когда сервер его включил (или в отладке ?fl=1)
-    if (!st && !/[?&]fl=1/.test(location.search)) return '';
+    if (!/[?&]fl=1/.test(location.search)) return ''; // испытание убрано из игры (29.12), осталось только для отладки
     const c = Cards.get(ch.card), t = (st && st.tasks) || { matches: 0, wins: 0, italians: 0 }, got = st && st.claimed;
     const n = (t.matches >= 10 ? 1 : 0) + (t.wins >= 5 ? 1 : 0) + (t.italians ? 1 : 0);
     return `<div class="fx-card grp c-pl fl-card ${got ? 'done' : ''}" data-legend="${ID}" role="button" tabindex="0">
@@ -236,6 +237,6 @@ const Legends = (() => {
   });
   // при запуске: подтянуть прогресс и вернуть карточку, если выдача прошла, а ответ потерялся
   setTimeout(() => { if (online()) refresh(); }, 4000);
-  const enabled = () => !!S().st || /[?&]fl=1/.test(location.search);
+  const enabled = () => /[?&]fl=1/.test(location.search);
   return { open, claim, refresh, onDraft, listCard, ready, enabled, CH };
 })();

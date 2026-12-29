@@ -415,14 +415,14 @@ const Cards = (() => {
     const shop = typeof ECON !== 'undefined' && !ECON.market.on; // торговля выключена: недостающую карточку за монеты не купить, только из паков и наград
     const c = get(key); if (!c || owned(key)) return;
     if (c.sbcOnly && c.challenge && typeof Legends !== 'undefined') {
-      Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>${esc(c.series)}</h2><p>Награда испытания. Из паков не выпадает, за монеты не продаётся.</p>${c.model3d && typeof Model3D !== 'undefined' ? '<button class="btn ghost cd-wo" data-model3d="' + esc(c.key) + '">Посмотреть в 3D</button>' : ''}</div>`, [{ label: 'К испытанию', onClick: () => Legends.open(c.challenge) }, { label: 'Закрыть', cls: 'ghost' }]);
+      Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>${esc(c.series)}</h2><p>Карточка прошлых испытаний. Из паков не выпадает, за монеты не продаётся.</p>${c.model3d && typeof Model3D !== 'undefined' ? '<button class="btn ghost cd-wo" data-model3d="' + esc(c.key) + '">Посмотреть в 3D</button>' : ''}</div>`, [{ label: 'Закрыть', cls: 'ghost' }]);
       return;
     }
     if (c.roadT) { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>Путь трофеев</h2><p>Награда за ${c.roadT} трофеев. Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Закрыть', cls: 'ghost' }]); return; }
     if (c.rar === 'ps' || c.rar === 'psp') { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>Карточка пропуска</h2><p>${c.rar === 'psp' ? 'Премиум-линия' : 'Бесплатная линия'} пропуска, уровень ${c.passLv}. Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Закрыть', cls: 'ghost' }]); return; }
     if (c.rar === 'jg') { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>Особая карточка</h2><p>${c.key.startsWith('OG:') ? 'Памятная карточка прошлого сезона.' : 'Награда события Jackson Games.'} Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Понятно', cls: 'ghost' }]); return; }
     if (c.sbcOnly) {
-      Modal.open(`<div class="cd">${html(c, { w: 180 })}<h2>${esc(c.name)} · ${c.r}</h2><p>Будущие звёзды · Барселона · левый защитник</p><p>Уникальная награда ИПК: выполни 10 составов. Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'К испытанию', onClick: () => SBC.open('fs:espart') }, { label: 'Закрыть', cls: 'ghost' }]);
+      Modal.open(`<div class="cd">${html(c, { w: 180 })}<h2>${esc(c.name)} · ${c.r}</h2><p>Будущие звёзды · Барселона · левый защитник</p><p>Карточка прошлых испытаний. Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Закрыть', cls: 'ghost' }]);
       return;
     }
     const p = price(c);

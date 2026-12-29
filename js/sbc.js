@@ -1,4 +1,5 @@
-// ИПК — испытания по комплектованию состава, как в FUT: сдай карточки из клуба по условиям — получи пак или игрока.
+// ИПК — испытания по комплектованию состава, как в FUT: сдай карточки из клуба по условиям — получи пак или монеты.
+// Испытаний за конкретных игроков нет (решение Данила, 29.12): Балотелли, Эспарт и «Игрок недели» убраны, полученные карточки остаются.
 // Сданные карточки уходят из клуба (свободные копии), но в галерее игрок остаётся навсегда.
 'use strict';
 
@@ -71,7 +72,7 @@ const SBC = (() => {
   const PACKNAME = ['Обычный пак', 'Сверхредкий пак', 'Эпический пак', 'Легендарный пак', 'Пак «ДЖЕКСОН!!»'];
   const PACKSHORT = ['Обычный', 'Сверхредкий', 'Эпический', 'Легендарный', 'Джексон!!'];
   const PACK_N = [3, 5, 8, 15, 30];
-  const PACK_SURE = ['', 'одно золото', 'два золота', 'легенда и три золота', '«Джексон», две легенды и шесть золотых'];
+  const PACK_SURE = ['', 'одно золото', 'два золота', 'четыре золота', 'девять золотых'];
   const DIFF = ['', 'Лёгкое', 'Среднее', 'Сложное', 'Элитное'];
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const anim = (el, k, o) => (el && el.animate && !reduce ? el.animate(k, o) : null);
@@ -99,11 +100,6 @@ const SBC = (() => {
   function defs() {
     const W = wk(), D = Day.key();
     if (cache && cache.key === W + D) return cache.list;
-    const L = LEAGUES[hash(W) % LEAGUES.length];
-    const jacks = Cards.all().filter((c) => c.rar === 'jack');
-    const lgJ = jacks.filter((c) => c.lg === L), pool = lgJ.length ? lgJ : jacks;
-    const star = pool.length ? pool[hash(W + 'star') % pool.length] : null;
-    const tier = star ? (star.r >= 97 ? 1 : star.r <= 94 ? -1 : 0) : 0;
     const dl = LEAGUES[hash(D) % LEAGUES.length];
     const dayReq = [
       [{ t: 'same', k: 'lg', min: 3 }],
@@ -114,24 +110,9 @@ const SBC = (() => {
     ][hash(D + 'q') % 5];
     const list = [
       { id: 'day:' + D, cat: 'day', ico: 'clock', diff: 1, title: 'Испытание дня', desc: 'Три карточки за сверхредкий пак. Новое каждый день.', n: 3, req: dayReq, reward: { pack: 1 }, limit: 1, ends: dayEnd() },
-      star && { id: 'pl:' + W, cat: 'pl', group: true, ico: 'star', diff: 4, cost: 70 + tier * 15, title: `Игрок недели: ${Cards.surname(star.name)}`, desc: `Пройди три испытания и забери ${star.name} ${star.r}. За каждый этап тоже дают пак.`, reward: { card: star.key }, ends: weekEnd(), limit: 1,
-        items: [
-          { id: `pl:${W}:1`, ico: 'stadium', diff: 3, title: `Лига недели: ${L}`, desc: `Пятеро из ${L} в составе на ${80 + tier}`, n: 11, req: [{ t: 'from', k: 'lg', v: L, min: 5 }, { t: 'rating', v: 80 + tier }], reward: { pack: 2 }, limit: 1 },
-          { id: `pl:${W}:2`, ico: 'flame', diff: 3, title: 'Топ-форма', desc: 'Сильный полный состав', n: 11, req: [{ t: 'rating', v: 82 + tier }], reward: { pack: 2 }, limit: 1 },
-          { id: `pl:${W}:3`, ico: 'crown', diff: 4, title: 'Состав мечты', desc: 'С легендой и рейтингом элиты', n: 11, req: [{ t: 'rating', v: 84 + tier }, { t: 'rar', in: ['legend', 'jack'], min: 1 }], reward: { pack: 3 }, limit: 1 },
-        ] },
-      { id: 'fs:espart', cat: 'pl', group: true, ico: 'star', diff: 4, title: 'Будущие звёзды: Хави Эспарт', desc: '10 составов — уникальный левый защитник Барселоны с рейтингом 91. Без срока окончания. За каждый этап — 100 монет.', reward: { card: 'FS:xavi-espart' }, limit: 1,
-        items: [75, 76, 77, 78, 79, 80, 81, 82, 83, 85].map((r, i) => ({
-          id: 'fs:espart:' + (i + 1), ico: 'star', diff: i < 3 ? 2 : i < 7 ? 3 : 4,
-          title: ['Первый шаг', 'Испанские корни', 'Ла Масия', 'Ла Лига', 'Командная игра', 'Новая надежда', 'Большая сцена', 'Звёздный состав', 'Путь к вершине', 'Будущая звезда'][i],
-          desc: 'Состав ' + (i + 1) + ' из 10', n: 11,
-          req: [{ t: 'rating', v: r }, ...(i === 1 ? [{ t: 'from', k: 'nat', v: 'Испания', min: 2 }] : i === 2 ? [{ t: 'from', k: 'club', v: 'Барселона', min: 1 }] : i === 3 ? [{ t: 'from', k: 'lg', v: 'Ла Лига', min: 3 }] : [])],
-          reward: { coins: 100 }, limit: 1,
-        })) },
       { id: 'up:b:' + D, cat: 'up', ico: 'medal:#d9905a', diff: 1, title: 'Бронзовое улучшение', desc: '11 бронзовых за 5 карточек, включая золотую. Раз в день.', n: 11, req: [{ t: 'only', in: ['bronze'] }], reward: { pack: 1 }, limit: 1, ends: dayEnd() },
       { id: 'up:s:' + D, cat: 'up', ico: 'medal:#d6dde6', diff: 2, title: 'Серебряное улучшение', desc: '11 серебряных за 8 карточек, включая две золотые. Раз в день.', n: 11, req: [{ t: 'only', in: ['silver'] }], reward: { pack: 2 }, limit: 1, ends: dayEnd() },
-      { id: 'up:g:' + W, cat: 'up', ico: 'medal:#ffcf3a', diff: 4, title: 'Улучшение 85+', desc: '11 золотых или особых карт, рейтинг состава 85. Пак с легендой — раз в неделю.', n: 11, req: [{ t: 'only', in: GOLDUP }, { t: 'rating', v: 85 }], reward: { pack: 3 }, limit: 1, ends: weekEnd() },
-      { id: 'up:j:' + W, cat: 'up', ico: 'pack:#ff4f66', diff: 4, title: 'Пак «ДЖЕКСОН!!»', desc: 'Состав на 88 с четырьмя легендами или «Джексонами». Гарантированный «Джексон» — раз в неделю.', n: 11, req: [{ t: 'rating', v: 88 }, { t: 'rar', in: ['legend', 'jack'], min: 4 }], reward: { pack: 4 }, limit: 1, ends: weekEnd() },
+      { id: 'up:g:' + W, cat: 'up', ico: 'medal:#ffcf3a', diff: 4, title: 'Улучшение 85+', desc: '11 золотых или особых карт, рейтинг состава 85. Легендарный пак — раз в неделю.', n: 11, req: [{ t: 'only', in: GOLDUP }, { t: 'rating', v: 85 }], reward: { pack: 3 }, limit: 1, ends: weekEnd() },
       { id: 'b:first', cat: 'base', ico: '1', diff: 1, title: 'Первый состав', desc: 'Любые три карточки. Начни с простого.', n: 3, req: [], reward: { coins: 150 }, limit: 1 },
       { id: 'b:league', cat: 'base', ico: '2', diff: 1, title: 'Одна лига', desc: 'Все пятеро из одной лиги.', n: 5, req: [{ t: 'same', k: 'lg', min: 5 }], reward: { pack: 1 }, limit: 1 },
       { id: 'b:nation', cat: 'base', ico: '3', diff: 2, title: 'Одна сборная', desc: 'Четверо из одной страны.', n: 4, req: [{ t: 'same', k: 'nat', min: 4 }], reward: { pack: 1 }, limit: 1 },
@@ -143,7 +124,7 @@ const SBC = (() => {
     cache = { key: W + D, list };
     // старые дневные и недельные отметки больше не нужны
     const keep = new Set(); list.forEach((x) => { keep.add(x.id); (x.items || []).forEach((i) => keep.add(i.id)); });
-    const done = S().done; Object.keys(done).forEach((k) => { if (/^(day|pl|up:j):/.test(k) && !keep.has(k)) delete done[k]; });
+    const done = S().done; Object.keys(done).forEach((k) => { if (/^(day|pl|fs|up:j):/.test(k) && !keep.has(k)) delete done[k]; });
     return list;
   }
   function find(id) {
@@ -289,7 +270,7 @@ const SBC = (() => {
   }
 
   let view = { mode: 'list', tab: 'all' }, cur = null, sheet = null, lastTab = 'all';
-  const TABS = [['all', 'Все'], ['pl', 'Игроки'], ['up', 'Улучшения'], ['base', 'Основы']];
+  const TABS = [['all', 'Все'], ['up', 'Улучшения'], ['base', 'Основы']];
   function listHTML() {
     const L = defs().filter((x) => view.tab === 'all' || x.cat === view.tab || (view.tab === 'up' && x.cat === 'day'));
     const sorted = L.slice().sort((a, b) => (closed(a) ? 1 : 0) - (closed(b) ? 1 : 0));
@@ -297,7 +278,7 @@ const SBC = (() => {
     return `<nav class="fx-tabs">${TABS.map(([k, t]) => `<button class="${view.tab === k ? 'on' : ''}" data-sbt="${k}">${t}</button>`).join('')}</nav>
       <div class="fx-club"><span class="fx-cl-ico"></span><span><b>${n}</b> ${plural(n, 'карточка', 'карточки', 'карточек')} в клубе<small>Сданные игроки остаются в галерее</small></span>
         <button class="fx-mini" data-act="collection">Галерея</button></div>
-      <div class="fx-list">${(view.tab === 'all' || view.tab === 'pl') && typeof Legends !== 'undefined' ? Legends.listCard() : ''}${sorted.map(card).join('')}</div>`;
+      <div class="fx-list">${sorted.map(card).join('')}</div>`;
   }
   function groupHTML(g) {
     const n = groupDone(g), got = closed(g);

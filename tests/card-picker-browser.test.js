@@ -17,7 +17,7 @@ const {chromium}=require('playwright');
     for(const f of ['players','media','data/fcstats','data/cards','data/fcpos','positions','cards','xdraft/engine','xdraft/ui'])
       await page.addScriptTag({path:'js/'+f+'.js'});
     await page.addScriptTag({content:fs.readFileSync('js/squad.js','utf8').replace('return { open, bind, render, S, CTX }','return { pickFor, open, bind, render, S, CTX }')});
-    await page.addScriptTag({content:fs.readFileSync('js/sbc.js','utf8').replace('return { open, bind, ready,','return { qaOpen(){const x=find("fs:espart").items[0]; view={mode:"ch",id:x.id};cur={id:x.id,sq:Array(x.n).fill(null)};openSheet(0);}, open, bind, ready,')});
+    await page.addScriptTag({content:fs.readFileSync('js/sbc.js','utf8').replace('return { open, bind, ready,','return { qaOpen(){const x=defs().find(q=>q.id==="b:gold"); view={mode:"ch",id:x.id};cur={id:x.id,sq:Array(x.n).fill(null)};openSheet(0);}, open, bind, ready,')});
     await page.evaluate(()=>{Store.d.cards={own:Object.fromEntries(Cards.all().map(c=>[c.key,3])),used:{},fresh:[]};Store.d.squad={form:'4-3-3',xi:Array(11).fill(null)};Squad.pickFor(4);});
     assert.equal(await page.locator('.sq-grid .cc').count(),24);
     const first=await page.locator('.sq-grid [data-card]').first().getAttribute('data-card');
