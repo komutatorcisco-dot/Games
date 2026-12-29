@@ -39,7 +39,7 @@ console.log('career: отступные ok');
 // Суперкубок и статистика: голы команды сходятся с голами игроков, турниры не смешиваются
 {
   let sup = 0, won = 0;
-  for (let g = 0; g < 6; g++) {
+  for (let g = 0; g < 6 || (sup < 2 && g < 18); g++) { // суперкубок зависит от удачи клубов: мало — играем ещё карьеры
     const s = E.create(['Реал Мадрид', 'Динамо Киев', 'Шахтёр'][g % 3]); s.seed = 40 + g; E.camp(s);
     for (let y = 0; y < 2; y++) {
       season(s); const L = E.lgOf(s), sum = {}; E.stat(s, `lg:${L}:${E.dv(s)}`).forEach((x) => { assert.ok(x.gm > 0 && x.g >= 0 && x.v >= 4 && x.v <= 10, JSON.stringify(x)); sum[x.c] = (sum[x.c] || 0) + x.g; });
