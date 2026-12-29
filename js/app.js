@@ -136,10 +136,10 @@ const App = (() => {
     $('#tk-place').textContent = bp && bp.week > Date.now() ? bp.place : '—';
     $('#pf-fstats').innerHTML = [
       ['угадано', (Store.d.dly && Store.d.dly.wins) || 0], ['лучшая серия', (Store.d.dly && Store.d.dly.best) || 0],
-      ['побед в дуэлях', fd.filter((x) => x.res === 'win').length], ['аукционов', (Store.d.auction && Store.d.auction.wins) || 0],
+      ['побед в дуэлях', fd.filter((x) => x.res === 'win').length], ['аукционов', (Store.d.auction && Store.d.auction.wins || 0) + ((Store.d.au9 && Store.d.au9.w) || 0)],
       ['рекорд сборной', (Store.d.nation && Store.d.nation.best) || 0], ['тики-така', (Store.d.ttt && Store.d.ttt.wins) || 0],
     ].map(([k, v], i) => `<span class="pc-st"><i class="art">${Art.img(['daily', 'qwin', 'online', 'coinpile', 'league', 'qcards'][i], '', 96)}</i><b>${v}</b><small>${k}</small></span>`).join('');
-    $('#pc-tro').textContent = Rewards.S().trophies;
+    if (typeof Division !== 'undefined') { const i = Division.idx(); $('#pc-tro').textContent = i > 8 ? 'Элита' : Division.num(i); $('#pc-tro').nextElementSibling.textContent = 'дивизион'; }
     $('#prof-nick').textContent = Store.d.user.nick || 'Игрок'; fitNick();
     const dh = (Store.d.fduel && Store.d.fduel.hist) || [];
     const stats = [
@@ -608,7 +608,7 @@ const App = (() => {
       try { if (TG && TG.BackButton) id === 'hub' && !(typeof CMode !== 'undefined' && CMode.isOpen) ? TG.BackButton.hide() : TG.BackButton.show(); } catch (e) { /* не в Telegram */ }
     };
     try {
-      if (TG && TG.BackButton) TG.BackButton.onClick(() => (typeof Social !== 'undefined' && Social.layerOpen && Social.layerOpen() ? Social.closeLayer() : typeof Match11 !== 'undefined' && Match11.back() ? 0 : typeof XModes !== 'undefined' && XModes.back() ? 0 : Screens.current === 'hub' && typeof CMode !== 'undefined' && CMode.back() ? 0 : Screens.current === 'football' ? footballBack() : Screens.current === 'pass-game' ? Pass.openLevels() : home()));
+      if (TG && TG.BackButton) TG.BackButton.onClick(() => (typeof Social !== 'undefined' && Social.layerOpen && Social.layerOpen() ? Social.closeLayer() : typeof Match11 !== 'undefined' && Match11.back() ? 0 : typeof Auction !== 'undefined' && Auction.back() ? 0 : typeof XModes !== 'undefined' && XModes.back() ? 0 : Screens.current === 'hub' && typeof CMode !== 'undefined' && CMode.back() ? 0 : Screens.current === 'football' ? footballBack() : Screens.current === 'pass-game' ? Pass.openLevels() : home()));
     } catch (e) { /* не в Telegram */ }
     // Ссылка вида ...#pass открывает игру сразу
     let h = location.hash.replace('#', '');

@@ -15,7 +15,7 @@ const db = {
 };
 const sctx = { URLSearchParams, console, Date, crypto: require('node:crypto').webcrypto, TextEncoder, URL, Response, Request, fetch: () => { throw Error('Unexpected network'); } };
 vm.createContext(sctx);
-vm.runInContext(fs.readFileSync('server/worker.js', 'utf8').replace(/^export \{[^}]+\};/gm, '').replace('export default {', 'const worker = {').replace(/^export /gm, '') + '\nglobalThis.testAPI = { schema, setSetting, route, hmac, statsText, dayKey };', sctx);
+vm.runInContext(fs.readFileSync('server/worker.js', 'utf8').replace(/^export \{[^}]+\};/gm, '').replace('export default {', 'const worker = {').replace(/^export /gm, '') + '\nglobalThis.testAPI = { schema, setSetting, route, hmac, statsText, dayKey, wlKey };', sctx);
 const S = sctx.testAPI;
 const TOKEN = '1:test';
 async function initData(id) {
@@ -34,7 +34,13 @@ async function initData(id) {
   [[1, 'pass', 100, 3], [1, 'legend', 39, 20], [2, 'legend', 0, 1]].forEach(([id, it, st, d], i) => sql.prepare('INSERT INTO purchases (id, item, season, stars, ts) VALUES (?, ?, ?, ?, ?)').run(id, it, i, st, now - d * DAY));
   const call = async (id) => { const r = await S.route(new Request('https://x/admin/stats', { method: 'POST', body: JSON.stringify({ initData: await initData(id) }) }), env); return { status: r.status, b: await r.json() }; };
   const no = await call(6); assert.equal(no.status, 403); assert.equal(no.b.total, undefined);
-  const { b } = await call(5); assert.ok(b.ok); assert.equal(b.total, 5); assert.equal(b.live, 1); assert.equal(b.dau30.length, 30); assert.equal(b.dau30[29].day, key(0)); assert.equal(b.dau30[29].n, 1); assert.equal(b.dau30[29].fresh, 1); assert.equal(b.dau30[24].n, 2);
+  // дивизионы и викенд-лига: очки не больше, чем дают победы; чужие выходные не засчитываются
+  const post = async (id, path, body) => (await S.route(new Request('https://x' + path, { method: 'POST', body: JSON.stringify({ initData: await initData(id), ...body }) }), env)).json(), wk = S.wlKey(now);
+  await post(1, '/score', { xp: 1, div: { pts: 260, w: 10, dr: 1, l: 2 }, wl: { key: wk, w: 7, n: 9 } }); await post(2, '/score', { xp: 1, div: { pts: 99999, w: 2, dr: 0, l: 0 }, wl: { key: '2020-01-03', w: 10, n: 10 } }); await post(3, '/score', { xp: 1, div: { pts: 0, w: 0, dr: 0, l: 1 }, wl: { key: wk, w: 50, n: 50 } });
+  const td = await post(2, '/top', { scope: 'div' }), tw = await post(1, '/top', { scope: 'wl' }); assert.equal(td.rows.map((r) => r.score).join(), '260,60'); assert.equal(td.me.place, 2); assert.equal(tw.rows.map((r) => r.score).join(), '10,7'); assert.equal(tw.me.place, 2);
+  await post(1, '/score', { xp: 1, div: { pts: 290, w: 11, dr: 1, l: 2 } }); assert.equal((await post(1, '/top', { scope: 'wl' })).me.score, 7, 'без викенд-лиги в запросе прошлый результат остаётся');
+  assert.equal(S.wlKey(Date.parse('2027-01-03T20:59:00Z')), '2027-01-01'); assert.equal(S.wlKey(Date.parse('2027-01-05T10:00:00Z')), '2027-01-01'); assert.equal(S.wlKey(Date.parse('2026-12-31T21:30:00Z')), '2027-01-01');
+  const { b } = await call(5); assert.ok(b.ok); assert.equal(b.divSum.n, 3); assert.equal(b.divs.map((d) => d.i + ':' + d.n).join(), '2:1,0:2'); assert.equal(b.wl.n, 2); assert.equal(b.total, 5); assert.equal(b.live, 1); assert.equal(b.dau30.length, 30); assert.equal(b.dau30[29].day, key(0)); assert.equal(b.dau30[29].n, 1); assert.equal(b.dau30[29].fresh, 1); assert.equal(b.dau30[24].n, 2);
   assert.equal(b.wau, 4); assert.equal(b.wau0, 1); assert.equal(b.mau, 4); assert.equal(b.ret1, 50, 'один из двух новых вернулся на следующий день'); assert.equal(b.ret30, 50);
   assert.equal(b.bot.all, 2); assert.equal(b.bot.off, 1); assert.equal(b.refs.all, 1); assert.equal(b.refs.w, 1); assert.equal(b.money30.stars, 139); assert.equal(b.payers, 1); assert.equal(b.money.find((m) => m.item === 'legend').title, 'Легендарный пак'); assert.equal(b.money.find((m) => m.item === 'pass').title, 'Премиум-пропуск');
   const t = S.statsText(b); assert.ok(!/undefined|NaN|null/.test(t), t); assert.match(t, /сейчас в игре: 1/); console.log('Admin stats: access, counts, bot text passed');

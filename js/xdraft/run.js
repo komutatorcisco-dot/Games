@@ -49,5 +49,9 @@
     const d = score[0] - score[1], n = (a) => a.filter(Boolean).length;
     if (d >= need) return d > need ? 3 : 2; return pens && d === 0 && n(pens.a) > n(pens.b) ? 1 : 0;
   }
-  root.XRun = { VARS, LGS, five, rival, foe, steal, stars, level, poolFor, STEP, CLUBS };
+  // удержать счёт (сторона соперника): need — на сколько тем нужно победить, their — их голы в начале эпизода
+  function hold(score, pens, need = 1, their = 0, win = 0) {
+    const d = score[1] - score[0], n = (a) => a.filter(Boolean).length; if (!win && d === 0) return pens && n(pens.a) > n(pens.b) ? 1 : 0; if (d >= need) return 0; return score[1] === their ? 3 : 2;
+  }
+  root.XRun = { VARS, LGS, five, rival, foe, steal, stars, hold, level, poolFor, STEP, CLUBS };
 })(typeof window !== 'undefined' ? window : globalThis);

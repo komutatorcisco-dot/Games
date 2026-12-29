@@ -278,6 +278,8 @@ const FCM = (() => {
   // «Играть» как в FC Mobile (3.11): слева крупно — испытание «Джексона» (карьера), справа лента больших плашек режимов;
   // плашка футбола запускает режим, плашка разделов (Угадай, Викторины…) открывает его игры. Назад — снова сюда.
   const PLATES = [
+    { go: 'data-xm9="week"', t: 'Викенд-лига', get d() { return XModes.weekSub(); }, fc: ['Джуд Беллингем', 'Родри'], c: '#c6ff3d' },
+    { go: 'data-act="auction-bot"', t: 'Аукцион', d: 'Против бота, трёх ботов или друга', fc: ['Эрлинг Холанд', 'Ламин Ямаль'], c: '#ffd23c' },
     { go: 'data-fm-mode="hero"', t: 'Голевой момент', d: 'Новое · рисуй пас пальцем', img: 'img/fcm/poster-hero.webp?v=1', c: '#ffd23c' },
     { go: 'data-act="xdraft"', t: 'Драфт', d: 'Шесть видов, турнир и серии', img: 'img/fcm/plate-draft.webp?v=2', c: '#b98bff' },
     { go: 'data-fm-mode="mgr"', t: 'Товарищеский', d: 'Матч против клуба или друга', img: 'img/fcm/poster-mgr.webp?v=1', c: '#ffd23c' },
@@ -756,6 +758,13 @@ const FCM = (() => {
       setTimeout(() => { b.remove(); fl.remove(); done(); }, 380);
     };
   }
+  // твоя статистика: дивизион, матчи и новые режимы
+  function divStats() {
+    const s = Division.week(), i = Division.idx(), m = s.w + s.dr + s.l, x = Store.d.xm9 || {}, gg = Object.values(x.gg || {}).reduce((a, b) => a + b, 0), dr = Math.max(0, ...Object.values(x.best || {}).map(Number).filter(Number.isFinite)), z = x.wl || {}, nx = Division.START[i + 1];
+    const L = [['Серия драфта', dr], ['Серия пенальти', (x.pen && x.pen.best) || 0], ['Звёзды истории', gg], ['Викенд-лига', z.n ? `${z.w} из ${z.n}` : 0], ['Аукционы', (Store.d.au9 && Store.d.au9.w) || 0]].filter(([, v]) => v);
+    return `<section class="pf-dv"><div class="h">${dvBadge(i)}<span><b>${esc(Division.name(i))}</b><small>${nx ? `До повышения ${nx - s.pts} очков` : `${s.pts} очков`}</small><small>Лучший: ${esc(Division.name(Math.max(i, s.best || 0)))}</small></span></div>
+      <div class="k"><span><b>${s.w}</b><small>победы</small></span><span><b>${s.dr}</b><small>ничьи</small></span><span><b>${s.l}</b><small>поражения</small></span><span><b>${m ? Math.round(s.w / m * 100) : 0}%</b><small>побед</small></span></div>${L.length ? `<div class="l">${L.map(([t, v]) => `<p><span>${t}</span><b>${v}</b></p>`).join('')}</div>` : ''}</section>`;
+  }
   function profileSheet() {
     const u = Store.d.user || {}, own = Object.keys((Store.d.cards && Store.d.cards.own) || {}).length;
     const el = document.createElement('div'); el.className = 'fm-sheet fm-prof';
@@ -772,7 +781,7 @@ const FCM = (() => {
     const tg = (act, t, on) => `<button class="fm-pf-tg ${on ? 'on' : ''}" data-act="${act}">${sv(act)}<span>${t}<small>${on ? 'Включено' : 'Выключено'}</small></span><em class="fm-sw"><i></i></em></button>`;
     const row = (attr, k, t) => `<button class="fm-pf-row" ${attr}>${sv(k)}<span>${t}</span><b>›</b></button>`;
     const draw = () => { el.innerHTML = `<div class="fm-prf">
-        <div class="fm-pf-me"><span class="fm-ava big">${esc(u.emoji || '⚽')}</span><span><b>${esc(u.nick || 'Игрок')}</b><small>${cup}${trophies()} трофеев · карточек ${own}</small></span></div>
+        <div class="fm-pf-me"><span class="fm-ava big">${esc(u.emoji || '⚽')}</span><span><b>${esc(u.nick || 'Игрок')}</b><small>${esc(Division.name(Division.idx()))}, карточек ${own}</small></span></div>${divStats()}
         <div class="fm-pf-tgs"><button class="fm-pf-tg ${Store.d.music ? 'on' : ''}" data-act="music">${sv('music')}<span>Музыка<small>${typeof Music !== 'undefined' && Music.now && Store.d.music ? esc(Music.now().t.n) : 'Выключена'}</small></span><b class="mu-ar">›</b></button>${tg('sound', 'Звуки', !!Store.d.sound)}</div>
         <div class="fm-pf-list">
           ${row('data-fmp="coll"', 'coll', 'Коллекция')}

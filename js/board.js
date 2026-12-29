@@ -6,8 +6,8 @@
 const Board = (() => {
   const api = () => CONFIG.api || CONFIG.donateApi || '';
   const ready = () => !!(api() && TG && TG.initData);
-  let timer = null, scope = 'tro', cache = {};
-  const SCOPES = [['tro', 'Трофеи'], ['week', 'Неделя'], ['game', 'По играм'], ['cup', 'Кубок драфта'], ['clubs', 'Клубы'], ['friends', 'Друзья'], ['all', 'Опыт'], ['day', 'Игрок дня']];
+  let timer = null, scope = 'div', cache = {};
+  const SCOPES = [['div', 'Дивизионы'], ['wl', 'Викенд-лига'], ['week', 'Неделя'], ['game', 'По играм'], ['cup', 'Драфт'], ['clubs', 'Клубы'], ['friends', 'Друзья'], ['all', 'Опыт'], ['day', 'Игрок дня']];
   let gsel = 'ng:wordle'; // какая игра выбрана в «По играм»
 
   const post = (path, body) => fetch(api() + path, {
@@ -26,6 +26,8 @@ const Board = (() => {
       Object.entries(d.gw || {}).forEach(([k, v]) => { if (sent[k] !== v) gw[k] = v; });
       if (Object.keys(gw).length) body.gw = gw;
       if (d.cup && d.cup.week === Release.weekKey()) body.cup = d.cup;
+      if (d.div && (d.div.w || d.div.dr || d.div.l || (d.xm9 && d.xm9.wl))) body.div = { pts: d.div.pts, w: d.div.w, dr: d.div.dr, l: d.div.l };
+      if (d.xm9 && d.xm9.wl && d.xm9.wl.n) { body.wl = { key: d.xm9.wl.key, w: d.xm9.wl.w, n: d.xm9.wl.n }; body.div = body.div || {}; }
       if (s && s.done && s.day) body.dly = { day: s.day, tries: s.ev.length, won: !!s.won };
       // ничего не поменялось с прошлой отправки — не дёргаем сервер
       const sig = JSON.stringify(body), u = d.ui || (d.ui = {});
@@ -35,7 +37,7 @@ const Board = (() => {
   }
 
   const medal = (n) => n;
-  const unit = (sc, v) => (sc === 'day' ? `с ${v}-й попытки` : sc === 'tro' ? `${v.toLocaleString('ru-RU')} 🏆` : sc === 'game' ? `${v} ${plural(v, 'победа', 'победы', 'побед')}` : sc === 'cup' ? `${v} ${plural(v, 'кубок', 'кубка', 'кубков')}` : sc === 'clubs' ? `${v} ${plural(v, 'победа', 'победы', 'побед')}` : `${v.toLocaleString('ru-RU')} ${sc === 'week' || sc === 'friends' ? 'оч.' : 'опыта'}`);
+  const unit = (sc, v) => (sc === 'day' ? `с ${v}-й попытки` : sc === 'div' ? `${typeof Division !== 'undefined' ? Division.name(Division.idx(v)) : ''}, ${v.toLocaleString('ru-RU')}` : sc === 'wl' ? `${v} ${plural(v, 'победа', 'победы', 'побед')}` : sc === 'game' ? `${v} ${plural(v, 'победа', 'победы', 'побед')}` : sc === 'cup' ? `${v} ${plural(v, 'кубок', 'кубка', 'кубков')}` : sc === 'clubs' ? `${v} ${plural(v, 'победа', 'победы', 'побед')}` : `${v.toLocaleString('ru-RU')} ${sc === 'week' || sc === 'friends' ? 'оч.' : 'опыта'}`);
   function left(t) {
     const ms = t - Date.now();
     if (ms <= 0) return '';
@@ -46,7 +48,7 @@ const Board = (() => {
   function render(data) {
     const box = $('#board-body');
     const bt = $('#bd-tour'); if (bt) bt.textContent = `Тур ${Release.tour()}${data && data.weekEnd ? ` · до конца ${left(data.weekEnd)}` : ''}`;
-    const IC = { tro: 'trophy', week: 'clock', game: 'gamepad', cup: 'crown', clubs: 'shield', friends: 'users', all: 'bolt', day: 'eye' };
+    const IC = { div: 'trophy', wl: 'bolt', week: 'clock', game: 'gamepad', cup: 'crown', clubs: 'shield', friends: 'users', all: 'bolt', day: 'eye' };
     const tabs = `<nav class="sr-rail bd-rail">${SCOPES.map(([k, n]) => `<button data-bd="${k}" class="sr-b ${k === scope ? 'on' : ''}"><span class="sr-i">${Ui.get(IC[k])}</span><small>${n}</small></button>`).join('')}</nav>`;
     const set = (html) => { box.innerHTML = `<div class="srw">${tabs}<div class="sr-main">${html}</div></div>`; };
     if (!api()) {
@@ -62,7 +64,8 @@ const Board = (() => {
     const gname = (k) => { const g = typeof Home !== 'undefined' && Home.catalog().get(k); return g ? g.title.split(':')[0] : k; };
     const games = [...new Set(['ng:wordle', 'act:auction-bot', 'act:nation', 'act:pick-bot', 'ng:duel', 'act:ttt', 'ng:trumps', 'act:guess-career', 'act:xdraft', 'squad', ...Object.keys(Store.d.gw || {})])];
     const gpick = scope === 'game' ? `<div class="bd-games">${games.map((k) => `<button data-bdg="${esc(k)}" class="${k === gsel ? 'on' : ''}">${esc(k === 'act:pick-bot' ? 'Этого или того' : k === 'squad' ? 'Мой состав' : gname(k))}</button>`).join('')}</div>` : '';
-    const head = scope === 'tro' ? 'У кого больше всего трофеев. Победа +12, матч +3. Лимит — 15 000.'
+    const head = scope === 'div' ? 'Очки дивизионов: победа +30, ничья +10, поражение −15.'
+      : scope === 'wl' ? 'Победы в викенд-лиге: 10 матчей с пятницы по воскресенье. При равенстве выше тот, кто потратил меньше матчей.'
       : scope === 'game' ? `Больше всех побед в игре «${esc(gsel === 'act:pick-bot' ? 'Этого или того' : gsel === 'squad' ? 'Мой состав' : gname(gsel))}».`
       : scope === 'cup' ? 'Кубок драфта недели: кто выиграл больше турниров драфта (до финала с Барселоной и Реалом). Первое место в понедельник получает легендарный пак.'
       : scope === 'clubs' ? 'Клубы недели: сумма побед всех игроков клуба с понедельника.'

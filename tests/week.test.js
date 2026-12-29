@@ -1,0 +1,16 @@
+// Викенд-лига: одинаковый план у всех, выходные по Москве, умение решает (кто читает почерк, выигрывает заметно чаще угадывающего).
+const fs = require('fs'), vm = require('vm'), assert = require('assert'), ctx = { console }; ctx.globalThis = ctx; vm.createContext(ctx);
+for (const f of ['js/players.js', 'js/data/fcstats.js', 'js/data/fcpos.js', 'js/m11eng.js']) vm.runInContext(fs.readFileSync(f, 'utf8').replace(/^const (\w+)/gm, 'var $1'), ctx);
+for (const f of ['js/xdraft/engine.js', 'js/xdraft/week.js']) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx); const { XD, M11, XWeek: W } = ctx, R = XD.rng(5);
+const pool = ctx.PLAYERS.filter((p) => ctx.FC_STATS[p.name] && ctx.FC_POS[p.name]).map((p) => ({ name: p.name, r: ctx.FC_STATS[p.name][0], st: ctx.FC_STATS[p.name].slice(1, 7), pos: ctx.FC_POS[p.name].split(' '), club: p.club, lg: p.lg, nat: p.nat }));
+const mk = (l) => { const t = XD.botTeam(l, pool, 'new', R); return { ...t, sys: 'new', xi: W.level(t.xi, 82, XD.teamRating) }; }; for (let i = 0; i < 20; i++) assert(Math.abs(XD.teamRating(mk(i % 2 ? 'easy' : 'hard').xi) - 82) < 2);
+assert.equal(JSON.stringify(W.plan('2027-01-01')), JSON.stringify(W.plan('2027-01-01'))); assert.notEqual(JSON.stringify(W.plan('2027-01-01')), JSON.stringify(W.plan('2027-01-08')));
+for (let k = 0; k < 40; k++) W.plan('k' + k).forEach((p, i, L) => { assert.equal(p.duel.length, 10); assert(p.duel.every((d, j) => d[0] > 0 && d[0] < 90 && (!j || d[0] > p.duel[j - 1][0]))); assert(!i || L[i - 1].st !== p.st); assert(p.two !== p.st); });
+const at = (s) => W.when(Date.parse(s)); assert(at('2027-01-01T00:00:00Z').on); assert.equal(at('2027-01-01T00:00:00Z').key, '2027-01-01'); assert.equal(at('2027-01-03T20:59:00Z').key, '2027-01-01'); assert(at('2027-01-03T20:59:00Z').on); assert(!at('2027-01-03T21:01:00Z').on, 'понедельник по Москве'); assert.equal(at('2027-01-05T10:00:00Z').key, '2027-01-01'); assert(at('2026-12-31T21:30:00Z').on, 'пятница по Москве'); assert.equal(new Date(at('2027-01-05T10:00:00Z').next).toISOString(), '2027-01-07T21:00:00.000Z');
+// who: 'read' — знает почерк, 'rand' — наугад
+function match(p, who, A, B, seed) {
+  const M = M11.plan(M11.create(A, B, seed), { duel: p.duel, bg: 0.3 }); while (!M.over || M.q) { if (!M.q) { M11.step(M, [2, 2]); continue; }
+    const L = W.past(M.ev, 0), h = M.min > 45, sc = M.sc, his = W.choose(p, L, sc, h, R), know = W.choose({ ...p, noise: 0 }, L, sc, h, R), my = who === 'rand' ? Math.floor(R() * 3) : M.q.s === 0 ? (know + 1 + Math.floor(R() * 2)) % 3 : know; M11.resolve(M, M.q.s === 0 ? my : his, M.q.s === 0 ? his : my); } return Math.sign(M.sc[0] - M.sc[1]);
+}
+const w = { read: 0, rand: 0 }, st = {}; let n = 0; for (let k = 0; k < 24; k++) W.plan('t' + k).forEach((p) => { const A = mk('normal'), B = mk('normal'); n++; for (const x of ['read', 'rand']) { const r = match(p, x, A, B, k * 31 + p.i); w[x] += r > 0 ? 1 : r ? 0 : 0.5; if (x === 'read') { st[p.st] = st[p.st] || [0, 0]; st[p.st][0] += r > 0 ? 1 : r ? 0 : 0.5; st[p.st][1]++; } } });
+const a = w.read / n * 10, b = w.rand / n * 10; assert(a > 7.8 && b < 6 && b > 3.5, `${a} / ${b}`); console.log(`Викенд-лига: из 10 матчей читающий почерк берёт ${a.toFixed(1)}, наугад ${b.toFixed(1)}`, Object.entries(st).map(([k, v]) => k + ' ' + Math.round(v[0] / v[1] * 100) + '%').join(', '));

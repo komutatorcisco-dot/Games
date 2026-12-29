@@ -1,0 +1,24 @@
+<!doctype html><body style="margin:0;background:#456"><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+const L=new GLTFLoader(),d=new DRACOLoader();d.setDecoderPath('./node_modules/three/examples/jsm/libs/draco/gltf/');L.setDRACOLoader(d);L.setMeshoptDecoder(MeshoptDecoder);
+const W=1200,H=1200,R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);document.body.append(R.domElement);R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.setClearColor(0,0);
+const S=new T.Scene(),C=new T.PerspectiveCamera(34,1,.1,200);C.position.set(0,1.9,17.5);C.lookAt(0,1.35,0);
+S.add(new T.HemisphereLight('#dfe8ff','#3b5a3a',1.5));for(const [x,y,z,i] of [[-9,11,9,2.1],[9,11,9,1.7],[0,9,-10,1.6]]){const l=new T.DirectionalLight('#fff',i);l.position.set(x,y,z);S.add(l);}
+const [sq,an,bl]=await Promise.all(['squad-hi.glb','player.glb','ball.glb'].map(u=>L.loadAsync(u)));
+const man=sq.scene;S.add(man);window.clips=an.animations;const mats={};
+man.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const n=o.material.name;(mats[n]=mats[n]||[]).push(o);});
+const mk=(c,r=.8)=>new T.MeshStandardMaterial({color:c,roughness:r});
+window.look=(gk,pass)=>{for(const n in mats)mats[n].forEach(o=>{const orig=o.userData.o||(o.userData.o=o.material);const shirt=/Home|Away|Cuff/.test(n),body=/body/i.test(n);
+ if(pass==='mask'){o.material=new T.MeshBasicMaterial({color:shirt?'#f00':body?'#0f0':/Socks/.test(n)&&!gk?'#00f':'#000',toneMapped:false});}
+ else o.material=shirt?mk('#e9e9e9'):/Shorts/.test(n)?mk(gk?'#15181f':'#f1f1f1'):/Socks/.test(n)?mk(gk?'#15181f':'#e9e9e9'):/Shoes/.test(n)?mk('#f4f4f4',.5):body?(()=>{const m=orig.clone();m.color.set('#ffffff');m.roughness=.75;m.metalness=0;m.metalnessMap=null;return m})():n&&/hair/i.test(n)?mk('#17110d',.95):orig;});
+ gloves.forEach(g=>{g.visible=gk;g.material=pass==='mask'?new T.MeshBasicMaterial({color:'#000'}):mk('#f3f5f2',.7)})};
+const B={};man.traverse(o=>{if(o.isBone)B[o.name.replace(/^mixamorig:?/,'')]=o});window.B=B;
+const gloves=['LeftHand','RightHand'].map(n=>{const g=new T.Mesh(new T.SphereGeometry(1,20,16),mk('#fff'));S.add(g);g.userData.b=B[n];g.userData.t=B[n+'Middle1']||B[n+'Index1'];return g});
+const mx=new T.AnimationMixer(man),v=new T.Vector3(),q=new T.Quaternion();window.names=clips.map(c=>[c.name,+c.duration.toFixed(2)]);
+let cur;window.pose=(n,t,o={})=>{mx.stopAllAction();const c=clips.find(x=>x.name===n);cur=mx.clipAction(c);cur.play();mx.setTime(0);cur.time=Math.min(c.duration-1e-3,t);mx.update(0);man.position.set(o.x||0,o.y||0,o.z||0);man.rotation.set(0,o.r||0,0);man.scale.set((o.s||1)*(o.flip?-1:1),o.s||1,o.s||1);man.updateMatrixWorld(true);
+ gloves.forEach(g=>{const a=g.userData.b.getWorldPosition(new T.Vector3()),b=g.userData.t.getWorldPosition(new T.Vector3());g.position.copy(b).lerp(a,.25);g.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());g.scale.set(.075,.115,.06)});
+ const p=k=>B[k].getWorldPosition(new T.Vector3()).toArray().map(x=>+x.toFixed(2));return {hip:p('Hips'),l:p('LeftHand'),r:p('RightHand'),foot:p('RightFoot'),lf:p('LeftFoot'),head:p('Head')}};
+window.snap=()=>{R.render(S,C);return R.domElement.toDataURL('image/png')};window.cam=(p,l,f)=>{C.position.set(...p);C.lookAt(...l);C.fov=f;C.updateProjectionMatrix()};
+window.S3=S;window.THREE=T;window.ball=bl.scene;window.man=man;window.Cam=C;window.R3=R;window.ready=1;
+</script>

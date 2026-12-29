@@ -31,7 +31,7 @@ const Match11 = (() => {
   // ---------- вход и выход ----------
   function open(o) {
     close(); const T = o.T.map((t) => ({ ...t, xi: pack(t.xi) })); if (!T.every(valid)) { toast('Не получилось собрать составы'); return false; }
-    const M = o.rec ? M11.replay(T[0], T[1], o.seed, o.rec) : M11.create(T[0], T[1], o.seed); if (o.from) { M.min = o.from.min; M.sc = o.from.sc.slice(); M.duel = o.from.duel; M.dn = 0; if (o.from.over) M.over = true; }
+    const M = o.rec ? M11.replay(T[0], T[1], o.seed, o.rec, o.plan) : M11.plan(M11.create(T[0], T[1], o.seed), o.plan); if (o.from) { M.min = o.from.min; M.sc = o.from.sc.slice(); M.duel = o.from.duel; M.dn = 0; if (o.from.over) M.over = true; }
     V = { o, M, T, me: o.me | 0, link: o.link || null, solo: false, nm: T.map((t) => nums(t.form)), or: T.map((t) => order(t.form)), tac: 2, op: 2, sp: online0(o) ? 1 : [1, 2, 4].includes(Store.d.m11sp) ? Store.d.m11sp : 1, queue: [], opk: {}, my: {}, feed: [], q: null, half: false, hf: M.min >= 45 ? 1 : 0, over: M.over, S: null, t: 0, go: !o.link };
     const lt = M.rec.tac[M.rec.tac.length - 1]; if (lt !== undefined) { const p = [Math.floor(lt / 5), lt % 5]; V.tac = p[V.me]; V.op = p[1 - V.me]; }
     V.shown = [M.sc[V.me], M.sc[1 - V.me]]; V.sh = [M.ch[V.me], M.ch[1 - V.me]]; V.kits = kits(); M.ev.slice(-3).forEach((e) => V.feed.unshift(told(e).slice(0, 2)));
@@ -99,7 +99,8 @@ const Match11 = (() => {
     V.nq = null; V.q = q; V.shot = null; if (!q.raw.kick) V.pitch.scene(q.sc); Sound.play(q.raw.kick ? 'tap' : 'whistle'); haptic('ok'); clearTimeout(V.pt);
     if (online()) V.pt = setTimeout(() => { if (V && V.q === q && V.my[q.key] === undefined) pick(Math.floor(Math.random() * 3)); }, 12000); draw(); settle();
   }
-  const botPick = () => M11.bot(V.M, 1 - V.me, Math.random, V.q && V.q.pen);
+  // o.brain — почерк соперника (викенд-лига, серия пенальти): решает по прошлым моментам
+  const botPick = () => (V.o.brain ? V.o.brain({ ev: V.M.ev, me: V.me, sk: V.M.rec.sk || [], first: V.S ? 1 : 0, sc: [V.M.sc[V.me], V.M.sc[1 - V.me]], half: V.M.min > 45, pen: !!(V.q && V.q.pen) }) : M11.bot(V.M, 1 - V.me, Math.random, V.q && V.q.pen));
   function pick(n) { const q = V.q; if (!q || V.my[q.key] !== undefined) return; V.my[q.key] = n; clearTimeout(V.pt); Sound.play('tap'); haptic('pop'); if (online()) V.link.send({ t: 'pick', n: q.key, v: n }); else if (V.opk[q.key] === undefined) V.opk[q.key] = botPick(); draw(); settle(); }
   function settle() {
     const q = V && V.q; if (!q) return; const m = V.my[q.key], p = V.opk[q.key]; if (m === undefined || p === undefined) return; const a = q.mine ? m : p, d = q.mine ? p : m; clearTimeout(V.pt); V.q = null; V.busy = 1;
@@ -136,10 +137,11 @@ const Match11 = (() => {
   function hint(q) {
     const op = 1 - V.me, w = q.pen ? 'pen' : 'atk', L = V.M.ev.filter((e) => e.q === w && (q.mine ? e.s === V.me : e.s === op)).slice(-3).map((e) => (q.pen ? SIDE3[q.mine ? e.d : e.a].toLowerCase() : (q.mine ? ['пас', 'обводку', 'удар'][e.d] : ['пас', 'обводка', 'удар'][e.a])));
     if (q.raw.kick && V.S) (V.M.rec.sk || []).forEach((x, i) => { const s = i % 2; if (q.mine ? s === V.me : s === op) L.push(SIDE3[q.mine ? x % 3 : Math.floor(x / 3)].toLowerCase()); });
+    if (V.o.brain && V.o.say) return V.o.say(q);
     if (!L.length) return q.pen ? (q.mine ? 'Обмани вратаря' : 'Угадай угол') : q.mine ? 'Выбери то, чего соперник не ждёт' : 'Угадай, что он сделает'; return `Раньше соперник ${q.pen ? (q.mine ? 'прыгал' : 'бил') : q.mine ? 'ждал' : 'выбирал'}: ${L.slice(-3).join(', ')}`;
   }
   function askV(q) {
-    const m = V.my[q.key], w = m !== undefined, T = q.pen ? (q.mine ? 'Твой пенальти' : 'Пенальти сопернику') : q.mine ? 'Твоя атака' : 'Соперник атакует', tm = online() && !w ? `<i class="tm9" data-k="${q.key}"></i>` : '', H = `<div class="ck-mh"><b>${T}</b><span>${w ? 'Ждём соперника…' : hint(q)}</span></div>${tm}`;
+    const m = V.my[q.key], w = m !== undefined, T = q.pen ? (q.mine ? 'Твой пенальти' : 'Пенальти сопернику') : q.mine ? 'Твоя атака' : 'Соперник атакует', tm = (online() && !w ? `<i class="tm9" data-k="${q.key}"></i>` : '') + (V.o.log9 ? V.o.log9({ ev: V.M.ev, sk: V.M.rec.sk || [], pen: q.pen }) : ''), H = `<div class="ck-mh"><b>${T}</b><span>${w ? 'Ждём соперника…' : hint(q)}</span></div>${tm}`;
     if (q.pen) return `${H}<div class="three aim">${SIDE3.map((x, i) => `<button class="ck-b dim ${m === i ? 'on' : ''}" data-m="p:${i}" ${w ? 'disabled' : ''}>${x}</button>`).join('')}</div>`;
     return `${H}<div class="ck-mo ${w ? 'w9' : ''}">${q.o.map((c, i) => { const p = c.i >= 0 && V.T[V.me].xi[c.i], k = p && card(p); if (p && p.u === undefined) p.u = photo(p); return CMode.mo9({ a: `data-m="p:${c.n}"`, i, on: m === c.n, dis: w, ic: c.k, u: p ? p.u : '', hi: k && k.face && typeof FreshFaces !== 'undefined' && FreshFaces.on() ? FreshFaces.url(k.face, 240) : '', base: p ? CMode.shirt({ n: V.nm[V.me][c.i], t: p.name, p: '' }, 62, V.T[V.me].club || p.club || '—') : '', n: c.v, v: c.p || c.v, t: c.t, s: p ? esc(nm(V.me, c.i)) : 'вся команда', p: q.mine ? c.p + '%' : '', x: q.mine ? null : ['g', c.vs] }); }).join('')}</div>`;
   }
@@ -147,8 +149,8 @@ const Match11 = (() => {
   function draw() {
     if (!V || !root) return; const box = root.querySelector('.ck-lv'), put = (q, h) => { const n = box.querySelector(q); if (n._h !== h) { n._h = h; n.innerHTML = h; } }, me = V.T[V.me], op = V.T[1 - V.me], q = V.q, e = V.shot, on = (q && q.pen) || e, g = V.flash && V.gl, S = V.S, n9 = S ? Math.max(S.k[0].length, S.k[1].length) : 0;
     box.className = `ck-lv field11 ${V.flash ? 'fl-' + V.flash : ''} ${q ? 'mom' : ''} ${V.half ? 'half rm27' : ''} ${V.S ? 'so' : ''}`; [['--us', 0], ['--ka', 0], ['--th', 1], ['--kb', 1]].forEach(([k, i]) => box.style.setProperty(k, V.kits[i][0]));
-    const sh = q ? q.at : V.lastS, gs = 1 - (sh === undefined ? V.me : sh); if (q) V.lastS = q.at;
-    put('.pg', on ? CMode.gate({ e, opn: gs === V.me, sd: V.sd, c0: V.kits[0][0], c1: V.kits[1][0], n: 1, fc: photo(V.T[gs].xi[0]) ? face(gs, 0, 52) : '' }).replace(/data-a="aim:/g, 'data-m="p:') : '');
+    const sh = q ? q.at : V.lastS, gs = 1 - (sh === undefined ? V.me : sh); if (q) { V.lastS = q.at; V.kk = q.raw.i; }
+    put('.pg', on ? CMode.gate({ e, opn: gs === V.me, sd: V.sd, c0: V.kits[0][0], c1: V.kits[1][0], ku: photo(V.T[1 - gs].xi[q ? q.raw.i : V.kk] || {}), gu: photo(V.T[gs].xi[0]) }).replace(/data-a="aim:/g, 'data-m="p:') : '');
     put('header', `<button data-m="ask" aria-label="Пауза">${CMode.icon('pause')}</button><span>${badge(me)}<b>${esc(me.name || 'Ты')}</b></span><div><strong><i>${V.shown[0]}</i><i>${V.shown[1]}</i></strong><small>${esc(V.o.title || (online() ? 'Онлайн' : 'Матч'))}</small><em></em></div><span>${badge(op)}<b>${esc(op.name || 'Соперник')}</b></span>`);
     put('.gl', !g ? '' : `${face(g[0], g[1], 54)}<span><b>${esc(V.T[g[0]].xi[g[1]].name)}</b>${g[2] ? `<small>${esc(g[2])}</small>` : ''}</span>`);
     put('.ck-feed', S ? `<div class="pn9"><span><b>${esc(me.name || 'Ты')}</b>${dots(S.k[V.me], n9)}</span><span><b>${esc(op.name || 'Соперник')}</b>${dots(S.k[1 - V.me], n9)}</span></div>` : `${line()}${V.feed.slice(0, 1).map(([t, c]) => { const i = t.indexOf('′ '); return `<p class="${c}"><b>${i > 0 ? t.slice(0, i + 1) : ''}</b>${esc(i > 0 ? t.slice(i + 2) : t)}</p>`; }).join('')}`);

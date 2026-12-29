@@ -275,6 +275,7 @@ async function schema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS friends (a INTEGER NOT NULL, b INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (a, b))'),
     // трофеи и победы по играм (для таблиц), кубок драфта недели
     db.prepare('CREATE TABLE IF NOT EXISTS ustats (id INTEGER PRIMARY KEY, trophies INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS dstats (id INTEGER PRIMARY KEY, pts INTEGER NOT NULL DEFAULT 0, w INTEGER NOT NULL DEFAULT 0, dr INTEGER NOT NULL DEFAULT 0, l INTEGER NOT NULL DEFAULT 0, wk TEXT NOT NULL DEFAULT \'\', ww INTEGER NOT NULL DEFAULT 0, wn INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0)'), // дивизионы и викенд-лига (30.12)
     db.prepare('CREATE TABLE IF NOT EXISTS div_sq (uid INTEGER PRIMARY KEY, nick TEXT, emo TEXT, di INTEGER NOT NULL, sq TEXT NOT NULL, ovr INTEGER NOT NULL, ts INTEGER NOT NULL)'), // составы дивизионов (14.11)
     db.prepare('CREATE INDEX IF NOT EXISTS div_sq_di ON div_sq (di, ts DESC)'),
     // лига канала (22.11): трофеи за неделю (tro − start на начало недели) и награды за места прошлых недель
@@ -352,6 +353,11 @@ const clean = (s, n) => String(s || '').replace(/[<>\u0000-\u001f]/g, '').trim()
 // За одну победу дают 6–25 опыта, так что 2500 в день — это сотня побед.
 const FIRST_MAX = 5000, PER_DAY = 2500;
 
+// дата пятницы викенд-лиги по Москве (идёт или последняя прошедшая); на проверочном сервере в будни — пробный заход дня. То же правило — js/xdraft/week.js
+function wlKey(now) {
+  const m = new Date(now + 3 * 3600e3), d = m.getUTCDay(); if (STAGING && d > 0 && d < 5) return 'test' + m.toISOString().slice(0, 10);
+  return new Date(m.getTime() - ((d + 2) % 7) * 864e5).toISOString().slice(0, 10);
+}
 async function saveScore(env, user, body) {
   const db = env.DB, now = Date.now();
   await schema(db);
@@ -393,6 +399,13 @@ async function saveScore(env, user, body) {
       // лига недели: строка появляется при первом изменении трофеев за неделю, start — сколько было до него
       ops.push(db.prepare('INSERT INTO wtro (week, id, start, tro, ts) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(week, id) DO UPDATE SET tro = ?4, ts = ?5 WHERE tro != ?4').bind(wk, id, ot ? ot.trophies : 0, t, now));
     }
+  }
+  // дивизионы: очки растут не быстрее, чем +30 за победу; викенд-лига — только эти выходные и не больше 10 матчей
+  const int = (v, m) => Math.max(0, Math.min(m, Math.floor(Number(v) || 0)));
+  if (body.div && typeof body.div === 'object') {
+    const w = int(body.div.w, 1e5), dr = int(body.div.dr, 1e5), l = int(body.div.l, 1e5), pts = Math.min(int(body.div.pts, 1e5), w * 30 + dr * 10), z = body.wl && body.wl.key === wlKey(now) ? body.wl : null, wn = z ? int(z.n, 10) : 0, ww = z ? int(z.w, wn) : 0;
+    if (w + dr + l || wn) ops.push(db.prepare(`INSERT INTO dstats (id, pts, w, dr, l, wk, ww, wn, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT(id) DO UPDATE SET pts = ?2, w = ?3, dr = ?4, l = ?5,
+      ww = CASE WHEN ?6 = '' THEN ww WHEN wk = ?6 THEN MAX(ww, ?7) ELSE ?7 END, wn = CASE WHEN ?6 = '' THEN wn WHEN wk = ?6 THEN MAX(wn, ?8) ELSE ?8 END, wk = CASE WHEN ?6 = '' THEN wk ELSE ?6 END, updated = ?9`).bind(id, pts, w, dr, l, wn ? z.key : '', ww, wn, now));
   }
   // победы по играм: { 'ng:wordle': 12, … }
   if (body.gw && typeof body.gw === 'object') {
@@ -488,6 +501,13 @@ async function top(env, user, scope, game = '') {
     total = rows.length;
     const i = rows.findIndex((r) => r.id === id);
     if (i >= 0) me = { place: i + 1, score: rows[i].score };
+  } else if (scope === 'div') {
+    await board('div', `SELECT u.id, u.nick, u.emoji, s.pts AS score FROM dstats s JOIN users u ON u.id = s.id WHERE s.pts > 0 ORDER BY s.pts DESC, s.updated ASC LIMIT ${TOP}`,
+      'SELECT pts AS s FROM dstats WHERE pts > 0 ORDER BY pts DESC LIMIT 20000', 'SELECT pts AS s FROM dstats WHERE id = ?', [], [id]);
+  } else if (scope === 'wl') {
+    const wk = wlKey(now);
+    await board('wl:' + wk, `SELECT u.id, u.nick, u.emoji, s.ww AS score FROM dstats s JOIN users u ON u.id = s.id WHERE s.wk = ? AND s.ww > 0 ORDER BY s.ww DESC, s.wn ASC, s.updated ASC LIMIT ${TOP}`,
+      'SELECT ww AS s FROM dstats WHERE wk = ? AND ww > 0 ORDER BY ww DESC LIMIT 20000', 'SELECT ww AS s FROM dstats WHERE wk = ? AND id = ?', [wk], [wk, id]);
   } else if (scope === 'tro') {
     await board('tro', `SELECT u.id, u.nick, u.emoji, s.trophies AS score FROM ustats s JOIN users u ON u.id = s.id WHERE s.trophies > 0 ORDER BY s.trophies DESC, s.updated ASC LIMIT ${TOP}`,
       'SELECT trophies AS s FROM ustats WHERE trophies > 0 ORDER BY trophies DESC LIMIT 20000', 'SELECT trophies AS s FROM ustats WHERE id = ?', [], [id]);
@@ -1710,6 +1730,11 @@ async function statsRaw(env) {
   const platforms = await all('SELECT platform, COUNT(*) AS n FROM seen GROUP BY platform ORDER BY n DESC LIMIT 6');
   // расширенное: трофеи, деньги, клубы, онлайн, напоминания, удержание на 7-й день
   const topTro = await all('SELECT u.nick, u.emoji, s.trophies FROM ustats s JOIN users u ON u.id = s.id ORDER BY s.trophies DESC LIMIT 10');
+  const DVS = [0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2750]; // очки начала дивизиона 10 … 1, как в js/division.js
+  const divs = await all(`SELECT CASE ${DVS.slice(1).reverse().map((p, i) => `WHEN pts >= ${p} THEN ${9 - i}`).join(' ')} ELSE 0 END AS i, COUNT(*) AS n FROM dstats GROUP BY i ORDER BY i DESC`);
+  const divSum = await one('SELECT COUNT(*) AS n, COALESCE(SUM(w), 0) AS w, COALESCE(SUM(dr), 0) AS dr, COALESCE(SUM(l), 0) AS l FROM dstats');
+  const topDiv = await all('SELECT u.nick, u.emoji, s.pts, s.w, s.dr, s.l FROM dstats s JOIN users u ON u.id = s.id ORDER BY s.pts DESC LIMIT 10');
+  const wl = await one('SELECT COUNT(*) AS n, COALESCE(SUM(wn), 0) AS m, COALESCE(MAX(ww), 0) AS best FROM dstats WHERE wk = ? AND wn > 0', wlKey(now));
   const troBuckets = await all(`SELECT CASE WHEN trophies < 60 THEN '0–59' WHEN trophies < 230 THEN '60–229' WHEN trophies < 500 THEN '230–499' WHEN trophies < 1000 THEN '500–999' ELSE '1000+' END AS b, COUNT(*) AS n FROM ustats GROUP BY b`);
   const money = await all("SELECT item, COUNT(*) AS n, SUM(stars) AS stars FROM purchases GROUP BY item ORDER BY stars DESC");
   const money7 = (await one('SELECT COUNT(*) AS n, COALESCE(SUM(stars), 0) AS stars FROM purchases WHERE ts >= ?', now - 7 * 864e5));
@@ -1740,7 +1765,7 @@ async function statsRaw(env) {
   const money30 = await one('SELECT COUNT(*) AS n, COALESCE(SUM(stars), 0) AS stars FROM purchases WHERE ts >= ?', now - 30 * 864e5), payers = (await one('SELECT COUNT(DISTINCT id) AS n FROM purchases WHERE stars > 0')).n || 0;
   money.forEach((m) => { m.title = m.item === 'pass' ? 'Премиум-пропуск' : (SHOP[m.item] || {}).title || m.item; });
   return { at: now, dau30, mau, wau0, ret1: pct(c1), ret30: pct(c30), live, bot, refs, money30, payers, total, newToday, new7, returnRate: oldEnough ? Math.round((returned / oldEnough) * 100) : 0, reach, dau, wau, games, topXp, reports, platforms,
-    topTro, troBuckets, money, money7, clubs, inClubs, topClubs, online, reminded, remindOff, ret7: old7 ? Math.round((back7 / old7) * 100) : 0, avgDays, avgOpens, dau14 };
+    divs, divSum, topDiv, wl, topTro, troBuckets, money, money7, clubs, inClubs, topClubs, online, reminded, remindOff, ret7: old7 ? Math.round((back7 / old7) * 100) : 0, avgDays, avgOpens, dau14 };
 }
 
 function statsText(st) {
@@ -2652,7 +2677,7 @@ async function route(request, env) {
       if (!(await isAdminId(env, user.id))) return json({ ok: false, error: 'forbidden' }, 403);
       return json({ ok: true, ...(await stats(env)) });
     }
-    const scope = ['week', 'all', 'day', 'friends', 'tro', 'game', 'cup', 'clubs'].includes(body.scope) ? body.scope : 'week';
+    const scope = ['week', 'all', 'day', 'friends', 'div', 'wl', 'tro', 'game', 'cup', 'clubs'].includes(body.scope) ? body.scope : 'week';
     return json({ ok: true, ...(await top(env, user, scope, String(body.game || ''))) });
   }
 

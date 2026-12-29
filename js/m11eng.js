@@ -34,7 +34,7 @@ const M11 = (() => {
     if (d && d[0] === M.min) { M.q = make(M, d); return out; }
     for (const s of [0, 1]) {
       const A = M.T[s], D = M.T[1 - s], sh = A.lines.mid ** 2 / (A.lines.mid ** 2 + D.lines.mid ** 2);
-      const p = CH * C.baseChance * sh * 2 * (A.lines.att / D.lines.def) ** 2 * C.tAtt[t[s]] * C.tExp[t[1 - s]] * Math.exp(C.ratingK * cl(A.rating - D.rating, -12, 12)), x = r(), y = r(), z = r();
+      const p = (M.bg || 1) * CH * C.baseChance * sh * 2 * (A.lines.att / D.lines.def) ** 2 * C.tAtt[t[s]] * C.tExp[t[1 - s]] * Math.exp(C.ratingK * cl(A.rating - D.rating, -12, 12)), x = r(), y = r(), z = r();
       if (x >= p || out.length) continue; const w = who(M, s, r), as = who(M, s, r, WA, w), e = { min: M.min, s, i: w, as, k: 'miss' }; M.ch[s]++;
       if (y < C.onTarget) { M.on[s]++; if (z < cl(C.goalBase * (A.lines.att / D.lines.gk), 0.15, 0.6)) { e.k = 'goal'; M.sc[s]++; } else e.k = 'save'; }
       if (r() < 0.16) e.cn = 1; M.ev.push(e); out.push(e);
@@ -57,7 +57,9 @@ const M11 = (() => {
   }
   // компьютер: чаще делает привычное, поэтому его можно прочитать
   const bot = (M, s, r = Math.random, pen = false) => { const q = M.q, h = pen || (q && q.t === 'pen') ? M.hab[s][2] : M.hab[s][q && q.s === s ? 0 : 1]; return r() < HAB ? h : (h + 1 + Math.floor(r() * 2)) % 3; };
-  const replay = (A, B, seed, rec) => { const M = create(A, B, seed), pk = (rec.pk || []).slice(); (rec.tac || []).forEach((v) => { if (M.q) { if (!pk.length) return; const p = pk.shift(); resolve(M, Math.floor(p / 3), p % 3); } step(M, [Math.floor(v / 5), v % 5]); }); if (M.q && pk.length) { const p = pk.shift(); resolve(M, Math.floor(p / 3), p % 3); } if (rec.sk) M.rec.sk = rec.sk.slice(); return M; };
+  // особые правила матча: свои моменты (duel) и доля случайных ударов между ними (bg)
+  const plan = (M, x) => { if (x && x.duel) M.duel = x.duel; if (x && x.bg) M.bg = x.bg; return M; };
+  const replay = (A, B, seed, rec, x) => { const M = plan(create(A, B, seed), x), pk = (rec.pk || []).slice(); (rec.tac || []).forEach((v) => { if (M.q) { if (!pk.length) return; const p = pk.shift(); resolve(M, Math.floor(p / 3), p % 3); } step(M, [Math.floor(v / 5), v % 5]); }); if (M.q && pk.length) { const p = pk.shift(); resolve(M, Math.floor(p / 3), p % 3); } if (rec.sk) M.rec.sk = rec.sk.slice(); return M; };
   // ---------- серия пенальти: по пять, потом до промаха ----------
   function shoot(M) { const by = [0, 1].map((s) => { const t = M.T[s]; return [...Array(11).keys()].slice(1).sort((x, y) => val(t.xi[y], 'pen') - val(t.xi[x], 'pen') || x - y); }); return { by, k: [[], []], s: 0, over: false }; }
   function kick(M, S, a, d) {
@@ -65,6 +67,6 @@ const M11 = (() => {
     const [A, B] = S.k, a1 = A.reduce((p, q) => p + q, 0), b1 = B.reduce((p, q) => p + q, 0), la = Math.max(0, 5 - A.length), lb = Math.max(0, 5 - B.length);
     if (A.length <= 5 && B.length <= 5 ? a1 > b1 + lb || b1 > a1 + la : A.length === B.length && a1 !== b1) S.over = true; S.sc = [a1, b1]; return { s, i, a, d, read: read ? 1 : 0, k: ok ? 'goal' : read ? 'save' : 'miss' };
   }
-  return { V, ATK, DEF, NA, ND, val, side, create, step, resolve, bot, replay, shoot, kick };
+  return { plan, V, ATK, DEF, NA, ND, val, side, create, step, resolve, bot, replay, shoot, kick };
 })();
 if (typeof module !== 'undefined') module.exports = M11;
