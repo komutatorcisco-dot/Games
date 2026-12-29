@@ -218,9 +218,9 @@ const XMatch = (() => {
     const u = Arena3D.ballState(); if (p.ball && !u.balls.includes(p.ball)) { u.balls.push(p.ball); u.ball = p.ball; }
     const trophyGain = Rewards.addTrophies(TROPHY[wins]); Store.save();
     if (typeof Board !== 'undefined') Board.submit();
-    if (p.coins) { Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(p.coins); }
+    if (p.coins) { Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(p.coins, 'event'); }
     if (p.pack !== undefined) Rewards.openDrop({ title: wins === 4 ? 'ЧЕМПИОН ТУРНИРА ДРАФТА' : `ТУРНИР ДРАФТА · ПОБЕД: ${wins}`, minLevel: p.pack });
-    toast(`${trophyGain ? `+${trophyGain} трофеев` : 'Лимит 11 000 трофеев достигнут'}${p.ball ? ` · новый мяч «${Arena3D.BALLS[p.ball].name}»` : ''}`);
+    toast(`${trophyGain ? `+${trophyGain} трофеев` : 'У тебя максимум трофеев — 15 000'}${p.ball ? ` · новый мяч «${Arena3D.BALLS[p.ball].name}»` : ''}`);
     Rewards.refresh(); tourScreen();
   }
   const tourState = () => S().tour;

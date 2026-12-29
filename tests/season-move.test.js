@@ -15,7 +15,7 @@ const ctx = { console, Date, Math, JSON, setTimeout, crypto: require('node:crypt
 vm.createContext(ctx);
 const src = fs.readFileSync('server/worker.js', 'utf8');
 vm.runInContext(src.replace(/^export \{[^}]+\};/gm, '').replace('export default {', 'const worker = {').replace(/^export /gm, '')
-  + '\nglobalThis.T = { schema, ecoSchema, eco, ECON, ecoOn, betaOn, hello, saveData, setSetting, liveCat, recordPurchase, socialSchema };', ctx);
+  + '\nglobalThis.T = { schema, ecoSchema, eco, ECON, ecoOn, betaOn, hello, saveData, setSetting, liveCat, recordPurchase, socialSchema, dropGone };', ctx);
 const { T } = ctx, env = { DB: db }; let n = 0; const op = () => 'op' + (++n).toString().padStart(6, '0');
 const call = (uid, body) => T.eco(env, { id: uid }, body), one = (q, ...a) => sql.prepare(q).get(...a);
 (async () => {
@@ -47,6 +47,15 @@ const call = (uid, body) => T.eco(env, { id: uid }, body), one = (q, ...a) => sq
   assert.equal((await call(1, { act: 'buy', item: 'jack', n: '555' })).error, 'not paid'); assert.equal((await call(1, { act: 'buy', item: 'jack', n: 'adm1' })).error, 'not paid', 'бесплатно — только админу');
   await T.recordPurchase(db, 1, 'legend', 222, { telegram_payment_charge_id: 'd', total_amount: 39 }); sql.prepare('UPDATE purchases SET ts = ? WHERE season = 222').run(Date.now() + 5);
   const b = await call(1, { act: 'buy', item: 'legend', n: '222' }); assert.ok(b.ok && b.keys.length === 15, 'новая покупка выдана'); assert.equal((await call(1, { act: 'buy', item: 'legend', n: '222' })).dup, true, 'один раз');
+  // Балотелли 95 убран у всех: забран один раз и больше не выдаётся; остальные карточки игрока на месте
+  sql.prepare("INSERT INTO eco_cards (uid, key, n, lk) VALUES (1, 'FL:mario-balotelli', 1, 1)").run(); sql.exec("DELETE FROM settings WHERE k = 'gone:fl95'"); const had = one('SELECT SUM(n) AS n FROM eco_cards WHERE uid = 1').n;
+  await T.dropGone(db); assert.equal(one("SELECT COUNT(*) AS n FROM eco_cards WHERE key = 'FL:mario-balotelli'").n, 0); assert.equal(one('SELECT SUM(n) AS n FROM eco_cards WHERE uid = 1').n, had - 1);
+  assert.equal((await call(1, { act: 'grant', keys: ['FL:mario-balotelli'], op: op() })).ok, false, 'старая версия игры его не вернёт');
+  // сбой базы — не «уже выдано»: телефон пришлёт ту же награду ещё раз, и она придёт ровно один раз
+  const batch0 = db.batch, o1 = op(); db.batch = async () => { throw new Error('D1'); };
+  assert.equal((await call(1, { act: 'rpack', lv: 3, op: o1 })).error, 'busy'); assert.equal((await call(1, { act: 'grant', keys: ['OG:jackson-82'], op: op() })).error, 'busy'); assert.equal((await call(1, { act: 'earn', n: 10, op: op() })).error, 'busy'); db.batch = batch0;
+  const c0 = one('SELECT SUM(n) AS n FROM eco_cards WHERE uid = 1').n, rp = await call(1, { act: 'rpack', lv: 3, op: o1 }); assert.equal(rp.keys.length, 15); assert.equal(one('SELECT SUM(n) AS n FROM eco_cards WHERE uid = 1').n, c0 + 15, 'все 15 карточек записаны');
+  assert.equal((await call(1, { act: 'rpack', lv: 3, op: o1 })).dup, true); assert.equal(one('SELECT SUM(n) AS n FROM eco_cards WHERE uid = 1').n, c0 + 15);
   // опасные команды закрыты для всех
   await T.setSetting(db, 'admins', '[1]'); for (const act of ['a_claim', 'wipe', 'a_wipe', 'a_catalog']) assert.equal((await call(1, { act, uid: 2, rows: [['x', 'x', 99, 'gold']] })).error, 'forbidden', act);
   assert.equal((await call(9, { act: 'a_give', coins: 1000 })).error, 'forbidden', 'монеты себе — только админ');

@@ -142,7 +142,7 @@ const Legends = (() => {
         L.itaRetry = 1; Store.save();
         const xi = XDraft.xiOf(); if (xi.filter((p) => p && p.nat === 'Италия').length >= 7) { onDraft(cur.id + ':r', xi); await flushDraft(); r = await call({ act: 'status' }); }
       }
-      if (r.ok) { S().st = { tasks: r.tasks, need: r.need, done: r.done, claimed: r.claimed, at: Date.now() }; if (r.claimed && ensureCard(r.card)) toast('Карточка Балотелли восстановлена с сервера'); Store.save(); }
+      if (r.ok) { S().st = { tasks: r.tasks, need: r.need, done: r.done, claimed: r.claimed, at: Date.now() }; Store.save(); } // карточку больше не возвращаем (29.12): Балотелли убран у всех
       else if (r.disabled) { S().st = null; Store.save(); }
       const old = document.querySelector('.fx-list [data-legend]'); if (old) { const html = listCard(); if (html) old.outerHTML = html; }
       loading = null; return r;
@@ -236,7 +236,7 @@ const Legends = (() => {
     if (a.dataset.fl === 'card') { Modal.close(); return Cards.details(ch.card); }
   });
   // при запуске: подтянуть прогресс и вернуть карточку, если выдача прошла, а ответ потерялся
-  setTimeout(() => { if (online()) refresh(); }, 4000);
+  setTimeout(() => { if (enabled() && online()) refresh(); }, 4000);
   const enabled = () => /[?&]fl=1/.test(location.search);
   return { open, claim, refresh, onDraft, listCard, ready, enabled, CH };
 })();

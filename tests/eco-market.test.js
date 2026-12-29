@@ -144,7 +144,9 @@ const total = () => sql.prepare('SELECT SUM(coins) AS s FROM eco_wallet').get().
   assert.ok((await call(60, { act: 'grant', keys: ['JG:x'], src: 'event', op: op() })).ok);
   assert.equal((await call(60, { act: 'grant', keys: ['JG:x'], src: 'event', op: op() })).ok, false, 'особую карточку не выдать дважды');
 
-  assert.equal((await call(60, { act: 'grant', keys: Array(9).fill('G3'), src: 'event', op: op() })).ok, false, 'больше 8 золотых в день нельзя');
+  const g0 = cards(60, 'G3'), gb = cards(60, 'B2'), over = await call(60, { act: 'grant', keys: [...Array(9).fill('G3'), 'JG:x', 'B2'], src: 'event', op: op() });
+  assert.equal(cards(60, 'G3') - g0, 8, 'больше 8 золотых в день нельзя'); assert.equal(cards(60, 'B2') - gb, 1, 'остальные карточки награды не пропадают');
+  assert.equal(JSON.stringify([over.ok, over.over, over.skip]), JSON.stringify([true, ['G3'], 1]), 'лишнее возвращается телефону на завтра');
   // обмен (SBC): всё или ничего
   sql.exec("INSERT INTO eco_cards (uid, key, n) VALUES (60, 'S1', 1) ON CONFLICT(uid, key) DO UPDATE SET n = 1");
   const cs = await call(60, { act: 'consume', keys: ['S1', 'S2', 'S2'], op: op() });

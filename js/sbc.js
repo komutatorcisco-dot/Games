@@ -499,8 +499,10 @@ const SBC = (() => {
     if (typeof Track !== 'undefined') Track.end(true, 'act:sbc'); // статистика: испытание ИПК сдано
     const groupRes = claimGroup(ch.parent);
     // Выдаём до анимации: закрытие приложения не должно терять награду.
-    const rewardCards = ch.reward.pack !== undefined ? Cards.packCards(ch.reward.pack) : ch.reward.card ? [ch.reward.card] : [];
-    const prizeRes = Cards.add(rewardCards);
+    // пак-награду выбирает и записывает сервер (Eco.rpack), одну карточку — игра
+    const srvPack = ch.reward.pack !== undefined && typeof Eco !== 'undefined' && Eco.live() ? Eco.rpack(ch.reward.pack, 'ИПК') : null;
+    const rewardCards = srvPack ? [] : ch.reward.pack !== undefined ? Cards.packCards(ch.reward.pack) : ch.reward.card ? [ch.reward.card] : [];
+    let prizeRes = Cards.add(rewardCards);
     const prizeCoins = (ch.reward.coins || 0) + prizeRes.reduce((sum, x) => sum + x.coins, 0);
     if (prizeCoins) Coins.add(prizeCoins);
     Sound.play('goal'); haptic('ok');
@@ -513,7 +515,8 @@ const SBC = (() => {
     });
     const t = 820 + keys.length * 55;
     if (rew) { rew.classList.add('charge'); setTimeout(() => { rew.classList.remove('charge'); rew.classList.add('burst'); }, t - 120); }
-    const after = () => {
+    const after = async () => {
+      if (srvPack) { const keys = await srvPack; if (keys) prizeRes = Cards.add(keys, { server: true }); }
       const parent = ch.parent;
       const then = () => {
         cur = null;
@@ -527,7 +530,7 @@ const SBC = (() => {
       };
       Rewards.refresh();
       if (prizeRes.length) PackOpen.reveal(prizeRes, then);
-      else { toast(`ИПК выполнено! +${prizeCoins} монет`); then(); }
+      else { toast(prizeCoins ? `ИПК выполнено! +${prizeCoins} монет` : 'ИПК выполнено!'); then(); }
     };
     setTimeout(after, reduce ? 0 : t + 200);
   }

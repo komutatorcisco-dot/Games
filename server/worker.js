@@ -729,6 +729,7 @@ async function ecoCat(db) {
   if (ecoCatMem && Date.now() - ecoCatMem.at < 600000) return ecoCatMem;
   const rows = LIVE ? await liveCat() : (await db.prepare('SELECT key, name, r, rar, pos, club, nat, dr FROM eco_cat').all()).results;
   if (!rows.length && ecoCatMem) { ecoCatMem.at = Date.now() - 540000; return ecoCatMem; } // сайт не ответил — работаем по прежнему списку
+  if (!rows.length && LIVE) return { at: 0, by: new Map(), drop: {}, min: {}, n: 0 }; // пустой список не запоминаем: следующий запрос попробует снова
   const by = new Map(), drop = {};
   for (const c of rows) { by.set(c.key, c); if (c.dr) (drop[c.rar] = drop[c.rar] || []).push(c); }
   const min = {}; for (const k in drop) min[k] = Math.min(...drop[k].map((c) => c.r));
@@ -777,6 +778,16 @@ const ecoSale = (db, key, price, ts, bot, opGuard) => [
   db.prepare(`INSERT INTO mk_sales (key, price, ts, bot) SELECT ?1, ?2, ?3, ?4 WHERE ${opGuard}`).bind(key, price, ts, bot ? 1 : 0),
 ];
 // ---- начисления от игры: награды считает клиент (матчи и мини-игры идут на телефоне), сервер ограничивает по дням ----
+// награда уже записана этим номером операции? Нет — был сбой базы, телефон отправит её ещё раз
+const ecoDone = async (db, uid, op) => !!(await db.prepare('SELECT 1 FROM eco_ops WHERE uid = ? AND op = ?').bind(uid, op).first());
+const ecoFail = async (db, uid, op) => ((await ecoDone(db, uid, op)) ? { ok: false, dup: true, ...(await ecoState(db, uid, true)) } : { ok: false, error: 'busy' });
+// Балотелли 95 убран у всех (29.12, слово пользователя): забрать у тех, у кого он есть, — один раз; больше не выдаётся.
+// Отметки legend_claims остаются: по ним видно, кто его получал.
+const GONE = 'FL:mario-balotelli'; let goneOk = false;
+async function dropGone(db) {
+  if (await getSetting(db, 'gone:fl95')) return;
+  await db.batch([db.prepare('DELETE FROM eco_cards WHERE key = ?').bind(GONE), db.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('gone:fl95', ?)").bind(String(Date.now()))]);
+}
 async function ecoEarn(db, uid, body) {
   const op = ecoOp(body.op), src = String(body.src || 'other').split(':')[0], cap = ECON.earn.cap[src] !== undefined ? ECON.earn.cap[src] : ECON.earn.cap.other;
   const want = Math.floor(Number(body.n) || 0);
@@ -792,7 +803,7 @@ async function ecoEarn(db, uid, body) {
       db.prepare('UPDATE eco_wallet SET coins = coins + ?, ts = ? WHERE uid = ?').bind(n, now, uid),
       db.prepare("INSERT INTO eco_led (uid, ts, kind, src, coins, ref) VALUES (?, ?, 'earn', ?, ?, ?)").bind(uid, now, tag, n, want !== n ? `запрошено ${want}, потолок дня` : null),
     ]);
-  } catch (e) { return { ok: false, dup: true, ...(await ecoState(db, uid, true)) }; }
+  } catch (e) { return ecoFail(db, uid, op); }
   return { ok: true, got: n, capped: n < want, ...(await ecoState(db, uid, true)) };
 }
 // траты на мелочи вне рынка и паков (подсказки, жизни, косметика за монеты): только если хватает
@@ -814,16 +825,26 @@ async function ecoSpend(db, uid, body) {
 async function ecoGrant(db, uid, body) {
   const op = ecoOp(body.op), keys = Array.isArray(body.keys) ? body.keys.slice(0, 40).map(String) : [], src = String(body.src || 'reward').slice(0, 40), now = Date.now();
   if (!op || !keys.length) return { ok: false, error: 'bad grant' };
-  const cat = await ecoCat(db), ok = keys.filter((k) => cat.by.has(k));
+  const cat = await ecoCat(db); if (!cat.n) return { ok: false, error: 'no catalog' };
+  if (await ecoDone(db, uid, op)) return { ok: false, dup: true, ...(await ecoState(db, uid, true)) };
+  let ok = keys.filter((k) => cat.by.has(k) && k !== GONE);
   if (!ok.length) return { ok: false, error: 'unknown cards' };
   // потолок в день по редкости; особая карточка (событие, испытание) — каждая один раз на аккаунт
   const day = ecoDay(), grp = (k) => { const r = cat.by.get(k).rar; return r === 'bronze' || r === 'silver' ? 'low' : r === 'gold' ? 'gold' : 'special'; };
-  const cnt = { low: 0, gold: 0, special: 0 }; ok.forEach((k) => cnt[grp(k)]++);
-  for (const g of ['low', 'gold']) {
-    if (!cnt[g]) continue;
+  // лишнее не отменяет остальное: сверх потолка — вернуть списком over (телефон пришлёт завтра), полученную раньше особую — пропустить
+  const all = ok, over = [], cnt = { low: 0, gold: 0, special: 0 }, left = {}, seen = new Set(); ok = [];
+  for (const g of ['low', 'gold']) if (all.some((k) => grp(k) === g)) {
     const got = await db.prepare('SELECT n FROM eco_daily WHERE uid = ? AND day = ? AND src = ?').bind(uid, day, 'cards:' + g).first();
-    if ((got ? got.n : 0) + cnt[g] > ECON.rewardCards[g]) return { ok: false, error: 'daily card limit' };
+    left[g] = Math.max(0, ECON.rewardCards[g] - (got ? got.n : 0));
   }
+  for (const k of all) {
+    const g = grp(k);
+    if (g === 'special') { if (seen.has(k) || (await db.prepare('SELECT 1 FROM eco_once WHERE uid = ? AND k = ?').bind(uid, 'card:' + k).first())) continue; seen.add(k); }
+    else if (left[g]-- <= 0) { over.push(k); continue; }
+    ok.push(k); cnt[g]++;
+  }
+  const skip = all.length - ok.length - over.length;
+  if (!ok.length) return over.length ? { ok: true, keys: [], over, skip } : { ok: false, error: 'already' };
   await ecoWallet(db, uid);
   try {
     await db.batch([
@@ -835,8 +856,8 @@ async function ecoGrant(db, uid, body) {
         db.prepare("INSERT INTO eco_led (uid, ts, kind, src, card) VALUES (?, ?, 'card', ?, ?)").bind(uid, now, src, k),
       ]),
     ]);
-  } catch (e) { return { ok: false, dup: true, ...(await ecoState(db, uid, true)) }; }
-  return { ok: true, keys: ok, ...(await ecoState(db, uid, true)) };
+  } catch (e) { return ecoFail(db, uid, op); }
+  return { ok: true, keys: ok, over, skip, ...(await ecoState(db, uid, true)) };
 }
 // карточки уходят из коллекции по правилам игры (обмен в «Испытаниях», подарок клубу): владелец проверяется,
 // все карточки списываются вместе или ни одна (метка op в кошельке ставится, только если хватает каждой)
@@ -885,6 +906,7 @@ async function ecoStarter(db, uid, body) {
 async function ecoRewardPack(db, uid, body) {
   const op = ecoOp(body.op), lv = Math.floor(Number(body.lv)), P = ECON.packs.find((x) => x.lv === lv), now = Date.now(), day = ecoDay();
   if (!op || !P) return { ok: false, error: 'bad pack' };
+  if (await ecoDone(db, uid, op)) return { ok: false, dup: true, ...(await ecoState(db, uid, true)) };
   const cap = ECON.rewardPacks[lv], got = await db.prepare('SELECT n FROM eco_daily WHERE uid = ? AND day = ? AND src = ?').bind(uid, day, 'rpack' + lv).first();
   if ((got ? got.n : 0) >= cap) return { ok: false, error: 'daily pack limit' };
   const cat = await ecoCat(db); if (!cat.n) return { ok: false, error: 'no catalog' };
@@ -899,7 +921,7 @@ async function ecoRewardPack(db, uid, body) {
         db.prepare("INSERT INTO eco_led (uid, ts, kind, src, card, ref) VALUES (?, ?, 'card', ?, ?, ?)").bind(uid, now, src, c.key, P.name + ' (награда)'),
       ]),
     ]);
-  } catch (e) { return { ok: false, dup: true, ...(await ecoState(db, uid, true)) }; }
+  } catch (e) { return ecoFail(db, uid, op); }
   return { ok: true, keys: cards.map((c) => c.key), ...(await ecoState(db, uid, true)) };
 }
 async function ecoState(db, uid, light) {
@@ -1351,6 +1373,7 @@ async function eco(env, user, body) {
   const db = leanDb(env.DB), uid = user.id, act = String(body.act || '');
   if (LIVE && STAGE_ACTS.includes(act)) return { ok: false, error: 'forbidden' };
   await schema(env.DB); await ecoSchema(env.DB);
+  if (!goneOk) { await dropGone(env.DB); goneOk = true; }
   const admin = async () => isAdminId(env, uid);
   if (act.startsWith('mus_')) return (await admin()) ? musAdmin(db, act, body) : { ok: false, error: 'forbidden' };
   // рынок выключен: новых лотов, ставок и покупок нет, боты стоят; выставленное раньше доходит до конца само (карточка возвращается

@@ -62,7 +62,20 @@ const Rewards = (() => {
     PackOpen.reveal(res, () => { refresh(); then && then(); });
   }
   // открыть пак: minLevel — гарантированная редкость (с пути трофеев и пропуска)
+  // Монеты, очки и карточки записываются до анимации: закрытая игра или ошибка на экране награду не теряют.
   async function openDrop({ title, minLevel = 0, onStart, onDone, label } = {}) {
+    if (typeof Eco !== 'undefined' && Eco.live()) {
+      const lv = Math.max(minLevel, typeof window.__packLv === 'number' ? window.__packLv : PackOpen.rollLevel());
+      onStart && onStart();
+      const c = contents(lv); if (c.coins) Coins.add(c.coins, 'pass');
+      const lime = c.lime && typeof Lime !== 'undefined' ? Lime.add(c.lime, 'pack') : 0, keys = await Eco.rpack(lv, title);
+      quest('pack'); refresh();
+      if (!keys) { onDone && onDone(); return; }
+      const res = Cards.add(keys, { server: true }), got = { coins: c.coins, cards: keys };
+      PackOpen.drop({ title, minLevel: Math.min(minLevel, lv), level: lv, keep: true, label, contents: () => got, onDone,
+        commit: () => { Promise.resolve(lime).then((n) => { if (n && typeof Notify !== 'undefined') setTimeout(() => Notify.lime(n), 1500); }); refresh(); return res; } });
+      return;
+    }
     PackOpen.drop({ title, minLevel, label, contents, commit, onStart, onDone });
   }
 
@@ -94,7 +107,7 @@ const Rewards = (() => {
   }
   function giveReward(r, title) {
     if (r.lime && typeof Lime !== 'undefined') { Lime.add(r.lime, /ДОРОГА/.test(title || '') ? 'road' : 'pass'); (typeof Notify !== 'undefined' ? Notify.lime(r.lime) : toast(`+${r.lime} лаймовых очков прокачки`)); }
-    if (r.coins) { Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(r.coins); }
+    if (r.coins) { Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(r.coins, 'pass'); }
     if (r.lives) { Store.d.shop.lives += r.lives; Store.save(); toast(`+${r.lives} ${plural(r.lives, 'жизнь', 'жизни', 'жизней')}`); }
     if (r.pack !== undefined) openDrop({ title, minLevel: r.pack });
     if (r.card) giveCards([Cards.draw(r.card).key]);

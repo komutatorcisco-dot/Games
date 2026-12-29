@@ -18,12 +18,13 @@ const Eco = (() => {
   // применить ответ сервера: баланс и (если пришли) карточки
   function apply(r) {
     if (!r) return;
-    if (typeof r.coins === 'number') { Store.d.coins = r.coins; }
+    if (typeof r.coins === 'number') { Store.d.coins = r.coins + mine().reduce((s, x) => s + (x.a === 'earn' ? x.n : 0), 0); } // то, что ещё не дошло до сервера, видно сразу
     if (typeof r.admin === 'boolean') { Store.d.admin = r.admin; Store.d.ecoNoAdmin = !!r.noAdmin; } // админка превью
     if (typeof Lime !== 'undefined' && (typeof r.lime === 'number' || Array.isArray(r.up))) Lime.apply(r);
     if (Array.isArray(r.cards)) {
       const s = Store.d.cards || (Store.d.cards = { own: {}, fresh: [] }), was = s.own || {};
-      s.own = {}; s.lock = {}; r.cards.forEach(([k, n, lk]) => { if (n > 0) s.own[k] = n; if (lk > 0) s.lock[k] = lk; }); // lock — копии из наград, на рынок нельзя
+      s.own = {}; s.lock = {}; r.cards.forEach(([k, n, lk]) => { if (n > 0) s.own[k] = n; if (lk > 0) s.lock[k] = lk; });
+      mine().forEach((x) => { if (x.a === 'grant') x.keys.forEach((k) => { s.own[k] = (s.own[k] || 0) + 1; }); }); // lock — копии из наград, на рынок нельзя
       s.fresh = (s.fresh || []).filter((k) => s.own[k]);
       Object.keys(s.own).forEach((k) => { if (!was[k] && !s.fresh.includes(k)) s.fresh.push(k); });
     }
@@ -33,7 +34,7 @@ const Eco = (() => {
   async function sync() {
     const r = await post('state');
     if (!r || !r.ok) { srv = false; return false; }
-    srv = true; apply(r); if (r.gift && typeof Season !== 'undefined') Season.gift(r.gift); if (typeof StarShop !== 'undefined') StarShop.flush();
+    srv = true; apply(r); chain(flush); if (r.gift && typeof Season !== 'undefined') Season.gift(r.gift); if (typeof StarShop !== 'undefined') StarShop.flush();
     if (r.refgift && typeof Refs !== 'undefined') Refs.welcome();
     if ((Store.d.admin || !r.catalog) && typeof Cards !== 'undefined') uploadCatalog(r).catch(() => {}); // пустой каталог может залить любой (первый вход)
     if (typeof App !== 'undefined') App.refresh();
@@ -54,17 +55,55 @@ const Eco = (() => {
   // ---- заработок и траты: игра считает, сервер ограничивает и хранит ----
   let pend = Promise.resolve();
   const chain = (f) => (pend = pend.then(f, f));
+  // Очередь наград (29.12): всё заработанное сначала пишется в телефон и уходит из очереди только после ответа сервера.
+  // Обрыв связи, ошибка сервера или дневной потолок ничего не теряют: отправим ещё раз или на следующий день. Номер операции
+  // (op) не меняется, поэтому дважды награда не выдаётся. Очередь отдельно от сохранения: его может заменить облачное.
+  const QK = 'oldjacksons.eq', me = () => { try { return Telegram.WebApp.initDataUnsafe.user.id || 0; } catch (e) { return 0; } };
+  const today = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // день сервера — по Москве
+  let Q = null, retryT = 0, uid = 0;
+  const queue = () => { if (!Q) { try { Q = JSON.parse(localStorage.getItem(QK)) || []; } catch (e) { Q = []; } if (!Array.isArray(Q)) Q = []; } return Q; };
+  const keepQ = () => { try { localStorage.setItem(QK, JSON.stringify(Q)); } catch (e) { /* нет места — очередь в памяти */ } };
+  const mine = () => { uid = me(); return queue().filter((x) => x.u === uid); };
+  const live = () => stage() && (srv || (typeof Board !== 'undefined' && !!Board.ready()));
+  const put = (x) => { const it = { op: opid(), u: me(), ...x }; queue().push(it); keepQ(); return it; };
+  const drop = (it) => { Q = queue().filter((x) => x !== it); keepQ(); };
+  const later = () => { if (!retryT) retryT = setTimeout(() => { retryT = 0; chain(flush); }, 20000); };
+  // отправить одну награду; null — осталась в очереди
+  async function send(it, quiet = true) {
+    const { a, op, u, day, ...body } = it, r = await post(a, { ...body, op });
+    if (!r) return null;
+    if (/^daily (pack|card) limit$/.test(r.error || '')) { it.day = today(); keepQ(); return null; }
+    if (!r.ok && !r.dup && !/^(bad |unknown|already)/.test(r.error || '')) { later(); return null; } // нет связи или сбой сервера
+    drop(it);
+    if (r.over && r.over.length) put({ a: 'grant', keys: r.over, src: it.src, day: today() }); // сверх потолка дня — придёт завтра
+    apply(r);
+    if (a === 'earn' && r.capped) toast('Дневной запас монет за это уже собран, завтра снова');
+    if (a !== 'earn' && (quiet && a === 'rpack' || !r.ok || r.skip)) { const s = await post('state'); if (s && s.ok) apply(s); }
+    if (quiet && a === 'rpack' && r.ok) toast(`Награда дошла: ${r.keys.length} карточек в коллекции`);
+    return r;
+  }
+  async function flush() { for (const it of mine()) { if (it.day === today()) continue; if (!(await send(it)) && it.day !== today()) break; } }
+  // пак-награда: карточки выбирает и сразу записывает сервер. Ответа нет — пак остаётся в очереди и придёт сам
+  async function rpack(lv, src) {
+    const it = put({ a: 'rpack', lv, src: String(src || 'reward').slice(0, 40) }); let gone = false;
+    const job = chain(async () => (queue().includes(it) ? send(it, gone) : null));
+    const r = await Promise.race([job, new Promise((ok) => setTimeout(() => { gone = true; ok(null); }, 9000))]);
+    if (r && r.ok && r.keys && r.keys.length) return r.keys;
+    if (r && r.dup) { const s = await post('state'); if (s && s.ok) apply(s); toast('Карточки из пака уже в коллекции'); }
+    else toast(it.day ? 'Паков-наград на сегодня хватит. Этот сохранён и придёт завтра' : 'Сервер не ответил. Пак сохранён и придёт сам');
+    return null;
+  }
   function earn(n, src) {
-    if (!srv || !(n > 0)) return;
-    chain(async () => { const r = await post('earn', { n, src: src || 'game', op: opid() }); if (r && typeof r.coins === 'number') apply(r); if (r && r.capped && r.got === 0) toast('Дневной запас монет за это уже собран — завтра снова'); });
+    if (!live() || !(n > 0)) return;
+    const it = put({ a: 'earn', n, src: src || 'game' }); chain(async () => { if (queue().includes(it)) await send(it); });
   }
   function spend(n, src) {
     if (!srv || !(n > 0)) return;
     chain(async () => { const r = await post('spend', { n, src: src || 'shop', op: opid() }); if (r) apply(r); });
   }
   function grant(keys, src) {
-    if (!srv || !keys || !keys.length) return;
-    chain(async () => { const r = await post('grant', { keys, src: src || 'reward', op: opid() }); if (!r || !r.ok) { const s = await post('state'); if (s && s.ok) apply(s); } else apply(r); });
+    if (!live() || !keys || !keys.length) return;
+    for (let i = 0; i < keys.length; i += 40) { const it = put({ a: 'grant', keys: keys.slice(i, i + 40), src: src || 'reward' }); chain(async () => { if (queue().includes(it)) await send(it); }); }
   }
   // ---- паки, стартовый пак, быстрая продажа — карточки выбирает сервер ----
   async function pack(id) { const r = await post('pack', { pack: id, op: opid() }); if (r && typeof r.coins === 'number') Store.d.coins = r.coins; return r; }
@@ -81,7 +120,7 @@ const Eco = (() => {
     Coins.add = (n, src) => { const v = Math.round(n * K()); add0(v); earn(v, src || Eco.src); };
     Coins.spend = (n, src) => { const v = Math.round(n * K()); if (!spend0(v)) return false; spend(v, src); return true; };
     const cadd = Cards.add;
-    Cards.add = (keys, opt = {}) => { const res = cadd(keys); if (srv) { res.forEach((x) => (x.coins = 0)); if (!opt.server) grant(keys, opt.src || Eco.src || 'reward'); } return res; };
+    Cards.add = (keys, opt = {}) => { const res = cadd(keys); if (live()) { res.forEach((x) => (x.coins = 0)); if (!opt.server) grant(keys, opt.src || Eco.src || 'reward'); } return res; };
     // «Испытания» (ИПК) сдают карточки: на сервере они тоже уходят из клуба (иначе сданную можно было бы продать на рынке)
     const use0 = Cards.use;
     Cards.use = (keys) => { const ok = use0(keys); if (ok && srv) chain(async () => { const r = await post('consume', { keys, src: 'sbc', op: opid() });
@@ -93,7 +132,7 @@ const Eco = (() => {
     // в сезоне 1 легенды и «Джексон» из паков не выпадают — их слоты дают золото; описание без обещаний легенд
     if (typeof StarShop !== 'undefined') { const SUB = { legend: '15 карт · минимум 4 золотых', jack: '30 карт · минимум 9 золотых' }; StarShop.ITEMS.forEach((x) => { if (SUB[x.id]) x.sub = SUB[x.id]; }); }
   }
-  return { stage, away, on: () => srv, sync, post, apply, earn, spend, grant, pack, starter, quick, hook, opid, fmt, K, src: '', get busy() { return busy; }, set transport(f) { transport = f; } };
+  return { stage, away, live, rpack, on: () => srv, sync, post, apply, earn, spend, grant, pack, starter, quick, hook, opid, fmt, K, src: '', get busy() { return busy; }, set transport(f) { transport = f; } };
 })();
 
 // =========================== Рынок ===========================
