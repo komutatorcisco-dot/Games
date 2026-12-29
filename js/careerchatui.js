@@ -9,10 +9,21 @@ const CareerChatUI = (C) => {
   // ---------- список ----------
   const row = (s, c) => { const p = E.by(s, c.i), l = last(c), w = c.u || (c.q && !c.q.mine); return `<button class="cr9 ${w ? 'on' : ''}" data-a="sheet:talk:${p.i}">${face(p, 58, shirt(p, 52, s.club))}<span><b>${esc(sur(p.t))}</b><small>${l[0] ? 'Ты: ' : ''}${esc(l[1])}</small></span><i><time>${l[2] === E.day(s) ? time(l[3]) : dt(l[2]).replace(/ \d{4}$/, '')}</time>${w ? '<u></u>' : ''}</i></button>`; };
   const vowRow = (s, p) => { const v = p.vw, n = F.vowN(v), left = v.m; return `<button class="vw9" data-a="sheet:talk:${p.i}">${face(p, 48, shirt(p, 44, s.club))}<span><b>${esc(sur(p.t))}</b><small>${F.vowT(v)}</small>${n ? `<i style="--v:${Math.round(Math.min(1, v.g / v.n) * 100)}%"></i>` : ''}</span><em>${n ? `<b>${n}</b>` : ''}<small>${left < 2 ? 'последний матч' : `ещё ${left} ${pl(left, 'матч', 'матча', 'матчей')}`}</small></em></button>`; };
-  function page() { const s = S(), L = F.list(s), V = F.vows(s); return `${V.length ? `${h3('Ты обещал')}<section class="ch-v">${V.map((p) => vowRow(s, p)).join('')}</section>` : ''}${h3('Чаты')}${L.length ? `<section class="ch-l">${L.map((c) => row(s, c)).join('')}</section>` : '<p class="ck-em">Пока никто не писал. Игроки напишут сами, когда будет повод</p>'}`; }
-  const box = (s) => { const L = F.fresh(s).slice(0, 3), n = F.list(s).length; return n || F.vows(s).length ? `${h3('Сообщения игроков')}<section class="ch-l">${L.map((c) => row(s, c)).join('')}<button class="all9" data-a="page:chats"><b>Все чаты и обещания</b>${I('play')}</button></section>` : ''; };
-  // одна строка на главной: кто-то ждёт ответа
-  const home = (s) => { const c = F.fresh(s)[0]; if (!c) return ''; const p = E.by(s, c.i), l = last(c); return `<button class="ck-n19 ch-h" data-a="sheet:talk:${p.i}"><i class="p">${face(p, 44, shirt(p, 40, s.club))}</i><b><small>${esc(sur(p.t))}</small>${esc(l[1])}</b><u class="on"></u></button>`; };
+  // кабинет: входящие, вся команда, обещания
+  let tb = 'in';
+  const wait = (n) => `${n} ${pl(n, 'игрок ждёт', 'игрока ждут', 'игроков ждут')} ответа`;
+  const LN = [['GK', 'Вратари'], ['DF', 'Защита'], ['MF', 'Полузащита'], ['FW', 'Атака']];
+  const man9 = (s, p) => { const c = F.get(s, p.i), w = c && (c.u || (c.q && !c.q.mine)), why = p.lo ? 'в аренде' : p.vw ? 'ждёт обещанного' : p.tk && !w ? 'думает' : ''; return `<button class="cr9 ${w ? 'on' : ''}" data-a="sheet:talk:${p.i}">${face(p, 58, shirt(p, 52, s.club))}<span><b>${esc(sur(p.t))}</b><small>${mood(p)}${why ? `, ${why}` : ''}</small></span><i>${w ? '<u></u>' : `<s>${I('chat')}</s>`}</i></button>`; };
+  function page() {
+    const s = S(), L = F.list(s), V = F.vows(s), W = F.fresh(s), n = W.length, on = tb === 'v' && !V.length ? 'in' : tb, old = L.filter((c) => !W.includes(c));
+    const list = (t, M) => (M.length ? `${h3(t)}<section class="ch-l">${M.map((c) => row(s, c)).join('')}</section>` : '');
+    const seg = [['in', 'Входящие', n], ['all', 'Команда', 0], ['v', 'Обещания', V.length]].map(([k, t, x]) => `<button role="tab" aria-selected="${on === k}" class="${on === k ? 'on' : ''}" ${k === 'v' && !x ? 'disabled' : ''} data-a="cab:${k}">${t}${x ? `<u>${x}</u>` : ''}</button>`).join('');
+    const b = on === 'v' ? `<section class="ch-v">${V.map((p) => vowRow(s, p)).join('')}</section>` : on === 'all' ? LN.map(([k, t]) => { const M = s.sq.filter((p) => p.p === k).sort((x, y) => x.h - y.h); return M.length ? `${h3(t)}<section class="ch-l">${M.map((p) => man9(s, p)).join('')}</section>` : ''; }).join('')
+      : L.length ? list('Ждут ответа', W) + list('Прочитанные', old) : `<p class="ck-em">Писем пока нет. Можешь написать первым</p>${btn('cab:all', 'Выбрать игрока', 'go')}`;
+    return `<section class="ck-hero lo27 cb9">${C.scene('office', s.club)}<div><span><b>Кабинет</b><small>${n ? wait(n) : 'Все ответы даны'}</small></span></div></section><div class="ck-seg cb9s" role="tablist">${seg}</div>${b}`;
+  }
+  // плитка на главной: кто-то ждёт ответа или просто вход в кабинет
+  const home = (s) => { const W = F.fresh(s), c = W[0], p = c && E.by(s, c.i), n = W.length; return `<button class="cb9h" data-a="page:chats">${p ? face(p, 62, shirt(p, 56, s.club)) : `<i>${I('chat')}</i>`}<span><b>Кабинет</b><small class="${p ? 'on' : ''}">${p ? `${esc(sur(p.t))}: ${esc(last(c)[1])}` : 'Поговорить с игроками'}</small></span>${n ? `<u>${n}</u>` : I('play')}</button>`; };
 
   // ---------- чат ----------
   function fxT(fx) { const o = []; (fx || []).forEach(([k, v]) => { o.push({ h: () => [`настроение ${plus(v)}`, v > 0], m: () => [`команда ${plus(v)}`, v > 0], f: () => [`свежесть ${plus(v)}`, true], x: () => ['подрос на тренировке', true], v: () => [`ждёт: ${v}`, true], pr: () => ['ждёт место в составе 3 матча', true] }[k]()); }); return o.map(([t, g]) => `<span class="${g ? 'g' : 'r'}">${t}</span>`).join(''); }
@@ -69,6 +80,7 @@ const CareerChatUI = (C) => {
   // нажатия; вернёт true, если это наше
   function act(a, vv) {
     const s = S(), sh = C.sheet(), snd = (ok) => { Sound.play(ok ? 'good' : 'bad'); if (ok) C.haptic('ok'); };
+    if (a === 'cab') { tb = vv[0]; Sound.play('tap'); return true; }
     if (a === 'ch9s' || a === 'ch9r') { const c = F.get(s, +vv[0]), n = c ? c.m.length : 0, x = (a === 'ch9s' ? F.say : F.reply)(s, +vv[0], +vv[1]); if (x) { sh.fx = [...(sh.fx || []), ...x.fx]; sh.pop = Math.max(1, F.get(s, +vv[0]).m.length - n); if (n > 21) sh.pop = x.next ? 3 : 2; snd(x.ok); } return true; }
     if (a === 'ch9t') { if (F.ask(s, +vv[0], vv[1])) { sh.fx = []; sh.pop = 2; } return true; }
     if (a === 'ch9c') { C.go({ k: 'pl', v: vv[0], tab: 'c', fresh: 1 }); return true; }
@@ -76,5 +88,5 @@ const CareerChatUI = (C) => {
     if (a === 'prn') { F.next(s); sh.fresh = 1; Sound.play('tap'); return true; } if (a === 'prx') { F.leave(s); C.go(null); return true; } return false;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && st) go(); });
-  return { SH: { talk, press }, page, box, home, card, act, mount, count: (s) => F.fresh(s).length };
+  return { SH: { talk, press }, page, home, card, act, mount, count: (s) => F.fresh(s).length };
 };

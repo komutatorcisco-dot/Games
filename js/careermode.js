@@ -232,13 +232,13 @@ const CMode = (() => {
   // ---------- входящие ----------
   // всё, что ждёт тренера: решения, заявки, спонсор, академия; ниже письма
   const akNew = (s) => E.ak(s).filter((p) => E.akReady(s, p));
-  const inbN = (s) => (s.nat ? 0 : CU.count(s) + (said ? 1 : 0) + E.bids(s).length + (s.pv ? 1 : 0) + (s.ev !== null && s.ev !== undefined ? 1 : 0) + (LU.askV(s) ? 1 : 0) + (spAsk(s) ? 1 : 0) + (LU.campV(s) ? 1 : 0) + ((s.yt || []).length ? 1 : 0) + akNew(s).length + (s.tg || []).filter((x) => x.md === 2).length + (s.msg || []).filter((x) => x.u && prv(x)).length);
+  const inbN = (s) => (s.nat ? 0 : (said ? 1 : 0) + E.bids(s).length + (s.pv ? 1 : 0) + (s.ev !== null && s.ev !== undefined ? 1 : 0) + (LU.askV(s) ? 1 : 0) + (spAsk(s) ? 1 : 0) + (LU.campV(s) ? 1 : 0) + ((s.yt || []).length ? 1 : 0) + akNew(s).length + (s.tg || []).filter((x) => x.md === 2).length + (s.msg || []).filter((x) => x.u && prv(x)).length);
   const inR = (act, pic, t, d, r = '') => `<button class="nr" data-a="${act}"><span class="p">${pic}</span><span class="t"><b>${t}</b><small>${d}</small></span>${r}${I('play')}</button>`;
   function inbox() {
     const s = S(), B = E.bids(s), Y = s.yt || [], K = akNew(s), box = (t, h) => (h ? `${h3(t)}<section class="ck-nl in">${h}</section>` : ''), way = wayV(s), dec = ask(s, 1) + LU.askV(s) + LU.campV(s);
     const bids = B.map((b, n) => { const p = E.by(s, b.i); return p ? inR(`sheet:bid:${n}`, face(p, 50, shirt(p, 44, s.club)), esc(sur(p.t)), `${crest(b.c, 20)}${esc(b.c)}${b.sp === 'rent' ? ', аренда' : b.sp === 'swap' ? ', обмен' : ''}`, `<strong>${money(b.$)}</strong>`) : ''; }).join('');
     const ac = (Y.length ? inR('sheet:look', `<i class="ic9">${I('sc')}</i>`, 'Новички ждут просмотра', `${Y.length} ${pl(Y.length, 'игрок', 'игрока', 'игроков')}`) : '') + K.map((p) => inR(`sheet:ak:${p.i}`, face(p, 50, shirt(p, 44, s.club)), esc(sur(p.t)), 'Готов к основе', `<strong class="rt9 ${tier(p.r)}">${p.r}</strong>`)).join('');
-    return `${dec}${CU.box(s)}${box('Заявки на твоих игроков', bids)}${spAsk(s) ? h3('Спонсор') + spAsk(s) : ''}${box('Академия', ac)}${way ? h3('Переходы') + way : ''}${lettersV(s)}`;
+    return `${dec}${box('Заявки на твоих игроков', bids)}${spAsk(s) ? h3('Спонсор') + spAsk(s) : ''}${box('Академия', ac)}${way ? h3('Переходы') + way : ''}${lettersV(s)}`;
   }
   const chip = (f) => ({ w: '<i class="w">В</i>', d: '<i class="d">Н</i>', l: '<i class="l">П</i>' }[f]);
   const fx = (x) => { const o = []; if (x.b) { const b = E.evMoney(S(), x.b); o.push(`${b > 0 ? '+' : ''}${money(b)}`); } if (x.m) o.push(`настрой ${plus(x.m)}`); if (x.f) o.push(`свежесть ${plus(x.f)}`); if (x.x) o.push('молодые растут'); return o.join(', ') || 'без последствий'; };
@@ -287,7 +287,7 @@ const CMode = (() => {
     return `${lv ? '' : `<div class="wk27">${sc27('office', s.club)}${weekV(s)}</div>` + (LU.on ? '' : scV(s))}${vsCard(s, m, lv ? btn('resume', `Доиграть матч: ${lv.L.min}′, ${lv.L.sc.join(':')}`, 'go') : s.d ? `<div class="ck-go9">${btn('days', 'Продолжить', 'go')}${btn('daygo', 'К матчу', 'dim')}</div>` : btn('tab:match', 'К матчу', 'go'))}
       <section class="ck-hm9"><button data-a="tab:league"><b>${s.step ? `${pc}-е` : '–'}</b><small>цель ${s.goal}-е</small></button><button data-a="go:league:cal">${s.form.length ? `<span>${s.form.map(chip).join('')}</span>` : '<b>–</b>'}<small>форма</small></button><button data-a="sheet:aims">${E.chOn(s) ? ((G) => `<b>${G.filter((g) => g[2] >= 100).length} из ${G.length}</b><small>испытание</small>`)(E.chGoals(s)) : `<b style="color:${hue(s.tru, 25, 50)}">${Math.round(s.tru)}%</b><small>${(s.obj || []).length ? `задачи ${s.obj.filter((o) => o.ok).length} из ${s.obj.length}` : 'доверие'}</small>`}</button></section>
       ${hubB(s, dotOn)}
-      ${CU.home(s) || (N0 ? `<button class="ck-n19" data-a="page:in"><i class="p">${nPic(s, nWho(s, N0.x), 40)}</i><b>${esc(N0.x.x)}</b><u class="${N0.n ? 'on' : ''}"></u></button>` : '')}`;
+      ${CU.home(s)}${N0 ? `<button class="ck-n19" data-a="page:in"><i class="p">${nPic(s, nWho(s, N0.x), 40)}</i><b>${esc(N0.x.x)}</b><u class="${N0.n ? 'on' : ''}"></u></button>` : ''}`;
   }
   // ---------- спонсоры ----------
   // условие словами: за что платят
@@ -1262,7 +1262,7 @@ const plSeg = (T, L, nx) => `<div class="ck-tb27 ${nx ? 'nx' : ''}">${nx ? `<but
     else if (a === 'cmore') { const x = E.cashMore(s); toast(x ? `Правление дало ${money(x)} на трансферы` : x === 0 ? 'Правление отказало. Спроси в следующее окно' : 'Сейчас нельзя'); Sound.play(x ? 'good' : 'bad'); }
     else if (a === 'wmore') { const x = E.wageMore(s); toast(x ? 'Правление подняло лимит зарплат' : x === 0 ? 'Правление отказало. Спроси в следующее окно' : 'Сейчас нельзя'); Sound.play(x ? 'good' : 'bad'); }
     else if (a === 'drop') { const p = E.by(s, +v), r = E.drop(s, +v); if (r) { sheet = null; toast(`${sur(r.p.t)} больше не в команде`); Sound.play('whistle'); } else toast(r === false ? 'Не хватает денег' : 'Сейчас нельзя'); }
-    else if (CU.act(a, vv)) { if (sheet === null) { closeSheet(); return; } }
+    else if (CU.act(a, vv)) { if (a !== 'cab' && sheet === null) { closeSheet(); return; } }
     else if (a === 'slot9') { if (E.dslBuy(s)) { Sound.play('goal'); haptic('ok'); toast(`Мест у личного тренера: ${E.dsl(s)}`); } else toast('Не хватает денег'); }
     else if (a === 'nud') { sheet.pop = 0; const w = root.querySelector('.st30[data-side]'); if (w) { const p = w.dataset.side === 'w' && E.W.P.get(sheet.v), at = (i) => (p ? wm(wAt(s, p, i)) : money(stepN(+w.dataset.a0, +w.dataset.b0, i))), i0 = sheet.pr === undefined ? 13 : sheet.pr, x0 = at(i0); let i = i0; for (let n = 0; n < 40 && at(i) === x0; n++) i = cl((+v > 0 ? Math.floor(i) : Math.ceil(i)) + +v, 0, 40); sheet.pr = i; } return drawSheet(); }
     else if (a === 'hag') { E.front(s, +v); const b = s.bid, p = b && E.by(s, b.i); if (p) { const c = b.c, $ = stepN(Math.round(b.$), Math.round(Math.max((b.b0 || b.$) * 1.4, b.$ * 1.1)), sheet.pr === undefined ? 10 : sheet.pr), x = E.haggle(s, $); sheet.v = '0'; if (x === 'gone') { toast(`${c} встал из-за стола и ушёл`); sheet = null; } else if (x) { said9(`Хочу ${money($)}`, neg('s', x, b.$, c)); delete sheet.pr; if (x === 'ok') haptic('ok'); } Sound.play(x === 'ok' ? 'good' : 'bad'); } }
@@ -1363,7 +1363,7 @@ const plSeg = (T, L, nx) => `<div class="ck-tb27 ${nx ? 'nx' : ''}">${nx ? `<but
     kind: (s, k) => [!s.step && k === 'tr' ? 'Сборы' : DK9[k][0], DK9[k][1]] });
   Object.assign(SH, LU.SH);
   // чат с игроками и пресс-конференция (js/careerchatui.js)
-  const CU = CareerChatUI({ S: S0, esc, sur, pl, face, shirt, crest, btn, I, h3, dt, pos, moodT, hue, haptic, sheet: () => sheet, go: (x) => { sheet = x; }, hex: (c) => cols(c).map((h) => (h.length < 7 ? '#ffffff' : h.slice(0, 7))), crestUrl: (c) => (crUrl(c) ? `img/clubs/${crUrl(c)}` : '') });
+  const CU = CareerChatUI({ scene: sc27, S: S0, esc, sur, pl, face, shirt, crest, btn, I, h3, dt, pos, moodT, hue, haptic, sheet: () => sheet, go: (x) => { sheet = x; }, hex: (c) => cols(c).map((h) => (h.length < 7 ? '#ffffff' : h.slice(0, 7))), crestUrl: (c) => (crUrl(c) ? `img/clubs/${crUrl(c)}` : '') });
   Object.assign(SH, CU.SH);
   // архив сезонов: победители, «Золотой мяч», рекорды лиг, кто закончил (js/careerhist.js)
   const HU = CareerHistUI({ esc, sur, pl, face, shirt, crest, btn, I, h3, flag: (l) => flag9(l), cupI, champs });
