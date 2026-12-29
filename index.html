@@ -41,6 +41,32 @@
   fit(); addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
 })();
 </script>
+<script>
+// Защита от вылета при запуске (30.12). На некоторых айфонах система закрывает страницу во время загрузки: заставка пропадает и экран чёрный.
+// Каждый запуск отмечает в памяти телефона, до чего дошёл. Прошлый оборвался — этот без 3D (window.__lite); оборвался и он — экран с причиной.
+window.JGStart = (function () {
+  var K = 'jg.start', b = {}, now = Date.now(), over = false, L = null;
+  try { L = localStorage; b = JSON.parse(L.getItem(K) || '{}') || {}; } catch (e) { b = {}; }
+  function put() { try { L.setItem(K, JSON.stringify(b)); } catch (e) {} }
+  function mark(s) { if (over) return; b.st = s; put(); }
+  function done(ok) { if (over) return; over = true; b.run = 0; if (ok) { b.f = 0; if (!window.__lite) b.n = 0; } put(); }
+  if (window.__jgShell) return { mark: function () {}, done: function () {}, was: null };
+  var was = null;
+  if (b.run) { b.f = (b.f || 0) + 1; b.n = (b.n || 0) + 1; was = { st: b.st || '?', n: b.n, f: b.f }; if (b.n >= 2) b.until = now + 7 * 864e5; } // вылетело дважды — неделю без 3D
+  window.__lite = !!((b.f || 0) >= 1 || (b.until || 0) > now); if (window.__lite) document.documentElement.classList.add('lite');
+  if (was && b.f >= 3) {
+    var os = (/OS (\d+[_\d]*) like Mac/.exec(navigator.userAgent) || /(Android [\d.]+)/.exec(navigator.userAgent) || [0, '?'])[1].replace(/_/g, '.');
+    b.run = 0; b.f = 1; put(); over = true; window.stop();
+    document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;box-sizing:border-box;background:#0b0e17;color:#fff;font:500 17px/1.45 system-ui,sans-serif;text-align:center"><b style="font-size:24px">Игра не запускается на этом телефоне</b><span style="max-width:340px;color:#c9cede">Сделай скриншот этого экрана и отправь в комментарии канала, так мы быстрее починим.</span><span id="w" style="padding:12px 16px;border-radius:12px;background:#171c2a"></span><button onclick="location.reload()" style="min-height:52px;padding:0 28px;border:0;border-radius:14px;background:#bce163;color:#10150a;font:700 18px system-ui,sans-serif">Попробовать ещё раз</button></body>';
+    document.getElementById('w').textContent = 'Система: ' + os + ' · шаг: ' + was.st;
+    return { mark: function () {}, done: function () {}, was: was };
+  }
+  b.run = 1; b.st = 'страница'; put();
+  addEventListener('pagehide', function () { done(false); }); // закрыли или ушли сами — это не вылет
+  document.addEventListener('visibilitychange', function () { if (document.hidden) done(false); });
+  return { mark: mark, done: done, was: was };
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800;900&display=swap" media="print" onload="this.media='all'">
@@ -122,6 +148,7 @@
 </div>
 <script src="js/build.js?v=__now" onerror="window.BUILD='29.12'"></script>
 <script>
+JGStart.mark('заставка');
 // Загрузочный экран: полоска честная — скрипты (до 70%), облако и шрифты, картинки главной; потом плавно исчезает.
 (function () {
   var el = document.getElementById('boot'), lw = el.querySelector('.bt-lw'), bar = el.querySelector('.bt-bar i'), pct = el.querySelector('.bt-pct'), lbl = el.querySelector('.bt-lbl'), tipEl = el.querySelector('.bt-tip');
@@ -133,10 +160,10 @@
   setTimeout(function () { var v = document.getElementById('bt-ver'); if (v) v.textContent = 'Версия: ' + (window.BUILD || 'локальная'); }, 300);
   document.addEventListener('load', function (e) {
     var t = e.target; if (!t || t.tagName !== 'SCRIPT' || done) return;
-    loaded++; var total = document.querySelectorAll('script[src]').length || 1;
+    if (!started) JGStart.mark((t.getAttribute('src') || '').split('?')[0].replace('js/', '')); loaded++; var total = document.querySelectorAll('script[src]').length || 1;
     target = Math.max(target, Math.min(0.7, 0.05 + 0.65 * loaded / Math.max(total, 60)));
   }, true);
-  function hide() { if (gone) return; gone = true; clearInterval(tipT); el.classList.add('out'); setTimeout(function () { el.remove(); }, 500); }
+  function hide() { if (gone) return; gone = true; JGStart.mark('главная'); setTimeout(function () { JGStart.done(true); }, 4000); clearInterval(tipT); el.classList.add('out'); setTimeout(function () { el.remove(); }, 500); }
   (function tick() {
     if (gone) return;
     p += Math.max(0.0015, (target - p) * 0.1); if (p > target) p = target;
@@ -155,7 +182,7 @@
   setTimeout(function () { stuck('Игра не загрузилась', 'Проверь интернет или VPN и нажми «Обновить».' + (window.__errs && __errs[0] ? ' Ошибка: ' + __errs[0].slice(0, 90) : '')); }, 35000);
   window.Boot = {
     afterInit: function (cloud) {
-      started = true; slow.hidden = true; setTimeout(finish, 12000); // страховка: после запуска ждём картинки не дольше 12 секунд
+      JGStart.mark('запуск'); started = true; slow.hidden = true; setTimeout(finish, 12000); // страховка: после запуска ждём картинки не дольше 12 секунд
       target = Math.max(target, 0.72); lbl.textContent = 'Подтягиваем прогресс…';
       within(Promise.resolve(cloud).catch(function () {}), 3500).then(function () {
         target = Math.max(target, 0.8); lbl.textContent = 'Шрифты…';
@@ -727,7 +754,7 @@
   <div class="toast" id="toast" hidden></div>
 </div>
 
-<script defer src="js/core.js?v=20261229-s1"></script>
+<script defer src="js/core.js?v=20261230-g1"></script>
 <script defer src="js/plate.js?v=20261123-pl2"></script>
 <script defer src="js/notify.js?v=20261223-h4"></script>
 <script defer src="js/drag.js?v=20261014a"></script>
@@ -766,7 +793,7 @@
 <script defer src="js/xdraft/week.js?v=20261229-x2"></script>
 <script defer src="js/xdraft/run.js?v=20261229-x2"></script>
 <script defer src="js/xdraft/ui.js?v=20261229-x1"></script>
-<script defer src="js/arena3d.js?v=20261220-post1"></script>
+<script defer src="js/arena3d.js?v=20261230-g1"></script>
 <script defer src="js/playerkit.js?v=20261228-foto1"></script>
 <script defer src="js/xdraft/match.js?v=20261229-h1"></script>
 <script defer src="js/squad.js?v=20261230-e3"></script>
@@ -794,7 +821,7 @@
 <link rel="stylesheet" href="css/league.css?v=20261220-vert1">
 <link rel="stylesheet" href="css/fx.css?v=20261220-vert1">
 <link rel="stylesheet" href="css/skin.css?v=20261220-vert1">
-<link rel="stylesheet" href="css/clean.css?v=20261223-n1">
+<link rel="stylesheet" href="css/clean.css?v=20261230-g1">
 <link rel="stylesheet" href="css/jg-ui.css?v=20261223-g4">
 <link rel="stylesheet" href="css/evq.css?v=20261220-vert1">
 <link rel="stylesheet" href="css/vert.css?v=20261228-my1">

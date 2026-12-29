@@ -15,7 +15,7 @@ const Arena3D = (() => {
   let glOk = null;
   function supported() {
     if (glOk !== null) return glOk;
-    try { const c = document.createElement('canvas'); glOk = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { glOk = false; }
+    try { const c = document.createElement('canvas'); glOk = !window.__lite && !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { glOk = false; }
     return glOk;
   }
   const W = 105, H = 68;
@@ -634,6 +634,7 @@ const Arena3D = (() => {
     if (!supported()) return null;
     await three();
     if (bd) { host.appendChild(bd.canvas); bd.size(); return bd; }
+    if (window.JGStart) JGStart.mark('3D');
     const V = setup(host, { dpr: 1.5 }), { scene, camera, renderer } = V;
     renderer.toneMappingExposure = 1.05;
     scene.background = new THREE.Color(0x060a1c); scene.fog = new THREE.Fog(0x060a1c, 120, 300);

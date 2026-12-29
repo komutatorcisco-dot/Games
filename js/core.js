@@ -35,6 +35,11 @@ const Oops = (() => {
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
     clearTimeout(timer); timer = setTimeout(send, 1500);
   }
+  // прошлый запуск оборвался (js в index.html, JGStart): игроку ничего не показываем, админу — на каком шаге
+  if (window.JGStart && JGStart.was && [2, 5].includes(JGStart.was.n)) setTimeout(() => { try {
+    const W = window.Telegram && window.Telegram.WebApp, w = JGStart.was; if (!W || !W.initData || typeof CONFIG === 'undefined' || !CONFIG.api) return;
+    fetch(CONFIG.api + '/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ initData: W.initData, nick: 'авто', text: `Вылет при запуске, шаг: ${w.st}, всего: ${w.n}`, info: navigator.userAgent }) }).catch(() => {});
+  } catch (e) { /* без отправки */ } }, 4000);
   if (list.length) setTimeout(() => { show(); send(); }, 0);
   window.addEventListener('error', (ev) => {
     // «Script error.» без файла — ошибка в чужом скрипте (Telegram, CDN): браузер прячет подробности, игре она не мешает
