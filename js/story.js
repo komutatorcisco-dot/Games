@@ -38,6 +38,7 @@ const Story = (() => {
       <section class="sty-hd ${lock ? 'lock' : ''}"><img class="sty-bg" src="img/story/ch${c.id}.webp?v=1" alt=""><span class="sty-cast">${c.team.map((n) => STORY.face(n)).join('')}</span>
         <div><small>Глава ${c.id}</small><b>${esc(c.t)}</b><p>${esc(c.about)}</p></div><em>★ ${chStars(c)} / ${c.levels.length * 3}</em></section>
       <div class="sty-chs">${CH.map((x) => `<button class="${x.id === sel ? 'on' : ''} ${chOpen(x) ? '' : 'lock'}" data-st-ch="${x.id}" style="--ch:${x.c}"><img src="img/story/ch${x.id}.webp?v=1" alt=""><b>${x.id}. ${esc(x.t)}</b></button>`).join('')}</div>
+      ${typeof XModes !== 'undefined' ? XModes.storyCard(c.id, lock) : ''}
       <div class="sty-road">${road}</div>
       ${lock ? `<div class="sty-go"><span>Сначала пройди главу «${esc(CH[sel - 2].t)}»</span></div>` : `<div class="sty-go"><button class="fm-btn gold" data-st-lv="${L[c0].ch === c.id ? c0 : c.from}">${L[c0].ch === c.id && !stars(c0) ? `Играть уровень ${num(c0)}` : 'Переиграть уровень'}</button></div>`}
     </div>`;

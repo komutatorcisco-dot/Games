@@ -279,8 +279,10 @@ const FCM = (() => {
   // плашка футбола запускает режим, плашка разделов (Угадай, Викторины…) открывает его игры. Назад — снова сюда.
   const PLATES = [
     { go: 'data-fm-mode="hero"', t: 'Голевой момент', d: 'Новое · рисуй пас пальцем', img: 'img/fcm/poster-hero.webp?v=1', c: '#ffd23c' },
-    { go: 'data-act="xdraft"', t: 'Драфт', d: 'Собери состав и пройди турнир', img: 'img/fcm/plate-draft.webp?v=2', c: '#b98bff' },
+    { go: 'data-act="xdraft"', t: 'Драфт', d: 'Шесть видов, турнир и серии', img: 'img/fcm/plate-draft.webp?v=2', c: '#b98bff' },
     { go: 'data-fm-mode="mgr"', t: 'Товарищеский', d: 'Матч против клуба или друга', img: 'img/fcm/poster-mgr.webp?v=1', c: '#ffd23c' },
+    { go: 'data-xm9="hist"', t: 'Перепиши историю', d: 'Великие матчи с переломной минуты', fc: ['Стивен Джеррард', 'Дидье Дрогба'], c: '#7fe0a0' },
+    { go: 'data-xm9="pen"', t: 'Пенальти', d: 'Сколько серий подряд выиграешь', img: 'img/fcm/ball-net.webp?v=1', c: '#56d4ff' },
     { go: 'data-fm-sub="modes:guess"', t: 'Угадай', d: 'Wordle, клубы, карьеры', cat: 'guess', c: '#56d4ff' },
     { go: 'data-fm-sub="modes:quiz"', t: 'Викторины', d: 'Дороже, трансферы, счёт', cat: 'quiz', c: '#ff9f43' },
     { go: 'data-fm-sub="modes:cards"', t: 'Карточные', d: 'Козыри, аукцион, ИПК', cat: 'cards', c: '#ff4f66' },
@@ -288,7 +290,7 @@ const FCM = (() => {
     { go: 'data-fm-sub="modes:pz"', t: 'Головоломки', d: '2048, пятнашки, поп-ит', cat: 'pz', c: '#c59bff' },
   ];
   function plate(x) {
-    const art = x.img ? `<img class="fm-pl-img${/poster-/.test(x.img) ? ' full' : ''}" src="${x.img}" alt="" loading="lazy" style="--z:${x.z || 1}">`
+    const art = x.fc ? `<span class="fm-pl-x9">${x.fc.map((n) => { const c = Cards.all().find((k) => k.name === n); return c && c.face ? `<img src="${FreshFaces.on() ? FreshFaces.url(c.face, 240) : faceSrc(c.face)}" alt="">` : ''; }).join('')}</span>` : x.img ? `<img class="fm-pl-img${/poster-/.test(x.img) ? ' full' : ''}" src="${x.img}" alt="" loading="lazy" style="--z:${x.z || 1}">`
       : `<span class="fm-pl-icons">${shelfGames(x.cat).slice(0, 4).map((g) => { const im = gImg(g.key); return im ? `<img src="${im}" alt="" loading="lazy">` : ''; }).join('')}</span>`;
     const n = x.cat ? shelfGames(x.cat).length : 0;
     return `<button class="fm-plate" ${x.go} style="--pc:${x.c}"><i class="fm-pl-glow"></i>${art}<span class="fm-pl-t"><b>${x.t}</b><small>${x.d}${n ? ` · ${n} игр` : ''}</small></span></button>`;

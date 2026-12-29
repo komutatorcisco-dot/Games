@@ -23,7 +23,7 @@ const Match11 = (() => {
   function kits() {
     const hx = (h) => (/^#[0-9a-f]{6}/i.test(h) ? h.slice(0, 7) : '#3b4f8f'), n = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), far = (p, q) => Math.hypot(...n(p).map((x, i) => x - n(q)[i])) > 120;
     const of = (t, d) => { const c = {}; t.xi.forEach((p) => { c[p.club] = (c[p.club] || 0) + 1; }); const top = t.club || Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return ((typeof CLUB_COL !== 'undefined' && CLUB_COL[top]) || d).map(hx); };
-    const a = of(V.T[V.me], ['#ffc21f', '#1a1446']), b = of(V.T[1 - V.me], ['#e3243f', '#ffffff']), B = [b[0], b[1], '#f4f4f4', '#2a3048'].find((h) => far(h, a[0])) || '#2a3048'; return [a, [B, B === b[0] ? b[1] : '#22282e']];
+    const a = V.T[V.me].kit || of(V.T[V.me], ['#ffc21f', '#1a1446']), b = V.T[1 - V.me].kit || of(V.T[1 - V.me], ['#e3243f', '#ffffff']), B = [b[0], b[1], '#f4f4f4', '#2a3048'].find((h) => far(h, a[0])) || '#2a3048'; return [a, [B, B === b[0] ? b[1] : '#22282e']];
   }
   const badge = (t) => (t.club ? CMode.crest(t.club, 44) : `<i class="em9">${esc(t.emo || '⚽')}</i>`);
   const online = () => !!(V.link && !V.solo), host = () => V.me === 0;
@@ -31,7 +31,7 @@ const Match11 = (() => {
   // ---------- вход и выход ----------
   function open(o) {
     close(); const T = o.T.map((t) => ({ ...t, xi: pack(t.xi) })); if (!T.every(valid)) { toast('Не получилось собрать составы'); return false; }
-    const M = o.rec ? M11.replay(T[0], T[1], o.seed, o.rec) : M11.create(T[0], T[1], o.seed); if (o.from) { M.min = o.from.min; M.sc = o.from.sc.slice(); M.duel = o.from.duel; M.dn = 0; }
+    const M = o.rec ? M11.replay(T[0], T[1], o.seed, o.rec) : M11.create(T[0], T[1], o.seed); if (o.from) { M.min = o.from.min; M.sc = o.from.sc.slice(); M.duel = o.from.duel; M.dn = 0; if (o.from.over) M.over = true; }
     V = { o, M, T, me: o.me | 0, link: o.link || null, solo: false, nm: T.map((t) => nums(t.form)), or: T.map((t) => order(t.form)), tac: 2, op: 2, sp: online0(o) ? 1 : [1, 2, 4].includes(Store.d.m11sp) ? Store.d.m11sp : 1, queue: [], opk: {}, my: {}, feed: [], q: null, half: false, hf: M.min >= 45 ? 1 : 0, over: M.over, S: null, t: 0, go: !o.link };
     const lt = M.rec.tac[M.rec.tac.length - 1]; if (lt !== undefined) { const p = [Math.floor(lt / 5), lt % 5]; V.tac = p[V.me]; V.op = p[1 - V.me]; }
     V.shown = [M.sc[V.me], M.sc[1 - V.me]]; V.sh = [M.ch[V.me], M.ch[1 - V.me]]; V.kits = kits(); M.ev.slice(-3).forEach((e) => V.feed.unshift(told(e).slice(0, 2)));
@@ -153,7 +153,7 @@ const Match11 = (() => {
     put('.gl', !g ? '' : `${face(g[0], g[1], 54)}<span><b>${esc(V.T[g[0]].xi[g[1]].name)}</b>${g[2] ? `<small>${esc(g[2])}</small>` : ''}</span>`);
     put('.ck-feed', S ? `<div class="pn9"><span><b>${esc(me.name || 'Ты')}</b>${dots(S.k[V.me], n9)}</span><span><b>${esc(op.name || 'Соперник')}</b>${dots(S.k[1 - V.me], n9)}</span></div>` : `${line()}${V.feed.slice(0, 1).map(([t, c]) => { const i = t.indexOf('′ '); return `<p class="${c}"><b>${i > 0 ? t.slice(0, i + 1) : ''}</b>${esc(i > 0 ? t.slice(i + 2) : t)}</p>`; }).join('')}`);
     const x = V.shown[0] - V.shown[1], done = V.over && (!S || S.over);
-    put('.ck-cmd', V.ask && !done ? `<b class="t">Выйти из матча?</b>${online() ? '<small class="c">Соперник доиграет с компьютером, тебе запишут поражение</small>' : '<small class="c">Матч сохранится, доиграешь позже</small>'}<div class="two">${btn('leave', online() ? 'Сдаться' : 'Выйти', 'dim')}${btn('ask', 'Играть дальше', 'go')}</div>`
+    put('.ck-cmd', V.ask && !done ? `<b class="t">Выйти из матча?</b>${online() ? '<small class="c">Соперник доиграет с компьютером, тебе запишут поражение</small>' : `<small class="c">${V.o.nosave ? 'Этот матч придётся начать заново' : 'Матч сохранится, доиграешь позже'}</small>`}<div class="two">${btn('leave', online() ? 'Сдаться' : 'Выйти', 'dim')}${btn('ask', 'Играть дальше', 'go')}</div>`
       : done ? `<b class="t">${S ? (S.sc[V.me] > S.sc[1 - V.me] ? 'Победа по пенальти!' : 'Соперник сильнее по пенальти') : x > 0 ? 'Победа!' : x < 0 ? 'Поражение' : 'Ничья'}</b>${V.o.note ? `<small class="c">${esc(V.o.note(V.shown))}</small>` : ''}${btn('fin', 'Дальше', 'go big')}` : q ? askV(q) : !V.go ? '<b class="t">Ждём соперника…</b>' : V.half ? `<b class="t">Перерыв. ${x > 0 ? 'Счёт в твою пользу' : x < 0 ? 'Надо отыгрываться' : 'Счёт равный'}</b>${btn('second', 'Второй тайм', 'go')}`
         : S ? '' : V.tm ? `<div class="ck-mh"><b>Как играем</b><span>Риск растёт слева направо</span></div>${CMode.tkDef}<div class="t5">${TAC.map(([k, n], t) => `<button class="${V.tac === t ? 'on' : ''}" data-m="tac:${t}">${CMode.tkI(k)}<b>${n}</b></button>`).join('')}</div>`
         : `<div class="tc29"><button data-m="tm">${CMode.tkDef}${CMode.tkI(TAC[V.tac][0])}<span><small>Как играем</small><b>${TAC[V.tac][1]}</b></span><s>Сменить</s></button></div>${V.link ? '' : `<div class="dk27 n2">${CMode.k27('burst', V.burst ? 'pause' : 'play', V.burst ? 'Обычно' : 'К моменту', `go ${V.burst ? 'on' : ''}`)}<button class="k27" data-m="sp"><b>×${V.burst || V.sp}</b><small>Темп</small></button></div>`}`); clock();

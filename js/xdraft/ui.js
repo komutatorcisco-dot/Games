@@ -93,7 +93,7 @@ const XDraft = (() => {
     S().match = null; save();
   }
   function chooseSys(sys) {
-    const a = A(); if (a.stage !== 'sys') return;
+    const a = A(); if (a.stage !== 'sys') return; hub = false;
     const all = Object.keys(XD.FORMATIONS), out = [];
     while (out.length < 5) { const f = all[Math.floor(Math.random() * all.length)]; if (!out.includes(f)) out.push(f); }
     Object.assign(a, { sys, forms: out, stage: 'form' }); save(); render();
@@ -292,8 +292,18 @@ const XDraft = (() => {
     k = Math.max(0.72, k); if (k < 1) slots.forEach((el) => el.style.setProperty('--k', k.toFixed(3)));
   }
   if (typeof addEventListener === 'function') addEventListener('resize', () => requestAnimationFrame(fitPitch));
-  function render() {
+  // первый экран: турнир драфта и новые виды (js/xmodes.js). Начатый состав отсюда продолжается
+  let hub = false;
+  function renderHub(a, box) {
+    const go = a && a.stage !== 'sys', n = go ? filled(a) : 0, best = S().best, T = S().tour, rec = best.new || best.classic;
+    $('#xd-sub').textContent = 'Выбери, как собирать';
+    box.innerHTML = `<section class="x9-hero"><b>Турнир драфта</b><p>${go ? (a.stage === 'done' ? `Состав ${a.form} готов, рейтинг ${XD.teamRating(xiOf(a))}${T && !T.over ? '. Турнир идёт' : ''}` : `Собираешь ${a.form || 'схему'}, готово ${n} из ${11 + XD.BENCH}`) : `23 игрока, 4 матча, награды за каждую победу${rec ? `. Рекорд: рейтинг ${rec.r}` : ''}`}</p>
+      ${go ? '<div class="x9-two"><button class="go" data-act2="cont">Продолжить</button><button data-act2="reset">Новый драфт</button></div>' : '<div class="x9-two"><button class="go" data-sys="new">Новая химия</button><button data-sys="classic">Классическая</button></div>'}</section>
+      ${typeof XModes !== 'undefined' ? `<h3 class="x9-hh">11 игроков и сразу матч</h3>${XModes.shelf()}` : ''}`;
+  }
+  function render(keep) {
     const a = A(), box = $('#xd-body'); if (!box) return;
+    if (hub || !a || a.stage === 'sys') return renderHub(a, box); if (keep === true) return;
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fitPitch);
     const best = S().best;
     $('#xd-sub').textContent = a && a.sys ? `${a.form || ''} · ${a.sys === 'classic' ? 'Классика' : 'Новая химия'}` : 'Собери состав из пятёрок';
@@ -390,8 +400,8 @@ const XDraft = (() => {
     pool();
     if (!A()) fresh();
     sel = null; entering = true; prevTotal = null;
-    if (S().match && !S().match.done && typeof XMatch !== 'undefined') return XMatch.resume(XMatch.DRAFT);
-    render();
+    hub = false; if (S().match && !S().match.done && typeof XMatch !== 'undefined') return XMatch.resume(XMatch.DRAFT);
+    hub = true; render(); hub = $('#xd-body .x9-hero') !== null;
   }
   function bind() {
     $('#xd-body').addEventListener('click', (e) => {
@@ -401,6 +411,7 @@ const XDraft = (() => {
       const ac = e.target.closest('[data-act2]');
       if (ac) {
         const k = ac.dataset.act2;
+        if (k === 'cont') { hub = false; return render(); }
         if (k === 'chem') return chemPanel();
         if (k === 'capt') return openPick('capt');
         if (k === 'finish') return finish();
