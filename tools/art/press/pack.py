@@ -16,3 +16,10 @@ C=4;R=(len(F)+C-1)//C;h=Image.new('RGB',(C*W,R*H));k=Image.new('L',(C*W,R*H))
 for i in range(len(F)):
     b=(X0,Y0,X1,Y1);p=(i%C*W,i//C*H);h.paste(Image.fromarray(calm(A[i]).astype(np.uint8)).crop(b),p);k.paste(Image.fromarray(np.clip(m(i),0,255).astype(np.uint8)).crop(b),p)
 h.save(out+'/heads.webp',quality=80,method=6);k.save(out+'/headm.webp',quality=60,method=6)
+
+# портрет самого тренера сцены
+N0,N1=[Image.open(f'n_{i}.png').convert('RGB') for i in (0,1)]
+from PIL import ImageFilter
+d=np.abs(np.asarray(A[2]).astype(np.float32)-np.asarray(N0).astype(np.float32)).max(-1);al=Image.fromarray(((d>9)*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(.8))
+f=A[2].copy();f.putalpha(al);w=round(266*104/120);x=390-w//2;f=f.crop((x,134,x+w,400))
+f.resize((208,240),Image.LANCZOS).save(sys.argv[2] if len(sys.argv)>2 else 'p0.webp',quality=88,method=6)
