@@ -1,0 +1,41 @@
+// Статистика для админа: доступ только админу, числа сходятся с базой, старые поля на месте.
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+const { DatabaseSync } = require('node:sqlite');
+const sql = new DatabaseSync(':memory:');
+const db = {
+  prepare(text) {
+    return { bind(...args) {
+      let i = 0; const values = [];
+      const query = text.replace(/\?(\d+)?/g, (_, n) => { values.push(args[n ? Number(n) - 1 : i++]); return '?'; });
+      const stmt = sql.prepare(query);
+      return { first: async () => stmt.get(...values) || null, all: async () => ({ results: stmt.all(...values) }), run: async () => { const r = stmt.run(...values); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; } };
+    }, async run() { return this.bind().run(); }, async first() { return this.bind().first(); }, async all() { return this.bind().all(); } };
+  },
+  async batch(items) { sql.exec('BEGIN'); try { const r = []; for (const x of items) r.push(await x.run()); sql.exec('COMMIT'); return r; } catch (e) { sql.exec('ROLLBACK'); throw e; } },
+};
+const sctx = { URLSearchParams, console, Date, crypto: require('node:crypto').webcrypto, TextEncoder, URL, Response, Request, fetch: () => { throw Error('Unexpected network'); } };
+vm.createContext(sctx);
+vm.runInContext(fs.readFileSync('server/worker.js', 'utf8').replace(/^export \{[^}]+\};/gm, '').replace('export default {', 'const worker = {').replace(/^export /gm, '') + '\nglobalThis.testAPI = { schema, setSetting, route, hmac, statsText, dayKey };', sctx);
+const S = sctx.testAPI;
+const TOKEN = '1:test';
+async function initData(id) {
+  const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id, first_name: 'T' }) });
+  const check = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+  const sig = [...new Uint8Array(await S.hmac(await S.hmac('WebAppData', TOKEN), check))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  p.set('hash', sig); return p.toString();
+}
+(async () => {
+  const env = { DB: db, BOT_TOKEN: TOKEN }, now = Date.now(), DAY = 864e5, key = (n) => S.dayKey(now - n * DAY);
+  await S.schema(db); await S.setSetting(db, 'admins', JSON.stringify([5]));
+  const seen = (id, ago, last, V) => { sql.prepare('INSERT INTO seen (id, nick, first, last, days, opens, writable, platform) VALUES (?, ?, ?, ?, ?, ?, 1, ?)').run(id, 'P' + id, now - ago * DAY, now - last * DAY, V.length, V.length, 'ios'); V.forEach((d) => sql.prepare('INSERT INTO visits (day, id) VALUES (?, ?)').run(key(d), id)); };
+  seen(1, 5, 4, [5, 4]); seen(2, 5, 5, [5]); seen(3, 40, 2, [10, 2]); seen(4, 40, 40, []); seen(6, 0, 0, [0]);
+  [[1, 0], [2, 1]].forEach(([c, b]) => sql.prepare('INSERT INTO bot (chat, started, blocked) VALUES (?, ?, ?)').run(c, now, b));
+  sql.prepare('INSERT INTO refs (invitee, inviter, ts) VALUES (2, 1, ?)').run(now - DAY); sql.prepare("INSERT INTO presence (id, game, ts) VALUES (6, 'hub', ?)").run(now); sql.prepare("INSERT INTO presence (id, game, ts) VALUES (1, 'hub', ?)").run(now - DAY);
+  [[1, 'pass', 100, 3], [1, 'legend', 39, 20], [2, 'legend', 0, 1]].forEach(([id, it, st, d], i) => sql.prepare('INSERT INTO purchases (id, item, season, stars, ts) VALUES (?, ?, ?, ?, ?)').run(id, it, i, st, now - d * DAY));
+  const call = async (id) => { const r = await S.route(new Request('https://x/admin/stats', { method: 'POST', body: JSON.stringify({ initData: await initData(id) }) }), env); return { status: r.status, b: await r.json() }; };
+  const no = await call(6); assert.equal(no.status, 403); assert.equal(no.b.total, undefined);
+  const { b } = await call(5); assert.ok(b.ok); assert.equal(b.total, 5); assert.equal(b.live, 1); assert.equal(b.dau30.length, 30); assert.equal(b.dau30[29].day, key(0)); assert.equal(b.dau30[29].n, 1); assert.equal(b.dau30[29].fresh, 1); assert.equal(b.dau30[24].n, 2);
+  assert.equal(b.wau, 4); assert.equal(b.wau0, 1); assert.equal(b.mau, 4); assert.equal(b.ret1, 50, 'один из двух новых вернулся на следующий день'); assert.equal(b.ret30, 50);
+  assert.equal(b.bot.all, 2); assert.equal(b.bot.off, 1); assert.equal(b.refs.all, 1); assert.equal(b.refs.w, 1); assert.equal(b.money30.stars, 139); assert.equal(b.payers, 1); assert.equal(b.money.find((m) => m.item === 'legend').title, 'Легендарный пак'); assert.equal(b.money.find((m) => m.item === 'pass').title, 'Премиум-пропуск');
+  const t = S.statsText(b); assert.ok(!/undefined|NaN|null/.test(t), t); assert.match(t, /сейчас в игре: 1/); console.log('Admin stats: access, counts, bot text passed');
+})().catch((e) => { console.error(e); process.exit(1); });

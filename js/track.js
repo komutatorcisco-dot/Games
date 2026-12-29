@@ -119,64 +119,11 @@ const Track = (() => {
     ]);
   }
 
-  // ---------- Админка ----------
-  const sec = (ms) => (ms ? (ms >= 60000 ? `${Math.floor(ms / 60000)} мин ${Math.round((ms % 60000) / 1000)} с` : `${Math.round(ms / 1000)} с`) : '—');
-  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.round(m / 60)} ч назад` : `${Math.round(m / 1440)} дн назад`; };
-  async function admin() {
-    Modal.close();
-    Screens.show('admin');
-    const box = $('#admin-body');
-    box.innerHTML = '<div class="bd-empty"><div class="bd-spin"></div><p>Считаем…</p></div>';
-    let st;
-    try { st = await post('/admin/stats', {}); if (!st.ok) throw new Error(st.error); } catch (e) { box.innerHTML = `<div class="bd-empty"><span>📡</span><p>Не удалось загрузить: ${esc(String(e.message || e))}</p></div>`; return; }
-    const max = Math.max(1, ...st.dau.map((d) => d.n));
-    const wd = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
-    box.innerHTML = `
-      <div class="ad-kpis">
-        <div><b>${st.total}</b><small>игроков всего</small></div>
-        <div><b>${st.dau[6].n}</b><small>всего играли сегодня</small></div>
-        <div><b>${st.newToday}</b><small>из них новых</small></div>
-        <div><b>${st.wau}</b><small>за 7 дней</small></div>
-        <div><b>+${st.new7}</b><small>новых за неделю</small></div>
-        <div><b>${st.returnRate}%</b><small>вернулись хотя бы раз</small></div>
-        <div><b>${st.reach}</b><small>бот может написать</small></div>
-        ${st.ret7 !== undefined ? `<div><b>${st.ret7}%</b><small>играют через неделю</small></div>
-        <div><b>${st.avgDays}</b><small>дней в игре в среднем</small></div>
-        <div><b>${st.avgOpens}</b><small>заходов на игрока</small></div>
-        <div><b>${st.online}</b><small>онлайн-матчей за 7 дней</small></div>
-        <div><b>${st.clubs}</b><small>клубов · ${st.inClubs} игроков</small></div>
-        <div><b>${st.reminded}</b><small>напоминаний сегодня · выкл. ${st.remindOff}</small></div>` : ''}
-      </div>
-      <h3 class="section-label">Игроки по дням</h3>
-      <div class="ad-bars">${st.dau.map((d) => `<div><em>${d.n}</em><i style="height:${Math.round((d.n / max) * 100)}%"></i><small>${wd[new Date(d.day).getUTCDay()]}</small></div>`).join('')}</div>
-      <h3 class="section-label">Игры за 7 дней</h3>
-      ${st.games.length ? `<div class="ad-table"><div class="ad-row head"><span>Игра</span><span>Открыли</span><span>Доиграли</span><span>Игроков</span><span>Партия</span></div>
-        ${st.games.map((g) => `<div class="ad-row"><span>${esc(g.title || g.game)}</span><span>${g.opens}</span><span>${g.opens ? Math.round((g.ends / g.opens) * 100) : 0}%</span><span>${g.players}</span><span>${sec(g.avgms)}</span></div>`).join('')}</div>
-        <p class="ad-note">«Доиграли» — сколько открытий закончились экраном итога. Если мало — игру бросают на середине.</p>`
-    : '<p class="ad-note">Пока нет данных — они появятся, когда игроки начнут играть.</p>'}
-      ${st.money ? `<h3 class="section-label">Звёзды</h3>
-      <div class="ad-kpis"><div><b>${st.money7.stars} ⭐</b><small>за 7 дней · покупок ${st.money7.n}</small></div><div><b>${st.money.reduce((x, m) => x + (m.stars || 0), 0)} ⭐</b><small>за всё время</small></div></div>
-      <div class="ad-list">${st.money.map((m) => `<div>${esc(m.item === 'pass' ? 'Премиум-пропуск' : m.item)} — ${m.n} шт · ${m.stars} ⭐</div>`).join('') || '<div>Покупок пока нет</div>'}</div>
-      <h3 class="section-label">Игроки по дням · 2 недели (всего)</h3>
-      ${st.dau14[0] && st.dau14[0].fresh !== undefined ? `<div class="ad-table ad-days"><div class="ad-row head"><span>День</span><span>Всего</span><span>Новых</span><span>Вернулись</span></div>
-        ${st.dau14.slice().reverse().map((d) => `<div class="ad-row"><span>${new Date(d.day).getUTCDate()}.${String(new Date(d.day).getUTCMonth() + 1).padStart(2, '0')}</span><span><b>${d.n}</b></span><span>${d.fresh}</span><span>${Math.max(0, d.n - d.fresh)}</span></div>`).join('')}</div>
-        <p class="ad-note">«Всего» — все, кто открыл игру в этот день (по Москве). «Вернулись» — играли и раньше.</p>` : ''}
-      <div class="ad-bars wide">${st.dau14.map((d) => `<div><em>${d.n}</em><i style="height:${Math.round((d.n / Math.max(1, ...st.dau14.map((x) => x.n))) * 100)}%"></i><small>${new Date(d.day).getUTCDate()}</small></div>`).join('')}</div>
-      <h3 class="section-label">Трофеи</h3>
-      <div class="ad-list">${st.troBuckets.map((b) => `<div>${b.b} 🏆 — ${b.n} игроков</div>`).join('') || '<div>—</div>'}</div>
-      <h3 class="section-label">Лучшие по трофеям</h3>
-      <div class="ad-list">${st.topTro.map((u, i) => `<div>${i + 1}. ${esc(u.emoji || '')} ${esc(u.nick)} — ${u.trophies} 🏆</div>`).join('') || '<div>—</div>'}</div>
-      <h3 class="section-label">Самые большие клубы</h3>
-      <div class="ad-list">${st.topClubs.map((c) => `<div>${esc(c.emoji || '')} ${esc(c.name)} — ${c.n} игроков</div>`).join('') || '<div>Клубов пока нет</div>'}</div>` : ''}
-      <h3 class="section-label">Лучшие по опыту</h3>
-      <div class="ad-list">${st.topXp.map((u, i) => `<div>${i + 1}. ${esc(u.emoji || '')} ${esc(u.nick)} — ${u.xp}</div>`).join('') || '<div>—</div>'}</div>
-      <h3 class="section-label">Устройства</h3>
-      <div class="ad-list">${st.platforms.map((p) => `<div>${esc(p.platform || 'неизвестно')} — ${p.n}</div>`).join('') || '<div>—</div>'}</div>
-      <h3 class="section-label">Ошибки от игроков</h3>
-      <div class="ad-reports">${st.reports.map((r) => `<div><b>${esc(r.nick || 'Игрок')}</b> <small>${ago(r.ts)}</small><p>${esc(r.text)}</p><small>${esc(r.info || '')}</small></div>`).join('') || '<p class="ad-note">Пока никто не писал 👍</p>'}</div>
-      <p class="ad-note">В боте: /stats — эта же сводка, /broadcast текст — написать всем, кто разрешил.</p>`;
-  }
+  // экран со статистикой — js/astats.js
+  const admin = () => { Modal.close(); AStats.open(); };
+  // отметить режим, который живёт вне списка мини-игр (карьера): текущую партию не трогает
+  const mark = (game, title) => push({ game, kind: 'open', title });
 
   const game = () => (cur ? cur.game : '');
-  return { game, open, end, flush, hello, report, admin, askWrite, maybeAsk, on };
+  return { game, open, end, flush, hello, report, admin, mark, askWrite, maybeAsk, on };
 })();

@@ -1678,9 +1678,9 @@ async function stats(env) {
   const now = Date.now();
   if (statsMem && now - statsMem.ts < 5 * 6e4) return statsMem.v;
   await schema(env.DB);
-  try { const c = JSON.parse((await getSetting(env.DB, 'stats:cache')) || 'null'); if (c && now - c.ts < 5 * 6e4) { statsMem = c; return c.v; } } catch (e) { /* пересчитаем */ }
+  try { const c = JSON.parse((await getSetting(env.DB, 'stats:cache2')) || 'null'); if (c && now - c.ts < 5 * 6e4) { statsMem = c; return c.v; } } catch (e) { /* пересчитаем */ }
   const v = await statsRaw(env); statsMem = { ts: now, v };
-  await setSetting(env.DB, 'stats:cache', JSON.stringify(statsMem));
+  await setSetting(env.DB, 'stats:cache2', JSON.stringify(statsMem));
   return v;
 }
 async function statsRaw(env) {
@@ -1727,7 +1727,19 @@ async function statsRaw(env) {
   // новые игроки по дням (по московскому дню первого входа) — чтобы отличать от всех, кто заходил
   const new14 = await all("SELECT date((first + 10800000) / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM seen WHERE first >= ? GROUP BY day", Date.parse(days14[0]) - 3 * 3600e3);
   const dau14 = days14.map((d) => ({ day: d, n: (dau14Rows.find((r) => r.day === d) || {}).n || 0, fresh: (new14.find((r) => r.day === d) || {}).n || 0 }));
-  return { total, newToday, new7, returnRate: oldEnough ? Math.round((returned / oldEnough) * 100) : 0, reach, dau, wau, games, topXp, reports, platforms,
+  // 29.12: месяц по дням, прошлая неделя для сравнения, возвращаемость, кто сейчас в игре, бот, друзья, покупатели
+  const days30 = [...Array(30).keys()].map((i) => dayKey(now - i * 864e5)).reverse(), byDay = (L, d) => (L.find((r) => r.day === d) || {}).n || 0;
+  const v30 = await all('SELECT day, COUNT(*) AS n FROM visits WHERE day >= ? GROUP BY day', days30[0]), f30 = await all("SELECT date((first + 10800000) / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM seen WHERE first >= ? GROUP BY day", Date.parse(days30[0]) - 3 * 3600e3);
+  const dau30 = days30.map((d) => ({ day: d, n: byDay(v30, d), fresh: byDay(f30, d) }));
+  const mau = (await one('SELECT COUNT(DISTINCT id) AS n FROM visits WHERE day >= ?', days30[0])).n || 0, wau0 = (await one('SELECT COUNT(DISTINCT id) AS n FROM visits WHERE day >= ? AND day < ?', dayKey(now - 13 * 864e5), days[0])).n || 0;
+  // пришли за последние 14 дней (без сегодня и вчера) и зашли ровно на следующий день
+  const c1 = await one("SELECT COUNT(*) AS n, COALESCE(SUM(EXISTS (SELECT 1 FROM visits v WHERE v.id = s.id AND v.day = date((s.first + 97200000) / 1000, 'unixepoch'))), 0) AS b FROM seen s WHERE s.first >= ? AND s.first < ?", Date.parse(days14[0]) - 3 * 3600e3, Date.parse(days[5]) - 3 * 3600e3);
+  const c30 = await one('SELECT COUNT(*) AS n, COALESCE(SUM(last >= first + ?1), 0) AS b FROM seen WHERE first < ?2', 30 * 864e5, now - 30 * 864e5), pct = (x) => (x.n ? Math.round(x.b / x.n * 100) : 0);
+  const live = (await one('SELECT COUNT(*) AS n FROM presence WHERE ts >= ?', now - 300000)).n || 0, bot = await one('SELECT COUNT(*) AS "all", COALESCE(SUM(blocked), 0) AS off FROM bot');
+  const refs = await one('SELECT COUNT(*) AS "all", COALESCE(SUM(ts >= ?), 0) AS w FROM refs', now - 7 * 864e5);
+  const money30 = await one('SELECT COUNT(*) AS n, COALESCE(SUM(stars), 0) AS stars FROM purchases WHERE ts >= ?', now - 30 * 864e5), payers = (await one('SELECT COUNT(DISTINCT id) AS n FROM purchases WHERE stars > 0')).n || 0;
+  money.forEach((m) => { m.title = m.item === 'pass' ? 'Премиум-пропуск' : (SHOP[m.item] || {}).title || m.item; });
+  return { at: now, dau30, mau, wau0, ret1: pct(c1), ret30: pct(c30), live, bot, refs, money30, payers, total, newToday, new7, returnRate: oldEnough ? Math.round((returned / oldEnough) * 100) : 0, reach, dau, wau, games, topXp, reports, platforms,
     topTro, troBuckets, money, money7, clubs, inClubs, topClubs, online, reminded, remindOff, ret7: old7 ? Math.round((back7 / old7) * 100) : 0, avgDays, avgOpens, dau14 };
 }
 
@@ -1736,13 +1748,13 @@ function statsText(st) {
   return [
     '📊 Статистика игр',
     `Игроков всего: ${st.total} · новых сегодня: ${st.newToday} · за 7 дней: ${st.new7}`,
-    `Заходят сегодня: ${st.dau[6].n} · за неделю: ${st.wau}`,
-    `Вернулись хотя бы раз: ${st.returnRate}%`,
+    `Сегодня: ${st.dau[6].n} · вчера: ${st.dau[5].n} · сейчас в игре: ${st.live}`, `За неделю: ${st.wau} · за 30 дней: ${st.mau}`,
+    `Возвращаются на следующий день: ${st.ret1}% · через неделю: ${st.ret7}%`, `Звёзды за 7 дней: ${st.money7.stars} · за 30 дней: ${st.money30.stars}`,
     `Бот может написать: ${st.reach}`,
     '', 'По дням: ' + st.dau.map((d) => `${d.day.slice(8)}.${d.day.slice(5, 7)} — ${d.n}`).join(', '),
     '', 'Игры за 7 дней (открыли / доиграли / игроков / средняя партия):',
     ...st.games.slice(0, 15).map((g) => `• ${g.title || g.game}: ${g.opens} / ${g.ends} (${g.opens ? Math.round((g.ends / g.opens) * 100) : 0}%) / ${g.players} / ${sec(g.avgms)}`),
-    '', `Ошибок прислали: ${st.reports.length ? st.reports.length + ' (последние в приложении, вкладка «Профиль» → «Админка»)' : 'нет'}`,
+    '', `Ошибок прислали: ${st.reports.length ? st.reports.length + ' (последние в игре: меню → «Статистика»)' : 'нет'}`,
   ].join('\n');
 }
 
