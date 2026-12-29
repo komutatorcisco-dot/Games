@@ -140,12 +140,13 @@ const total = () => sql.prepare('SELECT SUM(coins) AS s FROM eco_wallet').get().
   const sk = sp.keys.find((k) => /^G/.test(k)), skc = sql.prepare('SELECT * FROM eco_cat WHERE key = ?').get(sk), [slo, shi] = T.Price.range(skc, 0, 0);
   assert.equal((await call(60, { act: 'm_list', key: sk, start: slo, bin: shi, dur: 1, op: op() })).ok, false, 'карточку из стартового пака на рынок не выставить');
   const qsk = await call(60, { act: 'quick', key: sk, op: op() }); assert.ok(qsk.ok, 'а быстро продать можно');
-  // награды карточками: особая — один раз, золото — не больше 8 в день
+  // награды карточками: особая — один раз, золото — не больше потолка в день
   assert.ok((await call(60, { act: 'grant', keys: ['JG:x'], src: 'event', op: op() })).ok);
   assert.equal((await call(60, { act: 'grant', keys: ['JG:x'], src: 'event', op: op() })).ok, false, 'особую карточку не выдать дважды');
 
-  const g0 = cards(60, 'G3'), gb = cards(60, 'B2'), over = await call(60, { act: 'grant', keys: [...Array(9).fill('G3'), 'JG:x', 'B2'], src: 'event', op: op() });
-  assert.equal(cards(60, 'G3') - g0, 8, 'больше 8 золотых в день нельзя'); assert.equal(cards(60, 'B2') - gb, 1, 'остальные карточки награды не пропадают');
+  const g0 = cards(60, 'G3'), gb = cards(60, 'B2'); assert.ok((await call(60, { act: 'grant', keys: Array(T.ECON.rewardCards.gold).fill('G3'), src: 'event', op: op() })).ok);
+  const over = await call(60, { act: 'grant', keys: ['G3', 'JG:x', 'B2'], src: 'event', op: op() });
+  assert.equal(cards(60, 'G3') - g0, T.ECON.rewardCards.gold, 'защита от накрутки: больше потолка золотых в день нельзя'); assert.equal(cards(60, 'B2') - gb, 1, 'остальные карточки награды не пропадают');
   assert.equal(JSON.stringify([over.ok, over.over, over.skip]), JSON.stringify([true, ['G3'], 1]), 'лишнее возвращается телефону на завтра');
   // обмен (SBC): всё или ничего
   sql.exec("INSERT INTO eco_cards (uid, key, n) VALUES (60, 'S1', 1) ON CONFLICT(uid, key) DO UPDATE SET n = 1");
