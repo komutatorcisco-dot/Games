@@ -26,7 +26,7 @@
       if (this.c) return; const g = (k) => this.getAttribute(k), n = (k, d) => (g(k) === null || g(k) === '' ? d : +g(k)); this.o = { aim: n('aim', -1), kp: n('kp', 1), k: g('k') || '', d: n('d', 2400), big: g('hi') === '1' };
       this.c = document.createElement('canvas'); this.prepend(this.c); this.t0 = performance.now(); this.seed = Math.random();
       Promise.all([load(), skinOf(g('ku'), SKIN[1]), skinOf(g('gu'), SKIN[0])]).then(([I, ks, gs]) => { if (!this.isConnected) return; this.I = I; const late = performance.now() - this.t0; if (late > 250 && this.o.aim >= 0) this.t0 += Math.min(late, this.o.d * 0.2); this.K = sheet(I[0], I[1], 0, rgb(g('sh'), [230, 180, 40]), ks); this.G = sheet(I[0], I[1], 1, rgb(g('gk'), [240, 140, 50]), gs); this.classList.add('on'); this.run(); }).catch(() => this.classList.add('on'));
-      this.ro = typeof ResizeObserver !== 'undefined' && new ResizeObserver(() => this.fit()); if (this.ro) this.ro.observe(this); this.fit();
+      this.ro = typeof ResizeObserver !== 'undefined' && new ResizeObserver(() => this.fit()); if (this.ro) { this.ro.observe(this); if (this.bar()) this.ro.observe(this.bar()); } this.fit();
       // удар жестом: от мяча к нужному месту ворот
       this.addEventListener('pointerdown', (e) => { this.dn = [e.clientX, e.clientY]; }); this.addEventListener('pointerup', (e) => { const a = this.dn; this.dn = null; if (!a || Math.hypot(e.clientX - a[0], e.clientY - a[1]) < 40) return; let best = null, bd = 90; this.querySelectorAll('button').forEach((b) => { const r = b.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY); if (d < bd) { bd = d; best = b; } }); if (best) { e.preventDefault(); best.click(); } });
     }
@@ -34,9 +34,12 @@
     fit() {
       const w = this.clientWidth, h = this.clientHeight; if (!w || !h) return; const r = Math.min(2, window.devicePixelRatio || 1); this.w = w; this.h = h; this.r = r; const cw = Math.round(w * r), ch = Math.round(h * r); if (this.c.width !== cw) this.c.width = cw; if (this.c.height !== ch) this.c.height = ch;
       // ворота во всю ширину, но мяч и перекладина всегда в кадре
-      const top = Math.min(92, h * 0.17), f = Math.min(w * 0.93 / (2 * GW / CAM.z), (h - top - 26) / 0.46), hor = Math.max(top - 0.0286 * f + 4, Math.min(h * 0.47 - 0.17 * f, h - 0.5 * f - 14)); this.f = f; this.hy = hor; // экранная высота оси камеры
+      const top = Math.max(Math.min(92, h * 0.17), this.under() + 14), f = Math.min(w * 0.93 / (2 * GW / CAM.z), (h - top - 26) / 0.46), hor = Math.max(top - 0.0286 * f + 4, Math.min(h * 0.47 - 0.17 * f, h - 0.5 * f - 14)); this.f = f; this.hy = hor; // экранная высота оси камеры
       this.querySelectorAll('button').forEach((b) => { const i = +b.dataset.i, p = this.at(...this.spot(i, 1)); b.style.left = p[0] + 'px'; b.style.top = p[1] + 'px'; const W = f * 1.95 / CAM.z, H = f * (this.o.big ? 1.15 : 2.3) / CAM.z; b.style.width = W + 'px'; b.style.height = Math.max(44, H) + 'px'; }); if (this.I) this.draw(performance.now());
     }
+    // табло поверх сцены: в Telegram на айфоне оно ниже из-за кнопок сверху, ворота должны быть под ним
+    under() { const H = this.bar(); if (!H) return 0; const t = this.getBoundingClientRect().top; return Math.min(this.h * 0.45, Math.max(0, ...[H, ...H.querySelectorAll('*')].filter((e) => e.offsetHeight).map((e) => e.getBoundingClientRect().bottom - t))); }
+    bar() { const b = this.closest('.ck-lv'); return b && b.querySelector('header'); }
     at(x, y, z = 0) { const d = CAM.z - z, k = this.f / d; return [this.w / 2 + x * k, this.hy + (CAM.y - y) * k, k]; }
     spot(i, mark) { return [(i % 3 - 1) * (mark ? 2.05 : TX), this.o.big ? (i > 2 ? 1.95 : 0.55) : mark ? 1.25 : 1.05, 0]; }
     run() { cancelAnimationFrame(this.raf); const f = (t) => { this.draw(t); this.raf = requestAnimationFrame(f); }; this.raf = requestAnimationFrame(f); }
