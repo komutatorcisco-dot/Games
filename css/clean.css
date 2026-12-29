@@ -196,3 +196,7 @@ body.fcm-on .mk-sh { overflow: auto; }
 
 /* лёгкий режим после вылета при запуске (index.html, JGStart): без размытия под панелями */
 html.lite *, html.lite *::before, html.lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.lite:not(.shown) body > :not(#boot) { display: none !important; } /* блоки открывает JGStart.reveal по одному */
+html.lite * { mix-blend-mode: normal !important; will-change: auto !important; }
+/* старая главная под новой не нужна: раньше она пряталась, но браузер всё равно её раскладывал и держал в памяти */
+body.fcm-on #hub, body.fcm-on #h2-wall { display: none !important; }

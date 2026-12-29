@@ -1085,6 +1085,10 @@ const FCM = (() => {
     // вернулись на главную из игры — обновить цифры (монеты, задания)
     new MutationObserver(() => { if (document.body.dataset.scr === 'hub') { render(); setTimeout(heroClaim, 400); } }).observe(document.body, { attributes: true, attributeFilter: ['data-scr'] });
   }
-  document.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { init(); } catch (e) { console.error('FCM', e); } }, 0));
+  document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    const G = window.JGStart; if (G) G.mark('экран');
+    try { init(); } catch (e) { console.error('FCM', e); }
+    if (G) { G.mark('экран собран'); G.reveal(() => { if (window.__lite) { render(); dispatchEvent(new Event('resize')); } window.__shown = true; dispatchEvent(new Event('jgshown')); }); }
+  }, 0));
   return { render, insets, refresh: () => render(), open: (t) => { tab = t; render(); }, get tab() { return tab; } };
 })();

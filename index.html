@@ -50,21 +50,40 @@ window.JGStart = (function () {
   function put() { try { L.setItem(K, JSON.stringify(b)); } catch (e) {} }
   function mark(s) { if (over) return; b.st = s; put(); }
   function done(ok) { if (over) return; over = true; b.run = 0; if (ok) { b.f = 0; if (!window.__lite) b.n = 0; } put(); }
-  if (window.__jgShell) return { mark: function () {}, done: function () {}, was: null };
-  var was = null;
-  if (b.run) { b.f = (b.f || 0) + 1; b.n = (b.n || 0) + 1; was = { st: b.st || '?', n: b.n, f: b.f }; if (b.n >= 2) b.until = now + 7 * 864e5; } // вылетело дважды — неделю без 3D
+  if (window.__jgShell) return { mark: function () {}, done: function () {}, was: null, reveal: function (f) { if (f) f(); } };
+  var was = null, now9 = b.until || 0;
+  if (b.run) { b.f = (b.f || 0) + 1; b.n = (b.n || 0) + 1; was = { st: b.st || '?', n: b.n, f: b.f }; if (b.n >= 2) b.until = now + 7 * 864e5;
+    var m9 = /^блок (.+)$/.exec(b.st || ''); if (m9) { b.bad = (b.bad || []).filter(function (x) { return x !== m9[1]; }).concat(m9[1]).slice(-8); } }
+  if (!was && now9 && now9 < now) { b.until = 0; b.bad = []; } // вылетело дважды — неделю без 3D
   window.__lite = !!((b.f || 0) >= 1 || (b.until || 0) > now); if (window.__lite) document.documentElement.classList.add('lite');
   if (was && b.f >= 3) {
     var os = (/OS (\d+[_\d]*) like Mac/.exec(navigator.userAgent) || /(Android [\d.]+)/.exec(navigator.userAgent) || [0, '?'])[1].replace(/_/g, '.');
     b.run = 0; b.f = 1; put(); over = true; window.stop();
     document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;box-sizing:border-box;background:#0b0e17;color:#fff;font:500 17px/1.45 system-ui,sans-serif;text-align:center"><b style="font-size:24px">Игра не запускается на этом телефоне</b><span style="max-width:340px;color:#c9cede">Сделай скриншот этого экрана и отправь в комментарии канала, так мы быстрее починим.</span><span id="w" style="padding:12px 16px;border-radius:12px;background:#171c2a"></span><button onclick="location.reload()" style="min-height:52px;padding:0 28px;border:0;border-radius:14px;background:#bce163;color:#10150a;font:700 18px system-ui,sans-serif">Попробовать ещё раз</button></body>';
-    document.getElementById('w').textContent = 'Система: ' + os + ' · шаг: ' + was.st;
-    return { mark: function () {}, done: function () {}, was: was };
+    document.getElementById('w').textContent = 'Система: ' + os + ' / ' + ((/Version\/([\d.]+)/.exec(navigator.userAgent) || [0, '?'])[1]) + ' · шаг: ' + was.st + (b.bad && b.bad.length > 1 ? ' · ещё: ' + b.bad.slice(0, -1).join(', ') : '');
+    return { mark: function () {}, done: function () {}, was: was, reveal: function () {} };
   }
   b.run = 1; b.st = 'страница'; put();
   addEventListener('pagehide', function () { done(false); }); // закрыли или ушли сами — это не вылет
   document.addEventListener('visibilitychange', function () { if (document.hidden) done(false); });
-  return { mark: mark, done: done, was: was };
+  // лёгкий режим: экран собирается по одному блоку, каждый отмечен. Вылетело на блоке — в следующий раз он пропущен (кроме самых нужных).
+  function reveal(after) {
+    if (!window.__lite) return after && after();
+    var KEEP = ['#app', '#fcm', '#fcm .fm-main', '#app #modal', '#boot'], st = document.createElement('style'), hid = [], skip = [], seen = {};
+    var name = function (e) { return e.id ? '#' + e.id : e.classList.length ? '.' + e.classList[0] : ''; };
+    var add = function (root, pre) { Array.prototype.forEach.call(root ? root.children : [], function (e) { var n = name(e); if (!n || /^(SCRIPT|STYLE|LINK)$/.test(e.tagName) || n === '#boot') return; n = pre + n; if (!seen[n]) { seen[n] = 1; hid.push(n); } }); };
+    add(document.body, ''); add(document.getElementById('app'), '#app '); var main = document.querySelector('#fcm .fm-main'); add(document.getElementById('fcm'), '#fcm '); add(main, '#fcm .fm-main '); // внутрь, пока в блоке один ребёнок, затем ещё на уровень глубже
+    var box = main; while (box && box.children.length === 1) box = box.firstElementChild; if (box) { add(box, '#fcm '); Array.prototype.forEach.call(box.children, function (c) { add(c, '#fcm ' + (name(c) || c.tagName.toLowerCase()) + ' '); }); }
+    window.__blocks = hid.slice();
+    var draw = function () { st.textContent = hid.concat(skip).map(function (s) { return s + '{display:none!important}'; }).join(''); };
+    draw(); document.head.appendChild(st); document.documentElement.classList.add('shown');
+    (function next() {
+      if (!hid.length) { mark('всё показано'); if (after) after(); return; }
+      var s = hid.shift(); if ((b.bad || []).indexOf(s) >= 0 && KEEP.indexOf(s) < 0) { skip.push(s); return next(); }
+      mark('блок ' + s); draw(); void document.body.offsetHeight; requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(next, 70); }); });
+    })();
+  }
+  return { mark: mark, done: done, was: was, reveal: reveal };
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -182,7 +201,7 @@ JGStart.mark('заставка');
   setTimeout(function () { stuck('Игра не загрузилась', 'Проверь интернет или VPN и нажми «Обновить».' + (window.__errs && __errs[0] ? ' Ошибка: ' + __errs[0].slice(0, 90) : '')); }, 35000);
   window.Boot = {
     afterInit: function (cloud) {
-      JGStart.mark('запуск'); started = true; slow.hidden = true; setTimeout(finish, 12000); // страховка: после запуска ждём картинки не дольше 12 секунд
+      JGStart.mark('запуск'); started = true; slow.hidden = true; setTimeout(finish, window.__lite ? 22000 : 12000); // страховка: после запуска ждём картинки не дольше 12 секунд
       target = Math.max(target, 0.72); lbl.textContent = 'Подтягиваем прогресс…';
       within(Promise.resolve(cloud).catch(function () {}), 3500).then(function () {
         target = Math.max(target, 0.8); lbl.textContent = 'Шрифты…';
@@ -198,7 +217,7 @@ JGStart.mark('заставка');
         if (!(window.matchMedia && matchMedia('(orientation: landscape) and (max-height: 620px), (orientation: landscape) and (min-width: 900px)').matches) || window.__fm3d) return;
         target = Math.max(target, 0.95); lbl.textContent = 'Стадион…';
         return within(new Promise(function (r) { addEventListener('fm3d', r, { once: true }); }), 4000);
-      }).then(finish, finish);
+      }).then(function () { return within(window.__lite ? new Promise(function (r) { if (window.__shown) r(); else addEventListener('jgshown', r, { once: true }); }) : Promise.resolve(), 15000); }).then(finish, finish);
     },
   };
 })();
@@ -821,7 +840,7 @@ JGStart.mark('заставка');
 <link rel="stylesheet" href="css/league.css?v=20261220-vert1">
 <link rel="stylesheet" href="css/fx.css?v=20261220-vert1">
 <link rel="stylesheet" href="css/skin.css?v=20261220-vert1">
-<link rel="stylesheet" href="css/clean.css?v=20261230-g1">
+<link rel="stylesheet" href="css/clean.css?v=20261230-g2">
 <link rel="stylesheet" href="css/jg-ui.css?v=20261223-g4">
 <link rel="stylesheet" href="css/evq.css?v=20261220-vert1">
 <link rel="stylesheet" href="css/vert.css?v=20261228-my1">
@@ -922,7 +941,7 @@ JGStart.mark('заставка');
 <script defer src="js/match11.js?v=20261229-x2"></script>
 <script defer src="js/data/greatgames.js?v=20261229-x1"></script>
 <script defer src="js/xmodes.js?v=20261229-x2"></script>
-<script defer src="js/fcm.js?v=20261229-x2"></script>
+<script defer src="js/fcm.js?v=20261230-g2"></script>
 <script defer src="js/fx.js?v=20261228-foto1"></script>
 <script>
 /* Автообновление: Telegram держит старую копию игры. При запуске (и при возврате в игру на главной) сверяем
