@@ -284,7 +284,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   }
   // ---------- новости: { t вид, s сезон, n тур, x текст, i игрок } ----------
   function say(s, t, x, i, d) { put9(s, Object.assign({ t, s: s.season, n: s.step, x, u: 1 }, i ? { i } : {}, d ? { d } : {})); }
-  function put9(s, m) { s.msg = s.msg || []; s.msg.unshift(m); if (s.msg.length > 30) { const w = isW(s.msg[0]), n = s.msg.filter((m) => isW(m) === w).length, cut = n > 17 ? w : !w; for (let i = s.msg.length - 1; i >= 0; i--) if (isW(s.msg[i]) === cut) { s.msg.splice(i, 1); break; } } }
+  function put9(s, m) { s.msg = s.msg || []; s.msg.unshift(m); if (s.msg.length > 25) { const w = isW(s.msg[0]), n = s.msg.filter((m) => isW(m) === w).length, cut = n > 14 ? w : !w; for (let i = s.msg.length - 1; i >= 0; i--) if (isW(s.msg[i]) === cut) { s.msg.splice(i, 1); break; } } }
   // новость о других клубах, а не о нас; место в ленте у своих и чужих раздельное
   const isW = (m) => m.t === 'news' || (m.t === 'market' && !!m.d && m.d.length > 3 && / перешёл из /.test(m.x)) || (m.t === 'cup' && / выиграл Лигу /.test(m.x));
   function enter(s, club) { s.spo = {}; delete s.ak; delete s.ay; s.af = []; s.ct = []; s.club = club; s.up = up0(); ['wb', 'wy', 'wx', 'wq', 'wa', 'wfl'].forEach((k) => { delete s[k]; }); s.bud = startBud(club, s); s.tru = 60; s.mor = 62; squadFrom(s, club); fresh(s); s.goal = goalOf(club, s); delete s.iq; delete s.cash; delete s.fP; delete s.mo; delete s.mp; delete s.cQ; kassa(s); }
@@ -922,7 +922,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
     { let n = 0; played.forEach((i) => { const p = by(s, i); if (p && p.bn) n += p.bn * (p.p === 'GK' || p.p === 'DF' ? (sc[1] ? 0 : 1) : goals.filter((q) => q === i).length + (p.p === 'MF' ? asT.filter((q) => q === i).length : 0)); }); n = Math.round(n); if (n > 0) { sum -= n; L.push(['Бонусы игрокам', -n]); fin(s, 'wg', -n); } }
     const st = stats(L0, sc, my - o.r, s.tac, r), rt = marks(s, played, XI, sc, goals, asT, res, r, L0, st, cKey(s, m)); s.cnt.gm = (s.cnt.gm || 0) + 1; if (res === 'w') { s.cnt.w = (s.cnt.w || 0) + 1; s.cnt.run = (s.cnt.run || 0) + 1; } else s.cnt.run = 0; records(s, sc, m.id, res);
     const op = foes(s, o, sc, res, r, L0); if (m.k !== 'lg') { const V = s.vg = s.vg || {}, q = V[cKey(s, m)] = V[cKey(s, m)] || {}; op.forEach((x) => { if (x[0] && x[4]) q[x[0]] = (q[x[0]] || 0) + x[4]; }); }
-    const fx = { x: XI, f: s.fm, o: fmOf(s, o.id) }, grew = week(s, r, played, L0); if (L0 && L0.fat) played.forEach((i) => { const p = by(s, i); if (p) p.f = cl(p.f - L0.fat * share(L0, i), 30, 100); }); s.cal.push({ n: st0, k: m.k, e: m.e, gr: m.gr, leg: m.leg, r: m.r, id: o.id, home: m.home ? 1 : 0, sc: sc.slice(), res, ...(st.xg ? { xg: st.xg } : {}), ...(pen ? { pen } : {}), ...(L0 && L0.et ? { et: 1 } : {}), c: eu ? s.euro.cup : undefined, ...(L0 && L0.bn && L0.bn.length ? { red: 1 } : {}), ...(res === 'w' && sc[0] - sc[1] === 1 && L0 && (L0.ev || []).filter((x) => x.k === 'goal').slice(-1).some((x) => !x.side && x.min >= 85) ? { late: 1 } : {}) });
+    const fx = { x: XI, f: s.fm, o: fmOf(s, o.id) }, grew = week(s, r, played, L0); if (L0 && L0.fat) played.forEach((i) => { const p = by(s, i); if (p) p.f = cl(p.f - L0.fat * share(L0, i), 30, 100); }); s.cal.push({ n: st0, k: m.k, e: m.e, gr: m.gr, leg: m.leg, r: m.r, id: o.id, home: m.home ? 1 : 0, sc: sc.slice(), res, ...(st.xg && m.k === 'lg' ? { xq: Math.round(st.xg[0] * 100) * 1000 + Math.min(999, Math.round(st.xg[1] * 100)) } : {}), ...(pen ? { pen } : {}), ...(L0 && L0.et ? { et: 1 } : {}), c: eu ? s.euro.cup : undefined, ...(L0 && L0.bn && L0.bn.length ? { red: 1 } : {}), ...(res === 'w' && sc[0] - sc[1] === 1 && L0 && (L0.ev || []).filter((x) => x.k === 'goal').slice(-1).some((x) => !x.side && x.min >= 85) ? { late: 1 } : {}) });
     if (!eu && !cu && !lc && !su) {
       if (st0 === mid(s) - 1) board(s, 0.5);
       s.form.push(res); if (s.form.length > 5) s.form.shift(); const put = (id, x, y) => { const t = s.tbl[id]; t[0]++; t[x > y ? 1 : x === y ? 2 : 3]++; t[4] += x; t[5] += y; }, all = [];
@@ -1187,10 +1187,10 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   const betOf = (s, m) => (s.bt && s.bt[1] === betKey(s, m) ? s.bt[0] : '');
   function betEnd(s, k, sc, res) { if (!k) return null; const ok = BET[k][1](sc, res) ? 1 : 0; s.mor = cl(s.mor + (ok ? 6 : -5), 10, 100); s.tru = cl(s.tru + (ok ? 3 : -2), 1, 100); s.cnt.bet = (s.cnt.bet || 0) + ok; s.bt = null; return [k, ok]; }
   // ---------- награды месяца ----------
-  const monOf = (t) => new Date(t).getUTCMonth(), snap = (s) => ({ m: monOf(date(s, Math.min(s.step, tours(s) - 1))), p: Object.fromEntries(Object.entries(s.tbl).map(([c, t]) => [c, pts(t)])), g: Object.fromEntries(s.sq.map((p) => [p.i, [p.gm, p.rs, p.g]])), l: { ...s.ls } });
+  const monOf = (t) => new Date(t).getUTCMonth(), snap = (s) => ({ m: monOf(date(s, Math.min(s.step, tours(s) - 1))), p: Object.values(s.tbl).map(pts), g: Object.fromEntries(s.sq.map((p) => [p.i, [p.gm, p.rs, p.g]])), l: { ...s.ls } });
   function monthly(s) {
     if (!s.mt) { s.mt = snap(s); return; } if (s.step < tours(s) && monOf(date(s, s.step)) === s.mt.m) return; const M = s.mt, m = M.m; s.mt = snap(s);
-    const T = Object.entries(s.tbl).map(([c, t]) => [pts(t) - (M.p[c] || 0), c]).sort((a, b) => b[0] - a[0] || rnd(s.seed, s.season, m, b[1]) - rnd(s.seed, s.season, m, a[1])), mine = s.sq.map((p) => { const o = M.g[p.i] || [0, 0, 0], n = p.gm - o[0]; return n > 2 ? [(p.rs - o[1]) / n + (p.g - o[2]) * 0.09, p, p.g - o[2]] : null; }).filter(Boolean).sort((a, b) => b[0] - a[0])[0], his = Object.entries(s.ls).map(([k, g]) => [7.15 + (g - (M.l[k] || 0)) * 0.27, k, g - (M.l[k] || 0)]).sort((a, b) => b[0] - a[0])[0];
+    const T = Object.entries(s.tbl).map(([c, t], i) => [pts(t) - ((Array.isArray(M.p) ? M.p[i] : M.p[c]) || 0), c]).sort((a, b) => b[0] - a[0] || rnd(s.seed, s.season, m, b[1]) - rnd(s.seed, s.season, m, a[1])), mine = s.sq.map((p) => { const o = M.g[p.i] || [0, 0, 0], n = p.gm - o[0]; return n > 2 ? [(p.rs - o[1]) / n + (p.g - o[2]) * 0.09, p, p.g - o[2]] : null; }).filter(Boolean).sort((a, b) => b[0] - a[0])[0], his = Object.entries(s.ls).map(([k, g]) => [7.15 + (g - (M.l[k] || 0)) * 0.27, k, g - (M.l[k] || 0)]).sort((a, b) => b[0] - a[0])[0];
     if (T[0][0] < 4) return; const co = T[0][1] === s.club; if (co) { s.tru = cl(s.tru + 4, 0, 100); coachXp(s, 6); award(s, 'mc', m, ''); say(s, 'cup', `Ты лучший тренер месяца! Очков за месяц: ${T[0][0]}.`); }
     if (mine && (!his || mine[0] >= his[0] + 0.2)) { const p = mine[1]; p.h = cl(p.h + 10, 0, 100); award(s, 'mp', m, p.t); say(s, 'cup', `${sn(p.t)} — игрок месяца${mine[2] ? `, голов: ${mine[2]}` : ''}!`, p.i); }
     else if (his && his[2] > 2) say(s, 'news', `Игрок месяца: ${(W.P.get(his[1]) || {}).t}, голов: ${his[2]}.`, 0, [his[1]]);
@@ -1215,7 +1215,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   // ---------- рекорды и легенды клуба ----------
   function records(s, sc, id, res) { const R0 = s.rec = s.rec || {}, d = sc[0] - sc[1]; if (d > 0 && (!R0.big || d > R0.big[0][0] - R0.big[0][1])) R0.big = [sc.slice(), id, s.season]; if (d < 0 && (!R0.bad || d < R0.bad[0][0] - R0.bad[0][1])) R0.bad = [sc.slice(), id, s.season]; s.cnt.unb = res === 'l' ? 0 : (s.cnt.unb || 0) + 1; R0.run = Math.max(R0.run || 0, s.cnt.run || 0); R0.unb = Math.max(R0.unb || 0, s.cnt.unb); }
   const lgd = (s, p) => ({ t: p.t, p: p.p, tm: p.tm || 0, tg: p.tg || 0, k: p.k || '', fc: p.fc || '', c: s.club, i: p.i, n: p.n }), LV0 = (x) => x.tm + x.tg * 2.5;
-  function arch(s, p) { if ((p.tm || 0) < 25) return; s.lgs = (s.lgs || []).concat(lgd(s, p)).sort((a, b) => LV0(b) - LV0(a)).slice(0, 20); }
+  function arch(s, p) { if ((p.tm || 0) < 25) return; s.lgs = (s.lgs || []).concat(lgd(s, p)).sort((a, b) => LV0(b) - LV0(a)).slice(0, 14); }
   const legends = (s, n = 6) => (s.lgs || []).concat(s.sq.filter((p) => (p.tm || 0) >= 15).map((p) => ({ ...lgd(s, p), on: 1 }))).sort((a, b) => LV0(b) - LV0(a)).slice(0, n);
   // ---------- подсказка помощника во время матча: одна, самая нужная ----------
   function tip(s, L, o) {
@@ -1359,7 +1359,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   function log9(s, p, from, to, $, kind) {
     if (s.nat) return; const had = !!s.th, me = from === s.club || to === s.club ? 1 : 0, x = [p.k || '~' + p.t, p.t, from || '', to || '', Math.round($) || 0, s.season, kind, me]; thOf(s);
     if (!had) { const i = s.th.findIndex((q) => { const y = q.split('|'); return y[0] === x[0] && c3of(y[2]) === x[2] && c3of(y[3]) === x[3] && +y[5] === s.season; }); if (i >= 0) s.th.splice(i, 1); } // пересобранная запись о той же сделке
-    s.th.unshift(thIn(x)); const cap = me ? 80 : 60, end = '|' + me; if (s.th.filter((q) => q.endsWith(end)).length > cap) s.th.splice(s.th.map((q) => q.endsWith(end)).lastIndexOf(true), 1);
+    s.th.unshift(thIn(x)); const cap = me ? 60 : 30, end = '|' + me; if (s.th.filter((q) => q.endsWith(end)).length > cap) s.th.splice(s.th.map((q) => q.endsWith(end)).lastIndexOf(true), 1); if (s.th.filter((q) => q.endsWith(end)).length > cap) s.th.splice(s.th.map((q) => q.endsWith(end)).lastIndexOf(true), 1);
   }
   const moveOf = (s, p) => thOf(s).filter((x) => x[0] === (p.k || '~' + p.t)), clubMoves = (s, c) => thOf(s).filter((x) => x[2] === c || x[3] === c);
   // ---------- наш игрок в аренде: играет в настоящих матчах того клуба. lx: клуб, сколько туров учтено, матчи, в старте, минуты, голы, пасы, сумма оценок, жёлтые, лучший матча, туров клуба, последние матчи ----------
@@ -1424,7 +1424,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
       if (x.n > 7 || (x.$ >= cap * 0.99 && x.$ < x.a * 0.85)) { x.e = 'n'; return sgSay(s, x, `${x.b} отступил: ${x.c} просит за него ${mon(x.a)}. ${nm} остаётся.`); }
       return sgSay(s, x, `${x.b} поднял предложение до ${mon(x.$)}. ${x.c} ждёт ${mon(x.a)}, ${nm} ждёт решения.`);
     });
-    if (r() < (op ? 0.3 : 0.12)) ch = sagaNew(s, r) || ch; if (s.sg.length > 9) { const i = s.sg.map((x) => !!x.e && !x.rp).lastIndexOf(true); if (i >= 0) s.sg.splice(i, 1); } return ch;
+    if (r() < (op ? 0.3 : 0.12)) ch = sagaNew(s, r) || ch; if (s.sg.length > 7) { const i = s.sg.map((x) => !!x.e && !x.rp).lastIndexOf(true); if (i >= 0) s.sg.splice(i, 1); } return ch;
   }
   const minL = { GK: 1, DF: 5, MF: 5, FW: 3 };
   const leaving = (s, i) => (s.tg || []).some((x) => x.o && x.i === i), mayGo = (s, p) => !p.ln && !p.lo && p.nw !== wid(s) && !leaving(s, p.i) && s.sq.filter((q) => !leaving(s, q.i)).length > 17 && s.sq.filter((q) => q.p === p.p && !leaving(s, q.i)).length > minL[p.p], canSell = (s, p) => open(s) && mayGo(s, p), canDeal = (s, p) => !s.nat && mayGo(s, p);

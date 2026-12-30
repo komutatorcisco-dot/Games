@@ -17,7 +17,7 @@ const CareerRecap = ((E) => {
   // очки, которые в среднем приносит матч с такими моментами
   function xPts([a, b]) { const P = (l) => { const o = [Math.exp(-l)]; for (let k = 1; k < 11; k++) o.push(o[k - 1] * l / k); return o; }, A = P(a), B = P(b); let w = 0, d = 0; A.forEach((x, i) => B.forEach((y, j) => { if (i > j) w += x * y; else if (i === j) d += x * y; })); return w * 3 + d; }
   function luck(s) {
-    const L = (s.cal || []).filter((m) => m.k === 'lg' && m.xg), n = L.length; if (n < 5) return null; let x = 0, p = 0, up = null, dn = null; const f = [0, 0], g = [0, 0];
+    const L = (s.cal || []).filter((m) => m.k === 'lg' && m.xq).map((m) => ({ ...m, xg: [Math.floor(m.xq / 1000) / 100, m.xq % 1000 / 100] })), n = L.length; if (n < 5) return null; let x = 0, p = 0, up = null, dn = null; const f = [0, 0], g = [0, 0];
     L.forEach((m) => { const q = xPts(m.xg), r = m.res === 'w' ? 3 : m.res === 'd' ? 1 : 0, d = r - q; x += q; p += r; [0, 1].forEach((i) => { f[i] += m.xg[i]; g[i] += m.sc[i]; }); if (d > 0 && (!up || d > up.d)) up = { d, m }; if (d < 0 && (!dn || d < dn.d)) dn = { d, m }; });
     return { n, x: Math.round(x), p, d: p - Math.round(x), f: f.map((v) => Math.round(v * 10) / 10), g, up: up && up.m, dn: dn && dn.m, all: n === (s.cal || []).filter((m) => m.k === 'lg').length };
   }

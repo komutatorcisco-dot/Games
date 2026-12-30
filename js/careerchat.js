@@ -13,7 +13,7 @@ const CareerChat = ((E) => {
 
   // ---------- чаты ----------
   const box = (s, i) => { const K = st(s); let c = K.L.find((x) => x.i === i); if (!c) { c = { i, u: 0, m: [] }; K.L.unshift(c); } return c; };
-  function put(s, c, who, t, gap = 1) { const l = c.m[c.m.length - 1], d = E.day(s), m = l && l[2] === d ? Math.min(1439, l[3] + gap) : 1080 + Math.floor((E.hash(`${s.seed}.${c.i}.${d}`) % 210)); c.m.push([who, t, d, m]); if (c.m.length > 24) c.m = c.m.slice(-24); const K = st(s); K.L = [c, ...K.L.filter((x) => x !== c)].slice(0, 24); return c; }
+  function put(s, c, who, t, gap = 1) { const l = c.m[c.m.length - 1], d = E.day(s), m = l && l[2] === d ? Math.min(1439, l[3] + gap) : 1080 + Math.floor((E.hash(`${s.seed}.${c.i}.${d}`) % 210)); c.m.push([who, t, d, m]); if (c.m.length > 16) c.m = c.m.slice(-16); const K = st(s); K.L = [c, ...K.L.filter((x) => x !== c)].slice(0, 24); return c; }
   const list = (s) => (s.pch && !s.nat ? s.pch.L.filter((c) => c.m.length && by(s, c.i)) : []), fresh = (s) => list(s).filter((c) => c.u || (c.q && !c.q.mine)), get = (s, i) => list(s).find((c) => c.i === i) || null;
   const read = (s, i) => { const c = get(s, i); if (c) c.u = 0; };
   // вопрос хранится целиком: [тон, текст, если да, если нет, доп]

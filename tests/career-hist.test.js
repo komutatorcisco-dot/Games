@@ -4,7 +4,7 @@ E.setWorld(...D.world(LOW.map(([id, name, r, pos, club, lg, nat, , born]) => ({ 
 const season = (s) => { let n = 0; while (!E.done(s) && n++ < 90) { E.fast(s); s.ev = null; s.pv = null; } assert.ok(E.done(s)); };
 const s = E.create('Динамо Киев'); s.seed = 5; s.nf = 1; E.camp(s); s.wh = [[0, { ukr: 'Шахтёр' }, ['ПСЖ', '', '']]];
 for (let y = 1; y <= 4; y++) {
-  season(s); const W = H.winners(s), B = JSON.stringify(H.ballon(s)), mine = s.cups.filter((x) => x[1] === y).map((x) => x[0]), champ = E.place(s) === 1; assert.strictEqual(JSON.stringify(H.ballon(s)), B);
+  season(s); const W = H.winners(s), B = JSON.stringify(H.ballon(s)), mine = s.cups.filter((x) => x[1] === y).map((x) => x[0]), champ = E.place(s) === 1 && E.dv(s) === 1; /* клуб мог вылететь и выиграть вторую лигу */ assert.strictEqual(JSON.stringify(H.ballon(s)), B);
   LG.forEach((l) => { assert.ok(W.ch[l] && W.cu[l], l); assert.strictEqual(E.W.C.get(W.ch[l]).lg, l); }); assert.ok(W.eu.every(Boolean));
   assert.strictEqual(W.ch.ukr === s.club, champ); assert.strictEqual(W.cu.ukr === s.club, mine.includes('cu')); if (y > 1) assert.strictEqual(W.su[1] === s.club, mine.includes('sc'));
   E.nextSeason(s); s.ev = null; const a = s.ar.w[s.ar.w.length - 1]; assert.strictEqual(a[0], y); assert.deepStrictEqual(a[1], W.ch); assert.deepStrictEqual(a[2], W.eu); assert.ok(s.ar.b[y - 1][1].length === JSON.parse(B).length);
