@@ -54,11 +54,11 @@ const CareerSide = ((E, M) => {
   const fits = (s, L, o, k) => !FITS[k] || FITS[k](L.sc[0] - L.sc[1], L, o.r - E.power(s).all);
   const grade = (s, L, o, k) => TK[k][1](L.sc[0] - L.sc[1], o.r - E.power(s).all, L);
   function talks(s, L, o) { if (L.t5 && L.t5.every((k) => fits(s, L, o, k))) return L.t5.map((k) => [k, TK[k][0]]); const S0 = Object.keys(TK).filter((k) => fits(s, L, o, k)).map((k) => [E.rnd(s.seed, s.season, s.step, o.id, 'tk', k), k, grade(s, L, o, k)]).sort((a, b) => a[0] - b[0]), take = (v, n) => S0.filter((x) => x[2] === v).slice(0, n), P = take(1, 2).concat(take(-1, 1)); S0.forEach((x) => { if (P.length < 5 && !P.includes(x)) P.push(x); }); L.t5 = P.sort((a, b) => a[0] - b[0]).map((x) => x[1]); return talks(s, L, o); }
-  function talk(s, L, o, k) { if (L.tk || !TK[k]) return null; const g = grade(s, L, o, k); L.tk = 1; L.bk = g > 0 ? 0.14 + E.sk(s, 'mo') * 0.03 : g < 0 ? -0.07 : 0.04; L.bo = 25; const A = SAY[g]; L.tkt = A[E.hash(k + s.step + L.sc) % A.length]; L.tkg = g; team(s, g * 2); log(L, `Раздевалка: ${g > 0 ? 'слова зашли' : g < 0 ? 'слова не зашли' : 'обычный разговор'}`, g); return { g, t: L.tkt }; }
+  function talk(s, L, o, k) { if (L.tk || !TK[k]) return null; const g = grade(s, L, o, k); const a = eye(s, L); L.tk = 1; L.bk = g > 0 ? 0.14 + E.sk(s, 'mo') * 0.03 : g < 0 ? -0.07 : 0.04; L.bo = 25; const A = SAY[g]; L.tkt = A[E.hash(k + s.step + L.sc) % A.length]; L.tkg = g; team(s, g * 2); L.tkf = diff(s, L, a, 0); log(L, `Раздевалка: ${g > 0 ? 'слова зашли' : g < 0 ? 'слова не зашли' : 'обычный разговор'}`, g); return { g, t: L.tkt }; }
   // потом слово одному игроку: грустному нужна похвала, расслабленному встряска
   const need = (p) => (p.h < 55 ? 'praise' : p.h > 78 ? 'shake' : ''), STATE = (p) => (p.h < 35 ? 'совсем поник' : p.h < 55 ? 'не уверен в себе' : p.h > 78 ? 'расслабился' : 'в порядке');
   const few = (s, L) => field(s, L).slice().sort((a, b) => Math.abs(b.h - 66) + b.r * 0.2 - Math.abs(a.h - 66) - a.r * 0.2).slice(0, 3).map((p) => [p.i, STATE(p)]);
-  function word(s, L, id, w) { const p = E.by(s, id); if (!p || L.wd || !['praise', 'shake'].includes(w)) return null; const n = need(p), g = n ? (n === w ? 1 : -1) : w === 'praise' ? 1 : 0; L.wd = [id, g, w]; mood(p, g > 0 ? 6 : g < 0 ? -6 : 0); rate(L, id, g * 0.4); const t = `${sn(p.t)}: ${g > 0 ? (w === 'praise' ? '«Спасибо, тренер. Сделаю»' : '«Понял. Сейчас покажу»') : g < 0 ? (w === 'praise' ? 'решил, что можно не напрягаться' : 'опустил голову') : 'молча кивнул'}`; log(L, t, g); L.wdt = t; return { g, t }; }
+  function word(s, L, id, w) { const p = E.by(s, id); if (!p || L.wd || !['praise', 'shake'].includes(w)) return null; const n = need(p), g = n ? (n === w ? 1 : -1) : w === 'praise' ? 1 : 0; const a = eye(s, L); L.wd = [id, g, w]; mood(p, g > 0 ? 6 : g < 0 ? -6 : 0); rate(L, id, g * 0.4); L.wdf = diff(s, L, a, id); const t = `${sn(p.t)}: ${g > 0 ? (w === 'praise' ? '«Спасибо, тренер. Сделаю»' : '«Понял. Сейчас покажу»') : g < 0 ? (w === 'praise' ? 'решил, что можно не напрягаться' : 'опустил голову') : 'молча кивнул'}`; log(L, t, g); L.wdt = t; return { g, t }; }
 
   // ---------- эпизоды у скамейки: один-два за матч. Каждый вариант: [текст, что сделать(помощники) → [итог, 1 | 0 | -1]] ----------
   const luck = (r, p) => r() < p;
@@ -131,9 +131,28 @@ const CareerSide = ((E, M) => {
     if (L.q9) return L.q9; if (!due(L)) return null; L.ep.shift(); const old = s.ep9 || [], A = Object.entries(EP).map(([k, e]) => [k, old.includes(k) ? 0 : e.w(s, L, o)]).filter((x) => x[1] > 0); let u = r() * A.reduce((a, x) => a + x[1], 0); const k = (A.find((x) => (u -= x[1]) < 0) || A[0] || [])[0]; if (!k) return null;
     const e = EP[k], p = e.p ? e.p(field(s, L), s, L) : null; if (e.p && !p) return null; s.ep9 = [k, ...old].slice(0, 28); return (L.q9 = { id: k, i: p ? p.i : 0, min: L.min, t: e.t(p ? sn(p.t) : '', o, s), o: e.o.map((x) => x[0]) });
   }
-  function act(s, L, o, n, r = R) { const q = L.q9, e = q && EP[q.id], c = e && e.o[n]; if (!c) return null; L.q9 = null; const [t, v] = c[1]({ s, L, o, r, p: q.i ? E.by(s, q.i) : null, x: L.sc[0] - L.sc[1] }); log(L, t, v); return { t, v, i: q.i }; }
+  // что меняют слова тренера: снимок до и после. Строка: [что, 1 — хорошо | -1 — плохо]
+  const eye = (s, L) => ({ pm: { ...(L.pm || {}) }, h: s.sq.map((p) => [p.i, p.h, p.f]), m: s.mor, t: s.tru, sk: L.sk, s0: L.s0 | 0, ek: L.ek, fat: L.fat || 0, cy: L.cy, cd: (L.cd || []).length, bk: L.bo > 0 ? L.bk : 0 });
+  const pc = (v) => `${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}`, up9 = (t, v, u = '', good = 1) => [`${t} ${pc(v)}${u}`, v * good > 0 ? 1 : -1];
+  function diff(s, L, a, id) {
+    const X = [], who = (i) => (i === id ? '' : `, ${sn((E.by(s, i) || {}).t || '')}`), mn = (n) => ` на ${n} мин`;
+    if (L.bo > 0 && L.bk !== a.bk) X.push(up9('Команда играет сильнее:', L.bk * 100, `%${mn(L.bo)}`));
+    if (L.s0 > 0 && L.sk && (L.sk !== a.sk || L.s0 > a.s0)) X.push(up9(L.sk > 0 ? 'Команда играет сильнее:' : 'Команда играет слабее:', L.sk * 100, `%${mn(L.s0)}`));
+    if (L.ek && L.ek !== a.ek) { const [x, y, n] = L.ek; if (Math.abs(x - 1) > 0.005) X.push(up9('Наши атаки', (x - 1) * 100, `%${mn(n)}`)); if (Math.abs(y - 1) > 0.005) X.push(up9('Атаки соперника', (y - 1) * 100, `%${mn(n)}`, -1)); }
+    Object.keys(L.pm || {}).forEach((i) => { const v = Math.round(((L.pm[i] || 0) - (a.pm[i] || 0)) * (L.sim11 ? 80 : 10)) / 10; if (Math.abs(v) >= (L.sim11 ? 0.5 : 0.1)) X.push(L.sim11 ? up9(`Сила игрока${who(+i)}`, Math.abs(v) < 1 ? Math.sign(v) : v) : [`Оценка игрока${who(+i)} ${v > 0 ? '+' : '−'}${String(Math.abs(v)).replace('.', ',')}`, v > 0 ? 1 : -1]); });
+    if (L.fat && Math.abs((L.fat || 0) - a.fat) > 0.5) X.push(up9('Усталость команды', L.fat - a.fat, '', -1));
+    a.h.forEach(([i, h, f]) => { const p = E.by(s, i); if (!p) return; if (Math.round(p.f - f)) X.push(up9(`Свежесть игрока${who(i)}`, p.f - f, '%')); if (Math.round(p.h - h)) X.push(up9(`Настроение игрока${who(i)}`, p.h - h)); });
+    if (Math.round(s.mor - a.m)) X.push(up9('Настрой команды', s.mor - a.m)); if (Math.round(s.tru - a.t)) X.push(up9('Доверие правления', s.tru - a.t));
+    if (L.cy && !a.cy) X.push(['Меньше риск второй жёлтой', 1]); if ((L.cd || []).length > a.cd) X.push(['Удаление', -1]); return X;
+  }
+  // чем может кончиться каждый вариант: проигрываем на копии. Ответ: [[доля в процентах, итог, что изменится], …] для каждого варианта
+  function peek(s, L, o) {
+    const q = L.q9, e = q && EP[q.id]; if (!e) return []; const J = JSON.stringify({ ...L, field11: null, ev: [] }), N = 20;
+    return e.o.map((c) => { const M9 = new Map(); for (let n = 0; n < N; n++) { const L2 = JSON.parse(J), s2 = { ...s, cnt: { ...s.cnt }, msg: [], sq: s.sq.map((p) => ({ ...p })) }, a = eye(s2, L2), [t, v] = c[1]({ s: s2, L: L2, o, r: () => (n + 0.5) / N, p: q.i ? E.by(s2, q.i) : null, x: L2.sc[0] - L2.sc[1] }), y = M9.get(t); if (y) y[0]++; else M9.set(t, [1, v, diff(s2, L2, a, q.i)]); } return [...M9.values()].map(([n, v, x]) => [Math.round(n / N * 100), v, x]); });
+  }
+  function act(s, L, o, n, r = R) { const q = L.q9, e = q && EP[q.id], c = e && e.o[n]; if (!c) return null; L.q9 = null; const a = eye(s, L), [t, v] = c[1]({ s, L, o, r, p: q.i ? E.by(s, q.i) : null, x: L.sc[0] - L.sc[1] }); log(L, t, v); return { t, v, i: q.i, fx: diff(s, L, a, q.i) }; }
   // настрой словами: что он даёт прямо сейчас
   const spirit = (s) => { const k = E.morK(s.mor); return { v: s.mor, k, t: k > 0.7 ? 'играем заметно сильнее' : k > 0.2 ? 'играем чуть сильнее' : k < -0.7 ? 'играем заметно слабее' : k < -0.2 ? 'играем чуть слабее' : 'на игру почти не влияет' }; };
-  return { CMD, cmds, give, close, shouts, shout, wait, talks, talk, grade, few, word, plan, due, make, act, spirit, rate, log, EP, TK };
+  return { CMD, cmds, give, close, shouts, shout, wait, talks, talk, grade, few, word, plan, due, make, peek, act, spirit, rate, log, EP, TK };
 })(typeof CareerEng !== 'undefined' ? CareerEng : require('./careereng.js'), typeof CareerMoments !== 'undefined' ? CareerMoments : require('./careermoments.js'));
 if (typeof module !== 'undefined') module.exports = CareerSide;

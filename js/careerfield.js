@@ -32,7 +32,7 @@ const CareerField = (()=>{
     for(const a of data.all){
       const p=!a.sd&&E.by(s,a.id);
       const started=p?(L.mi||{})[a.id]||0:((L.fx||[]).find(v=>v.o===a.i)||{}).m||0;
-      a.mod=(p?E.eff(p)-p.r-(p.gb||0):0)-Math.max(0,L.min-started-50)*.115;
+      a.mod=(p?E.eff(p)-p.r-(p.gb||0)+((L.pm||{})[a.id]||0)*8:0)-Math.max(0,L.min-started-50)*.115;
     }
     return data.all;
   }
@@ -54,6 +54,47 @@ const CareerField = (()=>{
       if(f<.07||f>.97)continue;
       const r=Math.hypot(x-f*dx,y-f*dy);if(r<d){d=r;j=i}
     }return {d,j}
+  }
+  // Розыгрыш для показа. Исход минуты уже решён, счёт и статистика не меняются: между касаниями добавляем то, что делают живые игроки —
+  // стенку вместо простого ведения, передачу через третьего вместо длинной, обманное движение перед защитником, шаг с мячом перед пасом.
+  function rich(F){
+    if(F.length<2)return F;
+    const out=[F[0]];let extra=0,prev='';
+    const mid=(a,b,f)=>a.p.map((u,i)=>u&&b.p[i]?[u[0]+(b.p[i][0]-u[0])*f,u[1]+(b.p[i][1]-u[1])*f]:null), at=u=>({x:u[0],y:u[1]});
+    const coin=(q,k)=>{const v=Math.sin(q.x*12.9898+q.y*78.233+k*37.719)*43758.5453;return v-Math.floor(v)};
+    for(let n=1;n<F.length;n++){
+      const a=F[n-1],b=F[n],c=a.ball,own=c>10?1:0,up=own?-1:1,p=a.p[c]&&at(a.p[c]);
+      const deep=p&&local(own,p.y),bx9=deep>86||deep<16; // в штрафных не мудрим
+      if(!p||extra>1||bx9){out.push(b);prev=b.kind;continue}
+      const h=mid(a,b,.5),mates=[],foes=[];
+      for(let i=0;i<22;i++)if(h[i]&&i!==c)(i>10?1:0)===own?i%11&&mates.push(i):foes.push(i);
+      const free=(u,v,m)=>foes.every(i=>{const q=at(h[i]),dx=v.x-u.x,dy=v.y-u.y,f=clamp(((q.x-u.x)*dx+(q.y-u.y)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(q.x-u.x-dx*f,q.y-u.y-dy*f)>m});
+      const gap=q=>Math.min(...foes.map(i=>dist(at(h[i]),q))), step=(kind,ball,pts,f,q=0)=>{pts[ball]=[f.x,f.y];out.push({kind,ball,point:{x:f.x,y:f.y},p:pts,q})};
+      if(b.kind==='carry'&&b.ball===c){
+        const to=b.point,len=dist(p,to);
+        const wall=mates.map(i=>[i,at(h[i])]).filter(([,q])=>{const u=dist(p,q),v=dist(q,to);return u>4.5&&u<16&&v>3.5&&v<17&&free(p,q,1.7)&&free(q,to,1.4)}).sort((x,y)=>dist(p,x[1])-dist(p,y[1]))[0];
+        if(wall&&len>4&&coin(p,1)<.62){step('pass',wall[0],mid(a,b,.45),wall[1]);out.push({...b,kind:'pass',q:1});extra++;prev='wall';continue}
+        const near=foes.map(i=>at(h[i])).sort((x,y)=>dist(x,to)-dist(y,to))[0];
+        if(near&&dist(near,p)<9&&len>4&&coin(p,2)<.75){ // показал в одну сторону, ушёл в другую
+          const s=near.x>p.x+(to.x-p.x)*.5?1:-1,f={x:clamp(p.x+(to.x-p.x)*.35+s*1.9,2,66),y:p.y+(to.y-p.y)*.35};
+          step('carry',c,mid(a,b,.35),f);const g={x:clamp(p.x+(to.x-p.x)*.7-s*2,2,66),y:p.y+(to.y-p.y)*.72};step('carry',c,mid(a,b,.7),g);out.push(b);extra++;prev='feint';continue;
+        }
+      }
+      if(b.kind==='pass'&&b.ball!==c){
+        const to=b.point,len=dist(p,to);
+        if(len>13){
+          const third=mates.filter(i=>i!==b.ball).map(i=>[i,at(h[i])]).filter(([,q])=>{const u=dist(p,q),v=dist(q,to);return u>4.5&&u<18&&v>5&&v<21&&u+v<len*1.45&&free(p,q,1.9)&&free(q,to,1.7)}).sort((x,y)=>dist(p,x[1])+dist(x[1],to)-dist(p,y[1])-dist(y[1],to))[0];
+          if(third&&coin(p,3)<.68){step('pass',third[0],mid(a,b,.45),third[1]);out.push({...b,q:1});extra++;prev='third';continue}
+        }
+        // свободен — делает шаг-другой с мячом, поднимает голову и отдаёт
+        if(prev!=='carry'&&prev!=='feint'&&gap(p)>6&&coin(p,4)<.6){
+          const l=len||1,f={x:clamp(p.x+(to.x-p.x)/l*1.6,2,66),y:clamp(p.y+up*2.4+(to.y-p.y)/l*.6,2,103)};
+          if(gap(f)>3.6){step('carry',c,mid(a,b,.3),f);out.push(b);extra+=.5;prev='pass';continue}
+        }
+      }
+      out.push(b);prev=b.kind;
+    }
+    return out;
   }
   // Чем обычно кончается каждый вариант: эту же атаку проигрываем много раз на копии, настоящий матч и его случайность не трогаем.
   // ответ: { вариант: [шанс гола, шанс потерять мяч без удара] }
@@ -333,7 +374,7 @@ const CareerField = (()=>{
         const w=P[to],u=local(sd,w.y);arrange(to,{sd,p:w,z:u,line:Math.max(52.5,u,theirs.map(i=>local(sd,P[i].y)).sort((a,c)=>c-a)[1]),tac,plan,call,press,pace:PB});S.lead=1;
         snap('pass')}
     }
-    if(record)tapes.set(L,frames);
+    if(record)tapes.set(L,rich(frames));
     return out;
   }
   return {minute,tape:L=>tapes.get(L)};

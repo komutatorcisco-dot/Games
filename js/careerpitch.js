@@ -5,7 +5,7 @@
 'use strict';
 // сколько в жизни длится отрезок записи: пас по длине, проход по пути, удар быстрее
 // отрезок = приём мяча + полёт с футбольной скоростью: пас низом около 19 м/с, верхом 23, удар 30, ведение 7,5
-const HOLD = { cross: 420, goal: 300, save: 300, miss: 300 }, holdT = (b) => HOLD[b.kind] || 340;
+const HOLD = { cross: 420, goal: 300, save: 300, miss: 300 }, holdT = (b) => (b.q ? 150 : HOLD[b.kind] || 340); /* q — отдал в одно касание */
 const segT = (a, b) => { const d = Math.hypot(b.point.x - a.point.x, b.point.y - a.point.y); if (b.kind === 'carry') return 260 + d * 133; if (b.kind === 'tackle') return 520; if (b.kind === 'block') return 620; if (b.kind === 'hold') return 420; if (HOLD[b.kind] && b.kind !== 'cross') return 300 + Math.max(300, d * 33); return holdT(b) + Math.max(330, d * (b.kind === 'cross' ? 50 : d > 26 ? 43 : 53)); };
 const CareerPitch = (cv, o, rnd = Math.random) => {
   const W = 68, H = 105, cl = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -325,7 +325,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   /* разгон ограничен: никто не срывается с места мгновенно */ function steer(p, x, y, mx, dt, ac = 5.5) { if (p.stun > T) mx = Math.min(mx, 2.6);  if (p.i) mx = Math.min(mx, 12 * Math.sqrt(o.sp())); const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1, s = Math.min(mx, d * (ac < 5 ? 1.9 : 2.6)), k = Math.min(1, dt * ac); let ax = (dx / d * s - p.vx) * k, ay = (dy / d * s - p.vy) * k; const am = 46 * o.sp() * dt, av = Math.hypot(ax, ay); if (av > am) { ax *= am / av; ay *= am / av; } p.vx += ax; p.vy += ay; p.x += p.vx * dt; p.y += p.vy * dt; }
   let tape=null, tip=null, ballFlight=false;
   // запись минуты играется по касаниям: сколько летит мяч, столько и длится отрезок; игроки догоняют свои места плавно, без рывков
-  let lead9 = 0, seen = 0, own9 = null, from9 = null, wasFly = false;
+  let off9 = 0, lead9 = 0, seen = 0, own9 = null, from9 = null, wasFly = false;
   const at9 = (i) => P[i >= 11 ? 1 : 0].find((p) => p.i === i % 11);
   const replay=(frames,ms,callback)=>{
     if(!frames || frames.length<2){if(callback)callback();return}
@@ -340,7 +340,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
     if(!seen||tape.fast&&far>9)place9(frames[0]);
     else if(!tape.fast&&far>8){lead9=(CUT+300)/Math.sqrt(o.sp());cutT=T;tape.cut=T+CUT}
     else if(!tape.fast){const q=at9(frames[0].ball);if(q&&Math.hypot(B.x-q.x,B.y-q.y)>7){lead9=420/Math.sqrt(o.sp());B.fade=T}}
-    seen=1;own9=null;
+    seen=1;own9=null;off9=0;
   };
   const place9=(f)=>{for(const p of P.flat()){const u=f.p[p.sd*11+p.i];if(!u)continue;p.x=u[0];p.y=u[1];p.vx=p.vy=0}B.x=f.point.x;B.y=f.point.y;B.z=0};
   // плавная погоня за местом: скорость нарастает и гаснет сама
@@ -353,6 +353,10 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
     if(t){let j=0;while(j<t.frames.length-2&&t.elapsed>=t.at[j+1])j++;a=t.frames[j];b=t.frames[j+1];hs9=t.hs[j];f=cl((t.elapsed-t.at[j])/Math.max(1,t.at[j+1]-t.at[j]),0,1);last9=b}
     else a=b=last9;
     if(!a)return;
+    if(!t&&off9){ // свисток на перерыв: обе команды идут к выходу у центральной линии
+      for(const p of P.flat()){if(p.hidden)continue;const tx=69+p.i%3*1.4,ty=H/2+(p.sd?1:-1)*(2+p.i*.45),d=Math.hypot(tx-p.x,ty-p.y)||1,v=Math.min(9+p.i%4,2+d*2),k=1-Math.exp(-dt*4);p.vx+=((tx-p.x)/d*v-p.vx)*k;p.vy+=((ty-p.y)/d*v-p.vy)*k;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.x>68.4)p.hidden=true}
+      B.h=null;B.z=0;return;
+    }
     const shot=['goal','miss','save'].includes(b.kind),moves=a.ball!==b.ball||shot;
     const fly=!t||!moves?(t?0:1):cl((f-hs9)/(1-hs9),0,1);
     for(const team of P)for(const p of team){
@@ -380,7 +384,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
     }
   }
   let last9=null,near9=null;
-  const api = { replay, pick: (px2, py2) => { let b = -1, bd = 40; (o.opts ? o.opts() : []).forEach((i) => { const p = P[0].find((q) => q.i === i); if (!p) return; const d = Math.hypot((PX(p) - C.x) * C.z - px2, (PY(p) - C.y) * C.z - py2); if (d < bd) { bd = d; b = i; } }); return b; }, kick, away, note: (text, c) => { msg = { text, t: T, c }; }, get ready() { if(o.sim && mode!=='piece')return !tape; return mode === 'play' && !seq.length && !stp && !bu && !B.out; }, play, approach, caught, scene, run, shoot, step, hit: (a, b) => hit(a, b), st, P, B, get T() { return T; }, get mode() { return mode; }, get msg() { return msg; }, offs, corner, get cor() { return cor; }, get busy() { return seq.length + bu; }, get cuts() { return cuts; }, sync: () => { form(o.form()).forEach(([a, b], i) => { const q = P[0].find((z) => z.i === i); if (q) { q.a = a * 1.05; q.b = b / 100 * W; } }); sp = {}; }, stop() { dead = 1; cancelAnimationFrame(raf); } };
+  const api = { replay, leave: () => { off9 = 1; tape = null; ballFlight = wasFly = false; }, pick: (px2, py2) => { let b = -1, bd = 40; (o.opts ? o.opts() : []).forEach((i) => { const p = P[0].find((q) => q.i === i); if (!p) return; const d = Math.hypot((PX(p) - C.x) * C.z - px2, (PY(p) - C.y) * C.z - py2); if (d < bd) { bd = d; b = i; } }); return b; }, kick, away, note: (text, c) => { msg = { text, t: T, c }; }, get ready() { if(o.sim && mode!=='piece')return !tape; return mode === 'play' && !seq.length && !stp && !bu && !B.out; }, play, approach, caught, scene, run, shoot, step, hit: (a, b) => hit(a, b), st, P, B, get T() { return T; }, get mode() { return mode; }, get msg() { return msg; }, offs, corner, get cor() { return cor; }, get busy() { return seq.length + bu; }, get cuts() { return cuts; }, sync: () => { form(o.form()).forEach(([a, b], i) => { const q = P[0].find((z) => z.i === i); if (q) { q.a = a * 1.05; q.b = b / 100 * W; } }); sp = {}; }, stop() { dead = 1; cancelAnimationFrame(raf); } };
   let dead = 0, raf = 0, last = 0, sp = {}, bg = null, w = 0, h = 0, k = 1, z0 = 1; if (!cv) return api;
 
   // ---------- рисование: поле и фишки заготовлены заранее, в кадре только переставляем картинки ----------
@@ -507,6 +511,6 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
 };
 CareerPitch.fly = (a, b) => segT(a, b) - holdT(b);
 // темп минуты на ×1: возня в центре идёт вдвое быстрее, атака у ворот почти в живую
-CareerPitch.pace = (frames, live) => (live || frames.some((f, i) => i && (f.ball > 10 ? 105 - f.point.y : f.point.y) > 74 && !['hold', 'intercept', 'tackle'].includes(f.kind)) ? 1.3 : 2.2);
+CareerPitch.pace = (frames, live) => (live || frames.some((f, i) => i && (f.ball > 10 ? 105 - f.point.y : f.point.y) > 74 && !['hold', 'intercept', 'tackle'].includes(f.kind)) ? 1.35 : 2.4);
 CareerPitch.time = (frames) => frames.slice(1).reduce((s, f, i) => s + segT(frames[i], f), 0);
 if (typeof module !== 'undefined') module.exports = CareerPitch;
