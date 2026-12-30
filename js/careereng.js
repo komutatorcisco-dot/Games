@@ -95,7 +95,7 @@ const CareerEng = ((D) => {
   function year9(st, a, pt, q) {
     if (q > 2) { const d = Math.round(cl((94 - st.r) / 4.5, 2, 7)), r2 = Math.min(95, st.r + d); return { r: r2, up: Math.max(st.up, Math.min(96, r2 + (a < 21 ? 4 : 2)) - pt) }; }
     let { r, up } = st; const cap = () => Math.min(97, pt + up), g = a <= 21 ? (pt - r > 8 ? 3 : 2) : a <= 24 ? (pt - r > 5 ? 2 : 1) : a <= 29 ? 1 : 0;
-    if (q > 0) { r = Math.min(cap(), r + g); if (r >= cap() && a <= 33) { up = Math.min(4, up + (q > 1 && pt + up < 88 ? 2 : 1)); r = cap(); } else r = Math.min(cap(), r + q); }
+    if (q > 0) { r = Math.min(cap(), r + g); if (r >= cap() && a <= 33) { up = Math.max(up, Math.min(4, up + (q > 1 && pt + up < 88 ? 2 : 1))); /* после взрыва потолок уже выше: удачный сезон его не роняет */ r = cap(); } else r = Math.min(cap(), r + q); }
     else if (q < 0) { if (a >= 25) up = Math.max(-3, up + q); r = a <= 24 ? (q < -1 ? r - 1 : r) : Math.min(r + q, cap()); }
     else r = Math.min(Math.max(r, cap()), r + g);
     if (a > 33) r -= 2; else if (a > 30) r -= 1; return { r, up };
