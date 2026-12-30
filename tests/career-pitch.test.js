@@ -1,4 +1,5 @@
 // Поле матча карьеры без экрана: команды живут, мяч ходит, события доигрываются до конца.
+require('./seed.js');
 const assert = require('assert'), CP = require('../js/careerpitch.js'); let z = 7; const rnd = () => { z = (Math.imul(z, 1103515245) + 12345) >>> 0; return (z >>> 8) / 16777216; };
 const WAY = require('../js/careermoments.js').WAY, mk = (sp = 1, edge = 0.5, tac = '') => CP(null, { way: WAY, tac: (sd) => (sd ? '' : tac), form: () => '4-3-3', idx: (id) => id, sp: () => sp, push: () => 0, edge }, rnd), run = (p, s, f) => { for (let i = 0; i < s * 60; i++) { p.step(1 / 60); f && f(); } };
 // момент идёт столько, сколько нужно мячу: ждём исхода, по дороге мяч не прыгает, игроки не носятся быстрее человека

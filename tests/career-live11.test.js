@@ -1,4 +1,5 @@
 'use strict';
+require('./seed.js');
 const assert=require('node:assert/strict'),fs=require('fs'),D=require('../js/careerdata.js'),E=require('../js/careereng.js'),DB=require('../js/data/careerdb.js'),CareerLife=require('../js/careerlife.js'),CareerPitch=require('../js/careerpitch.js'),M=require('../js/careermoments.js');
 const LOW=new Function(fs.readFileSync(__dirname+'/../js/data/cards-low.js','utf8')+';return CARDS_LOW')();
 E.setWorld(...D.world(LOW.map(([id,name,r,pos,club,lg,nat,,born])=>({key:'L:'+id,name,r,pos,club,lg,nat,born})),DB));

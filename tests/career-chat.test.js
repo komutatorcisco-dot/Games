@@ -1,4 +1,5 @@
 // Чат с игроками и пресс-конференция: поводы, ответы, обещания проверяются матчами.
+require('./seed.js');
 const assert = require('assert'), fs = require('fs'), D = require('../js/careerdata.js'), E = require('../js/careereng.js'), DB = require('../js/data/careerdb.js'); require('../js/careerlife.js'); const C = require('../js/careerchat.js'), T = require('../js/data/careerchats.js'), P = require('../js/data/careerpress.js');
 const LOW = new Function(fs.readFileSync(__dirname + '/../js/data/cards-low.js', 'utf8') + ';return CARDS_LOW')();
 E.setWorld(...D.world(LOW.map(([id, name, r, pos, club, lg, nat, , born]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, born })), DB));

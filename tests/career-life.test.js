@@ -1,4 +1,5 @@
 // Жизнь клуба: штаб, план, сборы, наставники, перехваты, обещания, пресса, соперник, отношения со спонсорами.
+require('./seed.js');
 const assert = require('assert'), fs = require('fs'), D = require('../js/careerdata.js'), E = require('../js/careereng.js'), DB = require('../js/data/careerdb.js'), F = require('../js/careerlife.js');
 const LOW = new Function(fs.readFileSync(__dirname + '/../js/data/cards-low.js', 'utf8') + ';return CARDS_LOW')();
 E.setWorld(...D.world(LOW.map(([id, name, r, pos, club, lg, nat, , born]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, born })), DB));

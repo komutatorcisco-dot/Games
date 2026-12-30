@@ -1,4 +1,5 @@
 // Чужие игроки растут от своей игры, деньги сводятся по месяцам, результат матча без зарплат, соперник осторожен с сильным, звуки на месте.
+require('./seed.js');
 const assert = require('assert'), fs = require('fs'), D = require('../js/careerdata.js'), E = require('../js/careereng.js'), DB = require('../js/data/careerdb.js');
 let cards;
 if (process.env.REAL) cards = JSON.parse(fs.readFileSync(process.env.REAL)).cards.map(([key, name, r, pos, club, lg, nat, born]) => ({ key, name, r, pos, club, lg, nat, born }));

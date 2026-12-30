@@ -1,4 +1,5 @@
 'use strict';
+require('./seed.js');
 const assert=require('node:assert/strict'), CP=require('../js/careerpitch.js');
 const E=require('../js/careereng.js'), life=require('../js/careerlife.js');
 const opt=key=>({plan:sd=>sd?'':key,form:()=> '4-3-3',foe:()=> '4-2-3-1',tac:sd=>sd?'p':'k',sp:()=>1,push:()=>0,edge:.5,idx:i=>i,profile:(sd,i)=>({pass:60+i*3,run:58+i*3,tack:90-i*3,drib:65+i*2,far:78})});

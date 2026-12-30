@@ -1,3 +1,4 @@
+require('./seed.js');
 let initial=42;Math.random=()=>((initial=Math.imul(initial,1664525)+1013904223>>>0)/4294967296);
 const fs=require('fs'),D=require('../js/careerdata.js'),E=require('../js/careereng.js'),DB=require('../js/data/careerdb.js');
 global.CareerMoments=require('../js/careermoments.js');global.CareerField=require('../js/careerfield.js');

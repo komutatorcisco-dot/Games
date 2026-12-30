@@ -1,4 +1,5 @@
 // Архив карьеры: победители всех турниров, «Золотой мяч», рекорды лиг, закончившие; старые карьеры не теряют своих чемпионов.
+require('./seed.js');
 const assert = require('assert'), fs = require('fs'), D = require('../js/careerdata.js'), E = require('../js/careereng.js'), DB = require('../js/data/careerdb.js'), LOW = new Function(fs.readFileSync(__dirname + '/../js/data/cards-low.js', 'utf8') + ';return CARDS_LOW')();
 E.setWorld(...D.world(LOW.map(([id, name, r, pos, club, lg, nat, , born]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, born })), DB)); const H = require('../js/careerhist.js'), LG = Object.keys(D.LEAGUES);
 const season = (s) => { let n = 0; while (!E.done(s) && n++ < 90) { E.fast(s); s.ev = null; s.pv = null; } assert.ok(E.done(s)); };

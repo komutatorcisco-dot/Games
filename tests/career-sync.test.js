@@ -1,4 +1,5 @@
 // Карьера одна на всех устройствах: два телефона с общим облаком Telegram и общим сервером, настоящий js/core.js
+require('./seed.js');
 const assert = require('assert'), fs = require('fs'), vm = require('vm'), SRC = fs.readFileSync(__dirname + '/../js/core.js', 'utf8');
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 function world({ cloud = true } = {}) {

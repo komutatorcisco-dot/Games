@@ -1,4 +1,5 @@
 // Сведения о клубах, переучивание по дням, последствия решений у бровки, живой розыгрыш без влияния на исход.
+require('./seed.js');
 const assert = require('assert'), fs = require('fs'), D = require('../js/careerdata.js'), E = require('../js/careereng.js'), DB = require('../js/data/careerdb.js');
 global.CareerMoments = require('../js/careermoments.js'); global.CareerField = require('../js/careerfield.js'); const SD = require('../js/careerside.js'), F = require('../js/data/clubfacts.js');
 const LOW = new Function(fs.readFileSync(__dirname + '/../js/data/cards-low.js', 'utf8') + ';return CARDS_LOW')();

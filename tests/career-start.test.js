@@ -1,5 +1,6 @@
 // Первый день в клубе: слова президента, лица команды, первые слова меняют только настроение
 'use strict';
+require('./seed.js');
 const assert = require('assert'), fs = require('fs'), path = require('path'), D = require('../js/careerdata.js'), E = require('../js/careereng.js'), DB = require('../js/data/careerdb.js'), F = require('../js/careerstart.js');
 const LOW = new Function(fs.readFileSync(path.join(__dirname, '../js/data/cards-low.js'), 'utf8') + ';return CARDS_LOW')();
 E.setWorld(...D.world(LOW.map(([id, name, r, pos, club, lg, nat, , born]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, born })), DB));
