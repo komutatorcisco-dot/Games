@@ -43,5 +43,13 @@ async function initData(id) {
   const { b } = await call(5); assert.ok(b.ok); assert.equal(b.divSum.n, 3); assert.equal(b.divs.map((d) => d.i + ':' + d.n).join(), '2:1,0:2'); assert.equal(b.wl.n, 2); assert.equal(b.total, 5); assert.equal(b.live, 1); assert.equal(b.dau30.length, 30); assert.equal(b.dau30[29].day, key(0)); assert.equal(b.dau30[29].n, 1); assert.equal(b.dau30[29].fresh, 1); assert.equal(b.dau30[24].n, 2);
   assert.equal(b.wau, 4); assert.equal(b.wau0, 1); assert.equal(b.mau, 4); assert.equal(b.ret1, 50, 'один из двух новых вернулся на следующий день'); assert.equal(b.ret30, 50);
   assert.equal(b.bot.all, 2); assert.equal(b.bot.off, 1); assert.equal(b.refs.all, 1); assert.equal(b.refs.w, 1); assert.equal(b.money30.stars, 139); assert.equal(b.payers, 1); assert.equal(b.money.find((m) => m.item === 'legend').title, 'Легендарный пак'); assert.equal(b.money.find((m) => m.item === 'pass').title, 'Премиум-пропуск');
+  // «Сейчас»: где игроки, пик часа, онлайн-матчи по режимам; чужим закрыто
+  await post(6, '/presence', { act: 'heartbeat', game: 'career:coach' }); await post(2, '/presence', { act: 'heartbeat', game: 'div' }); await post(3, '/presence', { act: 'heartbeat', game: '<b>' });
+  sql.prepare("UPDATE presence SET game = 'career:coach' WHERE id = 6").run();
+  assert.equal((await post(2, '/mm', { act: 'find', game: 'div', code: 'AAAAA', nick: 'А' })).role, 'host'); const j = await post(3, '/mm', { act: 'find', game: 'div', code: 'BBBBB', nick: 'Б' }); assert.equal(j.role, 'join'); assert.equal(j.code, 'AAAAA');
+  await post(1, '/mm', { act: 'find', game: 'duel', code: 'CCCCC', nick: 'В' });
+  assert.equal((await post(6, '/admin/stats', { live: 1 })).total, undefined); const L = await post(5, '/admin/stats', { live: 1 });
+  assert.equal(L.total, 3); assert.equal(L.modes.map((m) => m.title).sort().join(), 'В меню,Дивизионы, онлайн,Карьера тренера'); assert.equal(L.who.length, 3); assert.equal(L.visits, 1); assert.equal(L.seek.length, 1); assert.equal(L.seek[0].n, 1);
+  assert.equal(L.played.length, 1); assert.equal(L.played[0].today, 1); assert.equal(L.played[0].week, 1); assert.equal(L.hours.length, 24); assert.ok(Math.max(...L.hours) >= 1);
   const t = S.statsText(b); assert.ok(!/undefined|NaN|null/.test(t), t); assert.match(t, /сейчас в игре: 1/); console.log('Admin stats: access, counts, bot text passed');
 })().catch((e) => { console.error(e); process.exit(1); });

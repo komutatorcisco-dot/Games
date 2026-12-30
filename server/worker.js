@@ -1703,6 +1703,30 @@ async function stats(env) {
   await setSetting(env.DB, 'stats:cache2', JSON.stringify(statsMem));
   return v;
 }
+// кто играет прямо сейчас: экран «Сейчас» обновляется сам, поэтому читаем только тех, кто в сети, и не чаще раза в 15 секунд
+let liveMem = null;
+const MODES = { hub: 'В меню', div: 'Дивизионы, онлайн', 'div:match': 'Дивизионы', duel: 'Футбольная дуэль, онлайн', trumps: 'Козыри, онлайн', xdraft: 'Драфт, онлайн', 'career:coach': 'Карьера тренера' };
+async function liveStats(env) {
+  const db = env.DB, now = Date.now();
+  if (liveMem && now - liveMem.at < 15000) return liveMem;
+  await schema(db);
+  const all = async (q, ...a) => (await db.prepare(q).bind(...a).all()).results || [], num = async (q, ...a) => Number(((await db.prepare(q).bind(...a).first()) || {}).n) || 0;
+  const today = dayKey(now), yest = dayKey(now - 864e5), d7 = dayKey(now - 6 * 864e5), title = (g, t) => MODES[g] || t || g;
+  const [modes, who, seek, matches, visits, vis0, peaks, mg] = await Promise.all([
+    all('SELECT p.game, COUNT(*) AS n, (SELECT title FROM names WHERE game = p.game) AS title FROM presence p WHERE p.ts >= ? GROUP BY p.game ORDER BY n DESC', now - 300000),
+    all('SELECT s.nick, p.game, p.ts, (SELECT title FROM names WHERE game = p.game) AS title FROM presence p LEFT JOIN seen s ON s.id = p.id WHERE p.ts >= ? ORDER BY p.ts DESC LIMIT 60', now - 300000),
+    all('SELECT game, COUNT(*) AS n FROM mmg WHERE paired IS NULL AND ts > ? GROUP BY game', now - 30000),
+    num('SELECT COUNT(*) AS n FROM rooms WHERE created > ?1 AND guest IS NOT NULL AND closed IS NULL AND MAX(seen0, COALESCE(seen1, 0)) > ?2', now - ROOM_TTL, now - 60000),
+    num('SELECT COUNT(*) AS n FROM visits WHERE day = ?', today), num('SELECT COUNT(*) AS n FROM visits WHERE day = ?', yest),
+    all('SELECT k, v FROM settings WHERE k >= ?1 AND k < ?2', 'pk:' + yest, 'pk:' + today + 'U'),
+    all('SELECT k, v FROM settings WHERE k >= ?1 AND k < ?2', 'mg:' + d7, 'mg:' + today + ';'),
+  ]);
+  const hour = (d) => [...Array(24).keys()].map((h) => Number((peaks.find((r) => r.k === `pk:${d}T${String(h).padStart(2, '0')}`) || {}).v) || 0);
+  const played = {}; mg.forEach((r) => { const [, d, g] = r.k.split(':'), x = played[g] = played[g] || { game: g, title: title(g), today: 0, week: 0 }; x.week += Number(r.v) || 0; if (d === today) x.today += Number(r.v) || 0; });
+  liveMem = { at: now, total: modes.reduce((a, m) => a + m.n, 0), modes: modes.map((m) => ({ game: m.game, n: m.n, title: title(m.game, m.title) })), who: who.map((w) => ({ nick: w.nick || 'Игрок', title: title(w.game, w.title), ts: w.ts })),
+    seek: seek.map((s) => ({ title: title(s.game), n: s.n })), matches, visits, visitsWas: vis0, hours: hour(today), hoursWas: hour(yest), hourNow: Number(msk(now).toISOString().slice(11, 13)), played: Object.values(played).sort((a, b) => b.week - a.week) };
+  return liveMem;
+}
 async function statsRaw(env) {
   const db = env.DB, now = Date.now();
   await schema(db);
@@ -1893,6 +1917,7 @@ export default {
         env.DB.prepare('DELETE FROM presence WHERE ts < ?').bind(Date.now() - 86400000).run()
           .then(() => env.DB.prepare('DELETE FROM event_batches WHERE ts < ?').bind(Date.now() - 7 * 86400000).run()),
         // онлайн-комнаты: раз в час удаляем старые (по индексам, без перебора всей таблицы)
+        env.DB.prepare("DELETE FROM settings WHERE k >= 'pk:' AND k < ?").bind('pk:' + dayKey(Date.now() - 30 * 864e5)).run(), // пики онлайна храним 30 дней
         env.DB.prepare('DELETE FROM mmg WHERE ts < ?').bind(Date.now() - 600000).run(), // очередь поиска: брошенные строки
         cleanRelay(env.DB),
       ];
@@ -2189,7 +2214,7 @@ async function club(env, user, body) {
 }
 
 // ---------- активность онлайн и число игроков по режимам ----------
-let presenceMem = null;
+let presenceMem = null, peakMem = { k: '', n: 0 };
 const resetPresenceCache = () => { presenceMem = null; }; // для тестов
 async function onlinePresence(env, user, body) {
   const db = env.DB, now = Date.now();
@@ -2206,7 +2231,7 @@ async function onlinePresence(env, user, body) {
     if (old) { adjust(old, null); await db.prepare('DELETE FROM presence WHERE id = ?').bind(user.id).run(); }
   }
   else if (body.act === 'heartbeat') {
-    const game = ['duel', 'xdraft', 'trumps', 'div'].includes(body.game) ? body.game : 'hub';
+    const game = /^[a-z0-9:-]{2,40}$/.test(body.game || '') ? body.game : 'hub';
     const old = await db.prepare('SELECT game, ts FROM presence WHERE id = ?').bind(user.id).first();
     // Enforce the write budget on the server too: old clients still send every 20s.
     if (!old || now - old.ts >= 110000 || (old.game !== game && now - old.ts >= 20000)) {
@@ -2221,6 +2246,9 @@ async function onlinePresence(env, user, body) {
   let total = 0;
   rows.forEach((r) => { const n = Number(r.n) || 0; total += n; if (Object.prototype.hasOwnProperty.call(modes, r.game)) modes[r.game] = n; });
   presenceMem = { ts: now, v: { ok: true, total, modes, ttl: 300 } };
+  // самый людный момент каждого часа — для «Статистики»; пишем, только когда рекорд часа вырос
+  const k = 'pk:' + msk(now).toISOString().slice(0, 13);
+  if (total && (peakMem.k !== k || total > peakMem.n)) { peakMem = { k, n: total }; await db.prepare('INSERT INTO settings (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2 WHERE CAST(v AS INTEGER) < CAST(?2 AS INTEGER)').bind(k, String(total)).run(); }
   return presenceMem.v;
 }
 
@@ -2444,6 +2472,7 @@ async function matchmake(env, user, body) {
     if (claimed.meta?.changes === 1) {
       await db.prepare('DELETE FROM mmg WHERE id = ?').bind(uid).run();
       await db.prepare("INSERT INTO settings (k, v) VALUES (?1, '1') ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + 1").bind('mm:' + dayKey(now)).run();
+      await db.prepare("INSERT INTO settings (k, v) VALUES (?1, '1') ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + 1").bind(`mg:${dayKey(now)}:${game}`).run();
       return { ok: true, role: 'join', code: other.code, nick: other.nick, emo: other.emo };
     }
   }
@@ -2675,7 +2704,7 @@ async function route(request, env) {
     }
     if (url.pathname === '/admin/stats') {
       if (!(await isAdminId(env, user.id))) return json({ ok: false, error: 'forbidden' }, 403);
-      return json({ ok: true, ...(await stats(env)) });
+      return json({ ok: true, ...(body.live ? await liveStats(env) : await stats(env)) });
     }
     const scope = ['week', 'all', 'day', 'friends', 'div', 'wl', 'tro', 'game', 'cup', 'clubs'].includes(body.scope) ? body.scope : 'week';
     return json({ ok: true, ...(await top(env, user, scope, String(body.game || ''))) });

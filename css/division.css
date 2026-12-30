@@ -165,3 +165,4 @@
   .dvb2.big { width: 150px; }
 }
 @media (max-height: 680px) { .dvs-ava { display: none; } .dvs-side { padding: 10px; } .dvs-box { gap: 6px !important; margin-bottom: 64px; } }
+.dvs .on-wrap { width: min(320px, calc(100vw - 40px)); } .dvs .on-wrap .btn { width: 100%; grid-column: 1 / -1; } .dvs .on-tip { min-height: 40px; } /* поиск соперника не прыгает по ширине */

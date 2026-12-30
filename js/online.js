@@ -42,10 +42,11 @@ const Online = (() => {
     finally { presenceBusy = false; paintPresence(); }
   }
   function setActivity(game) {
-    const next = ['duel', 'xdraft', 'trumps', 'div'].includes(game) ? game : 'hub';
+    // остальные режимы (карьера, мини-игры) уходят со следующим обычным пингом: лишних запросов нет
+    const next = /^[a-z0-9:-]{2,40}$/.test(game || '') ? game : 'hub', L = ['duel', 'xdraft', 'trumps', 'div'], was = activity;
     if (next === activity) return;
     activity = next;
-    refreshPresence();
+    if (next === 'hub' || L.includes(next) || L.includes(was)) refreshPresence();
   }
   function startPresence() {
     if (presenceTimer) return;
@@ -113,23 +114,22 @@ const Online = (() => {
         ${code ? `<div class="du-code">${code.split('').map((ch, k) => `<b style="--i:${k}">${ch}</b>`).join('')}</div>
         <button class="btn gold" data-on="invite">${Ui.get('send')} Отправить приглашение</button><button class="btn ghost" data-on="copy">Скопировать код</button>` : ''}
         ${code && o.onCode ? '<p>Вызов в чате клуба. Оставайся здесь до подключения соперника. Отмена закроет вызов.</p>' : ''}
-        ${o.quick ? '<button class="btn ghost" data-on="bot">Играть с ботом</button>' : ''}<button class="btn ghost" data-on="menu">Отмена</button></div>`;
-      acts = { menu: () => { mmStop(); if (o.quick) leave(); else menu(); }, bot: () => { stop(); box.removeEventListener('click', click, true); o.bot(); } };
+        ${o.live ? '<p class="on-tip"></p>' : ''}<button class="btn ghost" data-on="menu">Отмена</button></div>`;
+      acts = { menu: () => { mmStop(); if (o.live) leave(); else menu(); } };
     }
     function fail(msg) {
       if (cur !== c) return;
-      if (o.quick) { stop(); box.removeEventListener('click', click, true); return o.bot(); } // дивизионы: связи нет — сразу компьютер
       mmStop(); killPeer();
       box.innerHTML = `<div class="on-wrap"><div class="on-ico">${Ui.get('signal')}</div><h3>${esc(msg)}</h3><p>Проверь интернет и попробуй ещё раз.</p>
         <button class="btn gold" data-on="menu">Попробовать снова</button><button class="btn ghost" data-on="back">Назад</button></div>`;
-      acts = { menu, back: leave };
+      acts = { menu: o.live ? random : menu, back: leave }; // дивизионы: без лобби, сразу снова поиск
     }
     function clearInvite() { if (c.inviteCleanup) { c.inviteCleanup(); c.inviteCleanup = null; } }
     function killPeer() { clearInvite(); try { c.conn && c.conn.close(); } catch (e) { /* */ } try { c.peer && c.peer.destroy(); } catch (e) { /* */ } c.conn = null; c.peer = null; }
     const mmStop = () => { if (c.mm) { c.mm = false; mm({ act: 'cancel', game: o.game }); } };
 
     async function random() {
-      if (!Board.ready()) { toast('Онлайн работает в Telegram через бота @JacksonGamesbot'); return; }
+      if (!Board.ready()) { toast('Онлайн работает в Telegram через бота @JacksonGamesbot'); if (o.live) leave(); return; }
       wait('Ищем соперника…');
       try { await loadPeer(); } catch (e) { return fail(e.message); }
       if (cur !== c) return;
@@ -144,14 +144,18 @@ const Online = (() => {
         if (cur !== c || !c.mm || c.conn) return;
         if (r.ok && r.role === 'join') { c.mm = false; toast(`Соперник найден: ${String(r.nick || 'Игрок').slice(0, 16)}`); return join(r.code); }
         const h = $('.on-wait h3', box); if (h) h.textContent = r.ok && r.waiting > 1 ? `Ищем соперника… ищут: ${r.waiting}` : 'Ищем соперника…';
-        if (o.quick && Date.now() - t0 > o.quick + (r.paired ? 9000 : 0)) { /* нас уже нашли — ждём подключения */ stop(); box.removeEventListener('click', click, true); return o.bot(); }
-        if (Date.now() - t0 > 12000) { // 21.11: не две минуты, а 12 секунд — дальше сразу бот, если он есть у режима
+        const ms = Date.now() - t0;
+        if (o.live && ms < 300000) { // дивизионы: только живой соперник, ищем до пяти минут; после первой минуты спрашиваем сервер реже
+          const tip = $('.on-tip', box); if (tip && ms > 12000) tip.textContent = 'Пока никого. Не закрывай поиск: игрокам в меню придёт приглашение.';
+          T(poll, ms < 60000 ? 3000 : 8000); return;
+        }
+        if (o.live || ms > 12000) { // 21.11: не две минуты, а 12 секунд — дальше сразу бот, если он есть у режима
           mmStop(); killPeer();
           box.innerHTML = `<div class="on-wrap on-nobody"><div class="on-ico">${Ui.get('users')}</div><h3>Сейчас никого нет онлайн</h3>
-            ${o.bot ? '<p>Сыграем с ботом — начнётся через <b class="on-cd">3</b></p><button class="btn gold" data-on="bot">Играть с ботом</button>' : '<p>Позови друга — отправь ему код комнаты.</p>'}
-            <button class="btn" data-on="rnd">Искать ещё</button><button class="btn" data-on="host">${Ui.get('send')} Позвать друга</button><button class="btn ghost" data-on="menu">Назад</button></div>`;
+            ${o.bot ? '<p>Сыграем с ботом — начнётся через <b class="on-cd">3</b></p><button class="btn gold" data-on="bot">Играть с ботом</button>' : o.live ? '<p>Зайди чуть позже или поищи ещё.</p>' : '<p>Позови друга — отправь ему код комнаты.</p>'}
+            <button class="btn ${o.live ? 'gold' : ''}" data-on="rnd">Искать ещё</button>${o.live ? '' : `<button class="btn" data-on="host">${Ui.get('send')} Позвать друга</button>`}<button class="btn ghost" data-on="menu">Назад</button></div>`;
           let n = 3; const go = () => { clearInterval(c.clock); stop(); o.bot && o.bot(); };
-          acts = { rnd: () => { clearInterval(c.clock); random(); }, host: () => { clearInterval(c.clock); host(); }, menu: () => { clearInterval(c.clock); menu(); }, bot: go };
+          acts = { rnd: () => { clearInterval(c.clock); random(); }, host: () => { clearInterval(c.clock); host(); }, menu: () => { clearInterval(c.clock); if (o.live) leave(); else menu(); }, bot: go };
           if (o.bot) { clearInterval(c.clock); c.clock = setInterval(() => { n--; const el = cur === c && $('.on-cd', box); if (!el) return clearInterval(c.clock); el.textContent = n; if (n <= 0) go(); }, 1000); }
           return;
         }

@@ -45,7 +45,7 @@ const Track = (() => {
   function open(game, title) {
     if (!game) return;
     cur = { game, t: Date.now() };
-    if (typeof Online !== 'undefined' && Online.setActivity) Online.setActivity('hub');
+    if (typeof Online !== 'undefined' && Online.setActivity) Online.setActivity(game);
     push({ game, kind: 'open', title: String(title || '').trim().slice(0, 40) });
   }
   // партия закончилась (вызывается из общего экрана итога)
@@ -122,7 +122,7 @@ const Track = (() => {
   // экран со статистикой — js/astats.js
   const admin = () => { Modal.close(); AStats.open(); };
   // отметить режим, который живёт вне списка мини-игр (карьера): текущую партию не трогает
-  const mark = (game, title) => push({ game, kind: 'open', title });
+  const mark = (game, title) => { if (typeof Online !== 'undefined' && Online.setActivity) Online.setActivity(game); push({ game, kind: 'open', title }); };
 
   const game = () => (cur ? cur.game : '');
   return { game, open, end, flush, hello, report, admin, mark, askWrite, maybeAsk, on };
