@@ -618,6 +618,7 @@ const App = (() => {
     if (Duel.deep(h)) { /* вызов на дуэль или комната */ }
     else if (typeof Online !== 'undefined' && Online.deep(h)) { /* онлайн-комната драфта или козырей */ }
     else if (Clubs.deep(h)) { /* приглашение в клуб */ }
+    else if (h === 'coach') { Screens.show('hub'); User.ensure(); const go = () => { if (Store.d.user.nick && typeof CMode !== 'undefined') CMode.open(); }; if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true }); } // ссылка из итогов сезона: карьера грузится позже меню
     else if (h !== 'puzzles' && (PANELS.includes(h) || CATS.includes(h))) { home(h); }
     else if (deep[h]) { actions[deep[h]](); Howto.forAct(deep[h]); }
     else if (NG.list.some((g) => g.id === h)) { if (h === 'box2box') actions.b2b(); else NG.open(h); Howto.auto('ng-' + h); }

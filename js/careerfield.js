@@ -39,7 +39,7 @@ const CareerField = (()=>{
   function reset(S,A,sd){
     S.pos=A.map(a=>({x:a.x,y:local(a.sd,Math.min(49,a.y*.69))}));
     S.ball=slot(sd,A.filter(a=>a.sd===sd&&!a.off).pop().i);
-    S.pos[S.ball]={x:34,y:52.5}; S.run=[];S.prev=-1;S.restart=false;S.corner=null;S.order='';S.ask=false;
+    S.pos[S.ball]={x:34,y:52.5}; S.run=[];S.wy=[];S.prev=-1;S.restart=false;S.corner=null;S.order='';S.ask=false;
   }
   function pressure(P,D,t){
     let d=99,j=-1;
@@ -130,6 +130,8 @@ const CareerField = (()=>{
         const q=point||P[S.ball],d=dist(q,was[wb]),T=kind==='carry'?.26+d*.133:kind==='tackle'?.52:kind==='block'?.62:kind==='cross'?.42+Math.max(.33,d*.05):kind==='pass'||kind==='intercept'?.34+Math.max(.33,d*(d>26?.043:.053)):.3+Math.max(.3,d*.033);
         for(let i=0;i<22;i++){if(A[i].off||i===S.ball||i===wb||!A[i].i&&point)continue;const v=P[i],u=was[i],m=dist(v,u),mx=T*(7.2+(skill(i,'run')-60)*.045);if(m>mx){v.x=u.x+(v.x-u.x)*mx/m;v.y=u.y+(v.y-u.y)*mx/m}}
       }
+      // путь мяча нашей атаки: пригодится, чтобы показать гол сезона
+      if(!A[S.ball].sd&&!point){const w=S.wy||(S.wy=[]),l=w[w.length-1],q=P[S.ball];if(l&&l[0]===S.ball){l[1]=q.x;l[2]=q.y}else{w.push([S.ball,q.x,q.y]);if(w.length>6)w.shift()}}else if(A[S.ball].sd)S.wy=[];
       was=P.map(v=>({x:v.x,y:v.y}));wb=S.ball;
       if(record)frames.push({kind,ball:S.ball,point:point||{...P[S.ball]},p:P.map((v,i)=>A[i].off?null:[v.x,v.y])})};
     function turnover(i){S.tr=2;S.tn=2;S.prev=-1;S.run=[];S.ball=i;S.stats[A[i].sd].take++;S.stats[A[i].sd].wv=(S.stats[A[i].sd].wv|0)+1}
@@ -325,6 +327,7 @@ const CareerField = (()=>{
         if(k==='miss'){const post=r()<.05;if(post)e.post=1;target.x=34+(target.x>34?1:-1)*(post?3.7:4.3+r()*4)}
         P[gk].x=34+(target.x-34)*(k==='goal'?.48:k==='save'?.92:.32);P[gk].y=local(sd,103);
         if(k==='save')Object.assign(target,P[gk]);else target.y=local(sd,106);
+        if(k==='goal'&&!sd){const w=(S.wy||[]).filter(v=>v[0]!==b).slice(-5);e.tr=w.map(v=>[Math.round(v[1]),Math.round(v[2])]).concat([[Math.round(p.x),Math.round(p.y)],[Math.round(target.x),105]])}
         snap(k,target);
         if(k==='goal'){L.sc[sd]++;S.gk=null;S.restart=true;S.next=1-sd}
         else if(k==='miss'){S.gk=1-sd;turnover(gk)}
