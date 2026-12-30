@@ -38,7 +38,7 @@ if (typeof module !== 'undefined') module.exports = CareerStart;
 const CareerStartUI = (C) => {
   const E = CareerEng, F = CareerStart, { S, esc, sur, face, shirt, crest, btn, h3, pos, rep, money, scene, meF, goalR, dt, pl } = C, C3 = typeof Career3D !== 'undefined' ? Career3D : null; let H = null, ans = null;
   const OLD = ['c3', 'c7', 'c9', 'c13', 'c16', 'c24', 'c40', 'c43', 'c47', 'c50'], yrs = (n) => pl(n, 'год', 'года', 'лет');
-  const dots = (n) => `<div class="dt9">${[0, 1, 2, 3].map((i) => `<i class="${i < n ? 'ok' : i === n ? 'on' : ''}"></i>`).join('')}</div>`;
+  const dots = (n) => `<div class="dth9">${[0, 1, 2, 3].map((i) => `<i class="${i < n ? 'ok' : i === n ? 'on' : ''}"></i>`).join('')}</div>`;
   const wrap = (n, bg, b, cls = '') => `<div class="hi9 ${cls}"><div class="bg9">${bg}</div>${dots(n)}<section>${b}</section></div>`;
   function hello(v) {
     const s = S(), n = +v || 0, me = s.co && s.co.me, nm = (me && me.t) || 'Тренер'; if (!n) ans = n === 0 && !C.sheet().r9 ? null : ans;

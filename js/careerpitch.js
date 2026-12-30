@@ -506,5 +506,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
   raf = requestAnimationFrame((t) => { last = t; draw(t); }); return api;
 };
 CareerPitch.fly = (a, b) => segT(a, b) - holdT(b);
+// темп минуты на ×1: возня в центре идёт вдвое быстрее, атака у ворот почти в живую
+CareerPitch.pace = (frames, live) => (live || frames.some((f, i) => i && (f.ball > 10 ? 105 - f.point.y : f.point.y) > 74 && !['hold', 'intercept', 'tackle'].includes(f.kind)) ? 1.3 : 2.2);
 CareerPitch.time = (frames) => frames.slice(1).reduce((s, f, i) => s + segT(frames[i], f), 0);
 if (typeof module !== 'undefined') module.exports = CareerPitch;
