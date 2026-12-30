@@ -1,5 +1,5 @@
 // Карьера: топ-клуб приходит за нашим талантом. Игрок просится уйти, тренер решает: удержать зарплатой, пообещать, торговаться или отказать.
-// s.oh = { i игрок, c клуб, st 'eye' | 'ask', $ предложение, n круг, u что уже пробовали, w игрок упёрся, t когда, s сезон }. Обещание лежит у игрока: p.ow = { k, s }.
+// s.oh = { i игрок, c клуб, st 'eye' | 'ask', $ предложение, n круг, u что уже пробовали, w игрок упёрся, t когда, s сезон }. Обещание лежит у игрока: p.hvw = { k, s }.
 'use strict';
 const CareerHunt = ((E) => {
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), sn = (p) => E.sn(p.t), now = (s) => s.cnt.gm || 0, s0 = (c) => (E.W.C.get(c) || { s0: 60 }).s0;
@@ -22,7 +22,7 @@ const CareerHunt = ((E) => {
       if (x.no) { if (now(s) - x.t < 2) return; if (x.no > 1 || r() < 0.35) { E.tell(s, 'market', `${x.c} больше не ждёт и ищет другого. ${sn(p)} остаётся, но обиделся.`, p.i); return end(s); } delete x.keep; x.u = x.u.filter((k) => k !== 'pay'); return ask(s, x, r); }
       if (!b) return refuse(s, 1); b.n = s.step; if (now(s) - x.t >= 5 || left < 1) { p.h = cl(p.h - 10, 0, 100); E.tell(s, 'market', `Ты так и не ответил. ${x.c} ушёл ни с чем, ${sn(p)} расстроен.`, p.i); end(s); } return;
     }
-    if (left < 4 || E.chOn(s)) return; const N = s.ohn && s.ohn.s === s.season ? s.ohn : { n: 0, l: -99 }, bad = s.sq.find((p) => p.ob && p.ob <= s.season && E.mayGo(s, p) && !p.ln && !p.lo);
+    if (left < 4 || E.chOn(s)) return; const N = s.ohn && s.ohn.s === s.season ? s.ohn : { n: 0, l: -99 }, bad = s.sq.find((p) => p.hbr && p.hbr <= s.season && E.mayGo(s, p) && !p.ln && !p.lo);
     if (bad) { const v = E.valM(s, bad), C = E.W.A.filter((c) => c !== s.club && s0(c) >= s0(s.club) && s0(c) <= Math.max(bad.pt, bad.r) + 8 && E.purse(s, c) >= v * 0.8); delete bad.ob; if (C.length) return start(s, bad, C[Math.floor(r() * C.length)], 1); }
     if (N.n > 1 || (N.n && now(s) - N.l < 8) || s.step < 3 || r() > (E.open(s) ? 0.16 : 0.09)) return; const q = pick(s, r); if (q) start(s, q.p, q.c);
   }
@@ -38,14 +38,14 @@ const CareerHunt = ((E) => {
   const can = (s, k) => { const x = live(s), p = x && E.by(s, x.i); return !x || x.no || x.u.includes(k) ? 'уже пробовал' : k === 'pay' ? (E.fitW(s, p, wage(s, p)) ? '' : 'нет бюджета') : x.u.some((q) => q !== 'pay') ? 'уже обещал' : x.bad ? 'не поверит' : ''; };
   function keep(s, k, r = Math.random) {
     const x = live(s); if (!x || can(s, k)) return null; const p = E.by(s, x.i), ok = r() < odds(s, k), v = vows(s).find((q) => q.k === k); x.u.push(k); if (!ok) { x.w = x.u.length; return { ok: 0, k }; }
-    const all = x.u.slice(), res = { ok: 1, k, p, c: x.c }; if (all.includes('pay') && E.fitW(s, p, wage(s, p))) { p.wg = wage(s, p); res.w = p.wg; } const o = v || vows(s).find((q) => all.includes(q.k)); if (o) { p.ow = { k: o.k, s: o.y }; res.o = o; } p.c = Math.max(p.c, s.season) + 1; p.h = cl(p.h + 14, 0, 100);
+    const all = x.u.slice(), res = { ok: 1, k, p, c: x.c }; if (all.includes('pay') && E.fitW(s, p, wage(s, p))) { p.wg = wage(s, p); res.w = p.wg; } const o = v || vows(s).find((q) => all.includes(q.k)); if (o) { p.hvw = { k: o.k, s: o.y }; res.o = o; } p.c = Math.max(p.c, s.season) + 1; p.h = cl(p.h + 14, 0, 100);
     E.tell(s, 'mood', `${sn(p)} остаётся с нами! ${x.c} получил отказ.${o ? ` Ты обещал ему: ${o.t.toLowerCase()} ${o.w}.` : ''}`, p.i); end(s); return res;
   }
   function refuse(s, quiet) { const x = live(s); if (!x || x.no) return null; const p = E.by(s, x.i); x.r9 = (x.r9 || 0) + 1; x.no = x.r9; x.t = now(s); drop(s); p.h = cl(p.h - 18, 0, 100); if (!quiet) E.tell(s, 'mood', `Ты отказал клубу ${x.c}. ${sn(p)} расстроен и молчит на тренировках.`, p.i); return { p, c: x.c }; }
   const OW = { cup: 'выиграть трофей', eu: 'попасть в еврокубок', up: 'выйти в высшую лигу' };
   // лето: слово держим или нет. m — итоги сезона, номер сезона ещё старый
   function year(s, m) {
-    s.sq.forEach((p) => { const o = p.ow; if (!o || o.s > s.season) return; delete p.ow; const ok = o.k === 'cup' ? s.cups.some((c) => c[1] === s.season && c[2] === s.club) : o.k === 'up' ? m.up : !!m.eu; p.h = cl(p.h + (ok ? 18 : -35), 0, 100); if (!ok) p.ob = s.season + 1; E.tell(s, 'mood', ok ? `Обещание выполнено: ${OW[o.k]}. ${sn(p)} верит тебе и никуда не собирается.` : `Обещание не выполнено: ${OW[o.k]}. ${sn(p)} не забудет и захочет уйти.`, p.i); }); drop(s); delete s.oh;
+    s.sq.forEach((p) => { const o = p.hvw; if (!o || o.s > s.season) return; delete p.hvw; const ok = o.k === 'cup' ? s.cups.some((c) => c[1] === s.season && c[2] === s.club) : o.k === 'up' ? m.up : !!m.eu; p.h = cl(p.h + (ok ? 18 : -35), 0, 100); if (!ok) p.hbr = s.season + 1; E.tell(s, 'mood', ok ? `Обещание выполнено: ${OW[o.k]}. ${sn(p)} верит тебе и никуда не собирается.` : `Обещание не выполнено: ${OW[o.k]}. ${sn(p)} не забудет и захочет уйти.`, p.i); }); drop(s); delete s.oh;
   }
   E.hunts({ day, year });
   return { cur, live, day, year, start, ask, keep, refuse, can, odds, word, wage, vows, mine, pick, end, OW };

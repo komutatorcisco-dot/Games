@@ -1268,7 +1268,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   // ---------- сделка в три шага: просмотр → клуб → сам игрок ----------
   // до просмотра видна только вилка; скауты смотрят один матч, лучший отчёт на каждую линию за окно приносят сами
   // лимита на новичков в окно нет (25.12, по просьбе пользователя): держат только деньги, зарплаты и размер состава
-  const NEWS = Infinity, signs = (s) => (s.sg && s.sg[0] === wid(s) ? s.sg[1] : 0), sign = (s) => { s.sg = [wid(s), signs(s) + 1]; }, spots = (s) => NEWS - signs(s);
+  const NEWS = Infinity, signs = (s) => (s.sgn && s.sgn[0] === wid(s) ? s.sgn[1] : 0), sign = (s) => { s.sgn = [wid(s), signs(s) + 1]; } /* s.sg занят охотой за талантами */, spots = (s) => NEWS - signs(s);
   // ---------- скауты по найму ----------
   // s.ct — нанятые [имя, уровень 1–3, сезон]. Каждый смотрит ещё одного игрока сразу; со второго уровня отчёт за день, третий сам привозит находки
   const SCT = [0, 0.03, 0.08, 0.16], SCM = 3, scouts = (s) => s.ct || [], scBest = (s) => scouts(s).reduce((a, x) => Math.max(a, x[1]), 0), scCost = (s, l) => nice(inc(s) * SCT[l]);
@@ -1394,7 +1394,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
     if (top && top[3] > (win ? 0 : 3e4)) say(s, 'market', `${top[3] >= 6e4 ? 'Громкий переход! ' : ''}${top[4]} перешёл из ${top[1]} в ${top[2]} за ${mon(top[3])}.`, 0, top.slice(0, 4)); s.tf.length = Math.min(s.tf.length, 12); }
   // ---------- охота за талантами: топ-клубы видят потенциал заранее, продавец торгуется, игрок просится, его пробуют удержать ----------
   // s.sg = [{ k игрок, c продавец, b покупатель, $ предложение, a сколько просят, n раунд, w просит отпустить, h зарплатой не удержали, e конец: s продан, h удержан, n покупатель ушёл, rp ищут замену, z замена, y сезон }]
-  const sgOf = (s, k) => (s.sg || []).find((x) => x.k === k && (!x.e || x.e === 'h')), sgK = (s, k) => { const x = s.sg && s.sg.length ? sgOf(s, k) : 0; return !x ? 1 : x.e === 'h' ? 1.25 : x.w ? 0.9 : 1.05; };
+  const sgOf = (s, k) => (s.sg || []).find((x) => x && x.k === k && (!x.e || x.e === 'h')), sgK = (s, k) => { const x = s.sg && s.sg.length ? sgOf(s, k) : 0; return !x ? 1 : x.e === 'h' ? 1.25 : x.w ? 0.9 : 1.05; };
   function sagaNew(s, r) {
     const A = s.sg.filter((x) => !x.e); if (A.length > 3 || Object.keys(s.mv).length > MVN + 50) return 0; const L = [], my = lgOf(s), went = new Set((typeof s.mm === 'string' ? s.mm : '').match(/.{3}/g) || []);
     W.P.forEach((p) => { if (p.ln || p.p === 'GK' || (p.pt || 99) < 80) return; const a = ageOf(s, p); if (a > 23 || a < 17) return; const v = nowR(s, p); if (v < 68) return; const pt = potS(s, p); if (pt < 80) return; const c = clubOf(s, p.k); if (!c || c === s.club || held(s, p.k) || went.has(m3(p.k)) || s.sg.some((x) => x.k === p.k || (x.c === c && (!x.e || x.e === 's'))) /* у одного клуба — одна большая история за раз */ || !W.C.has(c) || W.C.get(c).s0 > 79) return; L.push([(pt - 77) * 0.6 + boo(s, p.k) * 1.5 + ((p.na || p.nt) === 'Бразилия' ? 2 : 0) + (W.C.get(c).lg === my ? 4 : 0) + r() * 9, p, c, v, pt]); });
@@ -1408,7 +1408,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
     if (!best) return; const [, p, c, $] = best; sgMove(s, p, c, x.c, $); x.z = p.k; if (W.C.get(x.c).lg === lgOf(s)) say(s, 'market', `${x.c} нашёл замену. ${p.t} (${c}) приходит за ${mon($)}, раньше на этом месте играл ${sn(o.t)}.`, 0, [p.k, c, x.c, $]);
   }
   function saga(s, r) {
-    if (s.nat) return 0; s.sg = (s.sg || []).filter((x) => W.P.has(x.k) && (x.e ? x.y === s.season : clubOf(s, x.k) === x.c && x.b !== s.club && x.c !== s.club)); const op = open(s); let ch = 0;
+    if (s.nat) return 0; s.sg = (s.sg || []).filter((x) => x && W.P.has(x.k) && (x.e ? x.y === s.season : clubOf(s, x.k) === x.c && x.b !== s.club && x.c !== s.club)); const op = open(s); let ch = 0;
     s.sg.forEach((x) => {
       if (!op) { if (x.n && !x.e) x.o = 1; return; } if (x.rp) { if (r() < 0.6) { sagaRep(s, x, r); ch = 1; } return; } if (x.e || r() < 0.2) return; ch = 1; if (x.y !== s.season) { x.y = s.season; delete x.h; }
       const p = W.P.get(x.k), nm = sn(p.t), cap = purse(s, x.b); if (x.o) { delete x.o; x.a = nice(Math.min(x.a * 1.05, ask(s, x.k) * 1.1)); } x.n++;
