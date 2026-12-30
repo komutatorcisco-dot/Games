@@ -952,7 +952,7 @@ const FCM = (() => {
     park();
     if (tab === 'team' && root && root.dataset.view !== 'team') { focusI = -1; swapI = -1; } // 23.11: вход в «Команду» — всегда весь состав (камера тоже на общем виде)
     const body = HOST[tab] ? `<div class="fm-host fm-host-${tab}"></div>` : { start, play, team, match, story: () => Story.view(), events, quests, store, coll, modes, div: divView, league: leagueView, market: () => Market.render() }[tab]();
-    const entering = tab === 'team' && root.dataset.view !== 'team';
+    const entering = tab === 'team' && root.dataset.view !== 'team', mv9 = typeof Move !== 'undefined' && Move.snap(root), same9 = root.dataset.view === tab, sub9 = root.dataset.sub || ''; root.dataset.sub = `${tab}:${sub[tab] || ''}`;
     root.dataset.view = tab;
     const oldTrk = root.querySelector('.ps2-track'), keepX = oldTrk && root.dataset.view === tab ? oldTrk.scrollLeft : null;
     const pinEl = root.querySelector('.fm-slot3.pin'), pinT = pinEl && pinEl.style.transform, pinI = pinEl && pinEl.dataset.i;
@@ -965,6 +965,7 @@ const FCM = (() => {
     { const trk = root.querySelector('.ps2-track'); if (trk) { // пропуск: после «Забрать» дорожка не прыгает, при входе — встаёт на текущий уровень
       if (keepX !== null) trk.scrollLeft = keepX; else { const c = trk.children[+trk.dataset.cur || 0]; if (c) trk.scrollLeft = Math.max(0, c.offsetLeft - trk.clientWidth / 2 + c.offsetWidth / 2); } } }
     if (typeof Coins !== 'undefined') Coins.render();
+    if (mv9 && tab !== 'team') { Move.play(root, mv9, same9 && sub9 === root.dataset.sub); if (same9 && sub9 !== root.dataset.sub) Move.come(root.querySelector('.fm-main'), 0); } // цифры досчитываются, полоски дотягиваются, строки переезжают (js/move.js)
     lastPlace = '';
     // вход в «Команду» (5.11): камера сразу на поле (без наезда), карточки — сразу, с коротким появлением
     // 22.11: карточки ждут, пока сцена отрисуется (первые кадры после входа телефон занят 3D), и только потом выпрыгивают по очереди —
