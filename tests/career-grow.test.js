@@ -1,0 +1,18 @@
+// Чужие игроки растут от своей игры, деньги сводятся по месяцам, результат матча без зарплат, соперник осторожен с сильным, звуки на месте.
+const assert = require('assert'), fs = require('fs'), D = require('../js/careerdata.js'), E = require('../js/careereng.js'), DB = require('../js/data/careerdb.js');
+let cards;
+if (process.env.REAL) cards = JSON.parse(fs.readFileSync(process.env.REAL)).cards.map(([key, name, r, pos, club, lg, nat, born]) => ({ key, name, r, pos, club, lg, nat, born }));
+else { const LOW = new Function(fs.readFileSync(__dirname + '/../js/data/cards-low.js', 'utf8') + ';return CARDS_LOW')(); cards = LOW.map(([id, name, r, pos, club, lg, nat, , born]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, born }));
+  const cl = {}; cards.forEach((c) => { cl[c.club] = c.lg; }); Object.entries(cl).filter(([, l]) => Object.values(D.LEAGUES).some((x) => x.base === l)).forEach(([club, lg]) => { ['ВРТ', 'ЦЗ', 'ЦЗ', 'ЛЗ', 'ПЗ', 'ЦП', 'ЦП', 'ЦАП', 'ЛВ', 'ПВ', 'ФРВ', 'ФРВ'].forEach((pos, i) => cards.push({ key: `Т${club}${i}`, name: `Игрок ${club} ${i}`, r: 71 + (E.hash(club) % 13) + (i % 3), pos, club, lg, nat: '', born: 1994 + (i % 11) })); }); }
+E.setWorld(...D.world(cards, DB));
+const { W } = E;
+const Q = W.C.has('Шахтёр') ? 'Шахтёр' : W.A.find((c) => W.C.get(c).lg === 'ukr' && W.C.get(c).dv === 1);
+{ const s = E.create('Черноморец'); s.nf = 1; E.camp(s); while (s.step < 21) { E.fast(s); s.ev = null; s.pv = null; }
+  const p = E.stat(s, 'lg:ukr:1').filter((x) => !x.me && x.gm > 12).map((x) => W.P.get(x.k)).filter((x) => x && x.p === 'FW' && E.ageOf(s, x) <= 25 && E.nowR(s, x) < 82)[0];
+  if (p) { const y0 = p.y; p.y = 2026 - 19; s.bo = {}; const r0 = E.nowR(s, p), v0 = E.valW(s, p); s.ls[p.k] = 24; s.cal.push({ k: 'x', sc: [0, 0] }); /* иначе статистика возьмётся из памяти */ E.bloom(s, 1); const d = E.nowR(s, p) - r0; if (!d) console.log(p.t, E.stat(s, `lg:ukr:1`).find((x) => x.k === p.k), r0, s.bo[p.k]); assert.ok(d >= 3 && d <= 7, `24 гола в 19 лет: +${d}`); assert.ok(E.valW(s, p) > v0, 'стал дороже'); assert.ok(E.potS(s, p) > E.nowR(s, p), 'есть куда расти'); assert.ok(E.boo(s, p.k) >= 3); s.cal.pop(); p.y = y0; } else console.log('нет молодого нападающего');
+  for (let i = 0; i < 6; i++) E.bloom(s, 1); /* голы делятся с учётом рейтинга, за пару проходов всё встаёт */ const v = JSON.stringify(s.bo); E.bloom(s, 1); assert.strictEqual(JSON.stringify(s.bo), v, 'повторный пересчёт ничего не добавляет'); assert.ok(Object.keys(s.bo).length <= 220);
+}
+{ const s = E.create('Черноморец'); s.nf = 1; E.camp(s); let mo = 0; while (E.next(s)) { E.fast(s); s.ev = null; s.pv = null; if (s.last) { assert.ok(s.last.inc >= 0, 'матч сам по себе не в минус'); assert.ok(!(s.last.L || []).some((x) => /арплат|одержан/.test(x[0]))); if (s.last.mo) mo++; } } assert.ok(mo >= 6, 'месяцы закрываются'); assert.ok(s.mp.length <= 6);
+  W.A.slice(0, 40).forEach((c) => { if (c !== s.club) { const f = E.fear(s, c); assert.ok(f >= 0 && f <= 1); } }); assert.ok(JSON.stringify(s).length < 50000); E.summary(s); E.nextSeason(s); assert.ok(Object.values(s.bo).every((x) => x[1] === 0), 'прибавка сезона закрепилась'); }
+{ const t = fs.readFileSync(__dirname + '/../js/careersound.js', 'utf8'), used = new Set(); ['careermode', 'careerchatui', 'careerstart', 'careersound'].forEach((f) => { for (const m of fs.readFileSync(`${__dirname}/../js/${f}.js`, 'utf8').matchAll(/(?:snd9|CSnd\.fx|[^.\w]fx)\('(\w+)'/g)) used.add(m[1]); }); assert.ok(used.size > 8); used.forEach((k) => assert.ok(new RegExp(`\\b${k}\\s*[:(]`).test(t), `нет звука ${k}`)); }
+console.log('рост чужих, месяцы, звуки: OK');

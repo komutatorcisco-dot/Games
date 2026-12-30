@@ -48,7 +48,7 @@ const CareerStartUI = (C) => {
     const cap = (F.faces(s)[0] || [])[1], m = E.next(s);
     return wrap(3, scene('locker', s.club), `<div class="bs9">${cap ? face(cap, 112, shirt(cap, 100, s.club)) : ''}<div><small>${cap ? `${esc(sur(cap.t))}, капитан` : ''}</small><b>${esc(ans || 'Тренер, парни собрались. Скажешь пару слов?')}</b></div></div>${ans ? `${m && m.id ? `<div class="fm9">${crest(m.id, 54)}<span><small>Первый матч, ${dt(E.day(s) + E.daysLeft(s) * 864e5)}</small><b>${esc(m.id)}</b><small>${m.home ? 'дома' : 'в гостях'}</small></span></div>` : ''}${btn('close', 'За работу', 'go')}` : `<div class="an9">${Object.entries(F.SAY).map(([k, [t, d]], i) => `<button data-a="hi9:${k}" style="--i:${i}"><span>${t}<small>${d}</small></span><s></s></button>`).join('')}</div>`}`);
   }
-  function act(a, vv) { if (a !== 'hi9') return false; const r = F.say(S(), vv[0]); if (r) { ans = r; Sound.play('goal'); C.haptic('ok'); } return true; }
+  function act(a, vv) { if (a !== 'hi9') return false; const r = F.say(S(), vv[0]); if (r) { ans = r; Sound.play('good'); if (typeof CSnd !== 'undefined') CSnd.fx('camera'); C.haptic('ok'); } return true; }
   // живой городок клуба за первым экраном; без 3D остаётся картинка базы
   function mount(n) {
     const slot = n && n.querySelector('.tw9'), s = S(); if (!slot) { if (H) { const h = H; H = null; if (C3 && h.api && C3.cur === h.api) C3.stop(); } return; }

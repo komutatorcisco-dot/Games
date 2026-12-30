@@ -369,7 +369,7 @@ const CareerPitch = (cv, o, rnd = Math.random) => {
     const p0=at9(a.ball),p1=at9(b.ball);tip=fly<.52?a.ball:b.ball;
     ballFlight=!!t&&moves&&fly>0&&fly<1;near9=p1;
     if(ballFlight){
-      if(!wasFly)from9=[B.x,B.y];
+      if(!wasFly){from9=[B.x,B.y];if(o.snd&&!t.fast)o.snd(b,o.sp())}
       const r=1-Math.pow(1-fly,shot?1.15:1.25),ex=shot?b.point.x:p1.x,ey=shot?b.point.y:p1.y,len=Math.hypot(ex-from9[0],ey-from9[1]);
       B.x=from9[0]+(ex-from9[0])*r;B.y=from9[1]+(ey-from9[1])*r;B.h=null;
       B.z=Math.sin(fly*Math.PI)*(shot?1.6:b.kind==='cross'?4.6:len>26?3.4:.25);

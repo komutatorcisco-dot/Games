@@ -81,10 +81,10 @@ const CareerChatUI = (C) => {
   function act(a, vv) {
     const s = S(), sh = C.sheet(), snd = (ok) => { Sound.play(ok ? 'good' : 'bad'); if (ok) C.haptic('ok'); };
     if (a === 'cab') { tb = vv[0]; Sound.play('tap'); return true; }
-    if (a === 'ch9s' || a === 'ch9r') { const c = F.get(s, +vv[0]), n = c ? c.m.length : 0, x = (a === 'ch9s' ? F.say : F.reply)(s, +vv[0], +vv[1]); if (x) { sh.fx = [...(sh.fx || []), ...x.fx]; sh.pop = Math.max(1, F.get(s, +vv[0]).m.length - n); if (n > 21) sh.pop = x.next ? 3 : 2; snd(x.ok); } return true; }
+    if (a === 'ch9s' || a === 'ch9r') { const c = F.get(s, +vv[0]), n = c ? c.m.length : 0, x = (a === 'ch9s' ? F.say : F.reply)(s, +vv[0], +vv[1]); if (x) { sh.fx = [...(sh.fx || []), ...x.fx]; sh.pop = Math.max(1, F.get(s, +vv[0]).m.length - n); if (n > 21) sh.pop = x.next ? 3 : 2; if (typeof CSnd !== 'undefined') { CSnd.fx('msg'); if (x.ok) C.haptic('ok'); } else snd(x.ok); } return true; }
     if (a === 'ch9t') { if (F.ask(s, +vv[0], vv[1])) { sh.fx = []; sh.pop = 2; } return true; }
     if (a === 'ch9c') { C.go({ k: 'pl', v: vv[0], tab: 'c', fresh: 1 }); return true; }
-    if (a === 'pra') { const x = F.answer(s, +vv[0]); if (x) { if (x.w) F.press(s).w = x.w; snd(x.t + x.f >= 0); } sh.fresh = 1; return true; }
+    if (a === 'pra') { const x = F.answer(s, +vv[0]); if (x) { if (x.w) F.press(s).w = x.w; snd(x.t + x.f >= 0); if (typeof CSnd !== 'undefined') CSnd.fx('camera'); } sh.fresh = 1; return true; }
     if (a === 'prn') { F.next(s); sh.fresh = 1; Sound.play('tap'); return true; } if (a === 'prx') { F.leave(s); C.go(null); return true; } return false;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && st) go(); });
