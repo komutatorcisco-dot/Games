@@ -101,7 +101,7 @@ const Career3D = (() => {
       const draw = (now) => {
         if (me.dead) return; if (!box.isConnected) return stop(); me.raf = requestAnimationFrame(draw); if (document.hidden || now - me.last < 31) return; const dt = Math.min(0.06, (now - me.last) / 1000); me.last = now; const bw = box.clientWidth, bh = box.clientHeight; if (!bw) return;
         if (bw !== me.w || bh !== me.h) { me.w = bw; me.h = bh; r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(bw, bh); cam.aspect = bw / bh; cam.updateProjectionMatrix(); }
-        if (!me.hold) { me.ay += me.vy * dt; me.vy *= Math.pow(0.04, dt); } const sway = rm || me.hold ? 0 : Math.sin(now / 5200) * 0.14, t = me.ay + sway, d = 73 * Math.max(1, 1.04 / cam.aspect); cam.position.set(Math.sin(t) * d * 0.79, d * 0.62, Math.cos(t) * d * 0.79); cam.lookAt(0, 0.4, 0.6);
+        if (!me.hold) { me.ay += me.vy * dt; me.vy *= Math.pow(0.04, dt); } const sway = rm || me.hold ? 0 : Math.sin(now / 5200) * 0.14, t = me.ay + sway, d = 73 * Math.max(1, 1.04 / cam.aspect); if (o.fly && !rm) { me.f0 = me.f0 || now; const u = 1 - Math.pow(1 - Math.min(1, (now - me.f0) / 4200), 3), k = 0.3 + 0.48 * u, a9 = t - (1 - u) * 1.9; cam.position.set(Math.sin(a9) * d * 0.79 * k, d * (0.3 + 0.32 * u) * k, Math.cos(a9) * d * 0.79 * k); cam.lookAt(0, 0.6, -4 * (1 - u)); } else { cam.position.set(Math.sin(t) * d * 0.79, d * 0.62, Math.cos(t) * d * 0.79); cam.lookAt(0, 0.4, 0.6); }
         cars.forEach((c, i) => { const a = (rm ? 0 : now / (9000 + i * 2600)) * (i % 2 ? -1 : 1) + i * 2.1, q2 = i % 2 ? 18.95 : 19.85; c.position.set(Math.cos(a) * q2, 0.02, Math.sin(a) * q2); c.rotation.y = -a + Math.PI / 2; });
         Object.values(B).forEach((g) => { if (!g.userData.t) return; const u = Math.min(1, (now - g.userData.t) / 900), e = u === 1 ? 1 : 1 - Math.pow(2, -9 * u) * Math.cos(u * 11); g.scale.set(g.userData.s * (0.86 + e * 0.14), g.userData.sy * Math.max(0.05, e), g.userData.s * (0.86 + e * 0.14)); if (u === 1) g.userData.t = 0; });
         if (dust.visible) { const p = dust.geometry.attributes.position, u = (now - dt0) / 1300; dv.forEach((q2, i) => { p.setXYZ(i, p.getX(i) + q2[0] * dt, Math.max(0.1, p.getY(i) + q2[1] * dt), p.getZ(i) + q2[2] * dt); q2[1] -= 11 * dt; }); p.needsUpdate = true; dust.material.opacity = Math.max(0, 1 - u); if (u >= 1) dust.visible = false; }
@@ -375,5 +375,7 @@ const Career3D = (() => {
       cam.position.set(x, y + cy, z); cam.lookAt(x, y, 0); r.setPixelRatio(1); r.setSize(w, h, false); r.render(sc, cam); const c = document.createElement('canvas'); c.width = w; c.height = h; const x2 = c.getContext('2d'); x2.drawImage(r.domElement, 0, 0); if (soft) { const g = x2.createRadialGradient(w * 0.62, h * 0.4, h * 0.42, w * 0.62, h * 0.4, h * 0.72); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x2.globalCompositeOperation = 'destination-in'; x2.fillStyle = g; x2.fillRect(0, 0, w, h); } free(sc); if (d.shadow.map) d.shadow.map.dispose(); rt.dispose(); r.setPixelRatio(pr); if (cur) cur.w = 0; return c.toDataURL('image/webp', 0.92);
     }); return (iq = iq.then(go, go));
   }
-  return { ok, town, club, stop, shot, stage, cupShot, item, draw, final, get cur() { return cur; }, SH };
+  // детали для других сцен (кабинет в careerroom3d.js)
+  const kit = { Pile, tex, lin, rnd, mesh, slab, std9, ball3, studio, stadium, makeCup, rend, free, RM, lum: lum3, live: (m) => { cur = m; } };
+  return { ok, kit, town, club, stop, shot, stage, cupShot, item, draw, final, get cur() { return cur; }, SH };
 })();

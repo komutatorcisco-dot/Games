@@ -15,12 +15,12 @@ const CareerChatUI = (C) => {
   const LN = [['GK', 'Вратари'], ['DF', 'Защита'], ['MF', 'Полузащита'], ['FW', 'Атака']];
   const man9 = (s, p) => { const c = F.get(s, p.i), w = c && (c.u || (c.q && !c.q.mine)), why = p.lo ? 'в аренде' : p.vw ? 'ждёт обещанного' : p.tk && !w ? 'думает' : ''; return `<button class="cr9 ${w ? 'on' : ''}" data-a="sheet:talk:${p.i}">${face(p, 58, shirt(p, 52, s.club))}<span><b>${esc(sur(p.t))}</b><small>${mood(p)}${why ? `, ${why}` : ''}</small></span><i>${w ? '<u></u>' : `<s>${I('chat')}</s>`}</i></button>`; };
   function page() {
-    const s = S(), L = F.list(s), V = F.vows(s), W = F.fresh(s), n = W.length, on = tb === 'v' && !V.length ? 'in' : tb, old = L.filter((c) => !W.includes(c));
+    const s = S(), L = F.list(s), V = F.vows(s), W = F.fresh(s), n = W.length, on = tb, old = L.filter((c) => !W.includes(c));
     const list = (t, M) => (M.length ? `${h3(t)}<section class="ch-l">${M.map((c) => row(s, c)).join('')}</section>` : '');
-    const seg = [['in', 'Входящие', n], ['all', 'Команда', 0], ['v', 'Обещания', V.length]].map(([k, t, x]) => `<button role="tab" aria-selected="${on === k}" class="${on === k ? 'on' : ''}" ${k === 'v' && !x ? 'disabled' : ''} data-a="cab:${k}">${t}${x ? `<u>${x}</u>` : ''}</button>`).join('');
-    const b = on === 'v' ? `<section class="ch-v">${V.map((p) => vowRow(s, p)).join('')}</section>` : on === 'all' ? LN.map(([k, t]) => { const M = s.sq.filter((p) => p.p === k).sort((x, y) => x.h - y.h); return M.length ? `${h3(t)}<section class="ch-l">${M.map((p) => man9(s, p)).join('')}</section>` : ''; }).join('')
+    const seg = [['in', 'Входящие', n], ['all', 'Команда', 0], ['v', 'Обещания', V.length]].map(([k, t, x]) => `<button role="tab" aria-selected="${on === k}" class="${on === k ? 'on' : ''}" data-a="cab:${k}">${t}${x ? `<u>${x}</u>` : ''}</button>`).join('');
+    const b = on === 'v' ? (V.length ? `<section class="ch-v">${V.map((p) => vowRow(s, p)).join('')}</section>` : '<p class="ck-em">Ты пока никому ничего не обещал</p>') : on === 'all' ? LN.map(([k, t]) => { const M = s.sq.filter((p) => p.p === k).sort((x, y) => x.h - y.h); return M.length ? `${h3(t)}<section class="ch-l">${M.map((p) => man9(s, p)).join('')}</section>` : ''; }).join('')
       : L.length ? list('Ждут ответа', W) + list('Прочитанные', old) : `<p class="ck-em">Писем пока нет. Можешь написать первым</p>${btn('cab:all', 'Выбрать игрока', 'go')}`;
-    return `<section class="ck-hero lo27 cb9">${C.scene('office', s.club)}<div><span><b>Кабинет</b><small>${n ? wait(n) : 'Все ответы даны'}</small></span></div></section><div class="ck-seg cb9s" role="tablist">${seg}</div>${b}`;
+    return `<section class="ck-room">${C.scene('office', s.club)}<h2>Кабинет<small>${n ? wait(n) : 'Все ответы даны'}</small></h2></section><div class="ck-seg cb9s" role="tablist">${seg}</div>${b}`;
   }
   // плитка на главной: кто-то ждёт ответа или просто вход в кабинет
   const home = (s) => { const W = F.fresh(s), c = W[0], p = c && E.by(s, c.i), n = W.length; return `<button class="cb9h" data-a="page:chats">${p ? face(p, 62, shirt(p, 56, s.club)) : `<i>${I('chat')}</i>`}<span><b>Кабинет</b><small class="${p ? 'on' : ''}">${p ? `${esc(sur(p.t))}: ${esc(last(c)[1])}` : 'Поговорить с игроками'}</small></span>${n ? `<u>${n}</u>` : I('play')}</button>`; };
@@ -88,5 +88,5 @@ const CareerChatUI = (C) => {
     if (a === 'prn') { F.next(s); sh.fresh = 1; Sound.play('tap'); return true; } if (a === 'prx') { F.leave(s); C.go(null); return true; } return false;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && st) go(); });
-  return { SH: { talk, press }, page, home, card, act, mount, count: (s) => F.fresh(s).length };
+  return { SH: { talk, press }, page, home, card, act, mount, tab: () => tb, nums: (s) => ({ laptop: F.fresh(s).length, notes: F.vows(s).length }) };
 };
