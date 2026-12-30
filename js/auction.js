@@ -30,7 +30,7 @@ const Auction = (() => {
 
   // ---------- выбор: с кем, вид, кто на торгах ----------
   function drMenu() {
-    const s = S(), duo = s.who === 'duo', B = BidEng.CH, d = Store.d.duel || (Store.d.duel = {}); if (duo && s.rule === 'team') s.rule = 'open'; const own = el.querySelector('main'), y = own ? own.scrollTop : 0, P0 = MODE_PAY.auction, K0 = ModePay.K(), got = ModePay.S().o['au:' + s.rule];
+    const s = S(), duo = s.who === 'duo', B = BidEng.CH, d = Store.d.duel || (Store.d.duel = {}); if (duo && s.rule === 'team') s.rule = 'open'; const own = el.querySelector('main'), y = own ? own.scrollTop : 0, P0 = MODE_PAY.auction, K0 = ModePay.K(), got = (typeof OFFAPP !== 'undefined' && OFFAPP) || ModePay.S().o['au:' + s.rule];
     const seg = (k, L, on) => `<div class="au-seg">${L.map(([v, x]) => `<button class="${on === v ? 'on' : ''}" data-au="${k}:${v}">${x}</button>`).join('')}</div>`;
     frame('Аукцион', 'Собери команду дешевле и сильнее', `<h3>С кем</h3>${seg('who', [['bot', 'Бот'], ['four', 'Три бота'], ['duo', 'Друг рядом']], s.who)}
       ${s.who === 'bot' ? `<div class="au-ch">${Object.keys(B).map((k) => `<button class="${s.ch === k ? 'on' : ''}" data-au="ch:${k}"><i>${EMO[k]}</i><b>${B[k].t}</b><small>${B[k].d}</small></button>`).join('')}</div>` : duo ? `<div class="au-nm"><input data-nm="a" maxlength="14" placeholder="Первый" value="${esc(d.a || '')}" aria-label="Имя первого"><input data-nm="b" maxlength="14" placeholder="Второй" value="${esc(d.b || '')}" aria-label="Имя второго"></div>` : '<p class="x9-p">Скряга, Азартный и Хитрец за одним столом. Каждый торгуется по-своему.</p>'}

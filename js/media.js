@@ -3865,7 +3865,8 @@ const FACE_DATA = {};
 const FreshFaces = (() => {
   const KEY = 'jx-fresh-faces';
   let on = false;
-  try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* без памяти */ }
+  const APP0 = typeof OFFAPP !== 'undefined' && OFFAPP; // без интернета — только свои картинки
+  try { on = !APP0 && localStorage.getItem(KEY) === '1'; } catch (e) { /* без памяти */ }
   // свои картинки есть только у этих; остальным лица — только с воркера
   const LOCAL = new Set(Object.values(FACES).map(String));
   const extra = () => { if (typeof FACES_EXTRA !== 'undefined') Object.assign(FACES, FACES_EXTRA); if (typeof Cards !== 'undefined' && Cards.reset) Cards.reset(); };
@@ -3873,7 +3874,7 @@ const FreshFaces = (() => {
   const api = () => (typeof CONFIG !== 'undefined' && CONFIG.api) || '';
   // проверка раз за запуск: Месси грузится — значит воркер с лицами обновлён
   setTimeout(() => {
-    if (!api()) return;
+    if (!api() || APP0) return;
     const im = new Image();
     im.onload = () => { if (!on) { on = true; extra(); try { localStorage.setItem(KEY, '1'); } catch (e) { /* ок */ } } };
     im.onerror = () => { on = false; try { localStorage.removeItem(KEY); } catch (e) { /* ок */ } };
@@ -3938,7 +3939,7 @@ const FreshFaces = (() => {
     // лицо показываем, когда оно готово: свежее — уже без серого фона, иначе сразу
     if (!raw || cutCache.get(t.currentSrc || t.src) === '') t.classList.add('ok');
   }, true);
-  return { local: (src) => { const m = String(src).match(/\/face\/(\d+)/); return m && LOCAL.has(m[1]) ? `img/players/${m[1]}.webp` : ''; }, fix: (im) => { if (/\/face\/\d+/.test(im.src)) process(im); }, on: () => on && !!api(), url: (id, s = 120) => LOCAL.has(String(id)) ? `img/players/${id}.webp` : `${api()}/face/${id}${s === 240 ? '?s=240' : ''}` };
+  return { has: (id) => LOCAL.has(String(id)), local: (src) => { const m = String(src).match(/\/face\/(\d+)/); return m && LOCAL.has(m[1]) ? `img/players/${m[1]}.webp` : ''; }, fix: (im) => { if (/\/face\/\d+/.test(im.src)) process(im); }, on: () => on && !!api(), url: (id, s = 120) => LOCAL.has(String(id)) ? `img/players/${id}.webp` : `${api()}/face/${id}${s === 240 ? '?s=240' : ''}` };
 })();
 const faceSrc = (id) => FACE_DATA[id] || (FreshFaces.on() ? FreshFaces.url(id) : `img/players/${id}.webp`);
 

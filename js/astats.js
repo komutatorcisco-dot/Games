@@ -22,6 +22,7 @@ const AStats = (() => {
     now: () => { if (!lv) return none(lvE || 'Считаем'); const m = Math.max(1, ...lv.modes.map((g) => g.n)), sk = lv.seek.reduce((a, s) => a + s.n, 0), today = lv.played.reduce((a, g) => a + g.today, 0);
       return `<section class="as-now"><b>${n(lv.total)}</b><span>${plr(lv.total)} в игре сейчас<small>за последние 5 минут</small></span></section>
       ${box([[n(lv.visits), 'Заходили сегодня', `вчера ${n(lv.visitsWas)}`], [n(today), 'Онлайн-матчей сегодня'], [n(lv.matches), 'Матчей идёт сейчас'], [n(sk), 'Ищут соперника', lv.seek.map((s) => esc(s.title.replace(', онлайн', ''))).join(', ')]])}
+      ${lv.app && lv.app.all ? `${h('Игра без интернета')}${box([[n(lv.app.all), 'Установили', `с входом из Telegram ${n(lv.app.tg)}`], [n(lv.app.today), 'Играли сегодня', `вчера ${n(lv.app.yest)}`], [n(lv.app.week), 'За 7 дней']])}${list(lv.app.games.map((g) => [esc(g.title), n(g.n)]), '')}` : ''}
       ${h('Где сейчас игроки')}${lv.modes.length ? `<section class="as-l">${lv.modes.map((g) => `<div class="g"><span><b>${esc(g.title)}</b></span><strong>${n(g.n)}</strong><i style="width:${g.n / m * 100}%"></i></div>`).join('')}</section>` : none('Сейчас никого')}
       ${lv.who.length ? `<details class="as-who"><summary>Показать по именам</summary>${list(lv.who.map((w) => [esc(w.nick), '', esc(w.title)]), '')}</details>` : ''}
       ${hours()}${lv.played.length ? `${h('Онлайн-матчи за 7 дней')}${list(lv.played.map((g) => [esc(g.title.replace(', онлайн', '')), n(g.week), `сегодня ${n(g.today)}`]), '')}` : ''}`; },

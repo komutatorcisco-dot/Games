@@ -57,6 +57,8 @@ function safe(where, fn) { try { return fn(); } catch (e) { Oops.add(where, e); 
 // Telegram Mini App: если игра открыта внутри Telegram, разворачиваем на весь экран.
 // В обычном браузере скрипт Telegram тоже создаёт WebApp, но с пустым initData — тогда считаем, что мы не в Telegram.
 const TG = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) ? window.Telegram.WebApp : null;
+// игра без интернета с иконки телефона (js/appmode.js): своё сохранение, только карьера и мини-игры
+const OFFAPP = !TG && typeof location !== 'undefined' && /[?&]app=1(&|$)/.test(location.search || '');
 try { if (TG) { TG.ready(); TG.expand(); } } catch (e) { /* открыто не в Telegram */ }
 // Свайп вниз в Telegram сворачивал мини-приложение, когда листаешь страницу вверх. Отключаем (Telegram 7.7+).
 try { if (TG && TG.disableVerticalSwipes) TG.disableVerticalSwipes(); } catch (e) { /* старый Telegram */ }
@@ -134,7 +136,7 @@ const Season = {
 
 // Сохранение прогресса в браузере игрока.
 const Store = {
-  KEY: 'oldjacksons.hub.v1',
+  KEY: typeof OFFAPP !== 'undefined' && OFFAPP ? 'jg.app.v1' : 'oldjacksons.hub.v1',
   d: null,
   defaults() {
     return {
@@ -254,7 +256,7 @@ const Cloud = (() => {
   // сервер оставил у себя копию с бо́льшим числом трофеев: сводим их вместе и отправляем ещё раз, но не чаще раза в минуту
   let ag9 = 0; function again9() { if (Date.now() - ag9 < 60000) return; ag9 = Date.now(); srvLast = ''; pull(); }
   // после хода в карьере копия уходит на сервер через 12 секунд, а не через две минуты
-  let carT = null; function career() { if (!ready) return; clearTimeout(timer); timer = setTimeout(() => { timer = null; push(); }, 800); if (srvOn() && !carT) carT = setTimeout(() => { carT = null; pushSrv(); }, 12000); }
+  let carT = null; function career(now) { if (typeof OFFAPP !== 'undefined' && OFFAPP) { if (typeof JGApp !== 'undefined') JGApp.touch(); return; } if (!ready) return; if (now) { push(); pushSrv(); return; } clearTimeout(timer); timer = setTimeout(() => { timer = null; push(); }, 800); if (srvOn() && !carT) carT = setTimeout(() => { carT = null; pushSrv(); }, 12000); }
   // на другом устройстве сыграли дальше? Сначала читаем одну короткую отметку, всё сохранение — только если она новее
   let ck9 = 0; async function check(force) {
     if (!ready || busy || (!force && Date.now() - ck9 < 8000)) return false; ck9 = Date.now(); let d = null;

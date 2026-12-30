@@ -84,7 +84,7 @@ jobs:
         run: |
           export CLOUDFLARE_API_TOKEN=$(echo "$CF_API_TOKEN" | tr -d '[:space:]') CLOUDFLARE_ACCOUNT_ID=$(echo "$CF_ACCOUNT_ID" | tr -d '[:space:]')
           mkdir -p site
-          cp -r index.html css js img fonts vendor prototypes assets3d site/   # assets3d — 3D-игрок: без него на телефоне нет игроков в «Команде», выхода из пака и в матче драфта
+          cp -r index.html css js img fonts vendor prototypes assets3d app sw.js site/   # assets3d — 3D-игрок: без него на телефоне нет игроков в «Команде», выхода из пака и в матче драфта
           # номер версии на экране загрузки: коммит и время выкладки (по нему видно, какая версия открыта на телефоне)
           echo "window.BUILD='${GITHUB_SHA::7} · $(TZ=Europe/Moscow date +'%d.%m %H:%M')';" > site/js/build.js
           # калитка: страницы игры только по личному приглашению; картинки и скрипты отдаются напрямую

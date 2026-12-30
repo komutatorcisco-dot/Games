@@ -1546,6 +1546,117 @@ async function beta(env, user, body) {
 const isAdminId = async (env, id) => (await adminIds(env)).includes(Number(id));
 async function tellAdmins(env, text) { for (const id of await adminIds(env)) await tg(env, 'sendMessage', { chat_id: id, text }); }
 
+// ---------- игра без интернета (js/appmode.js, app/index.html) ----------
+// Игра с иконки телефона живёт отдельно от Telegram. Вход — одноразовый код из Telegram, взамен длинный ключ (в базе только его отпечаток).
+// С этим ключом можно лишь прочитать свою карьеру, прислать свою и отправить статистику: монеты, карточки, рейтинг и покупки ему недоступны.
+// Карьера из приложения не пишется в сохранение: лежит в app_car, пока её не заберёт сама игра в Telegram (там и спросят, если играли в двух местах).
+const APP_CAR = ['cc', 'ccs', 'ccn', 'cchow', 'cct'], APP_CODE = 20 * 60000;
+let appMade = false;
+async function appSchema(db) {
+  if (appMade) return; await schema(db);
+  await db.batch([
+    'CREATE TABLE IF NOT EXISTS app_code (h TEXT PRIMARY KEY, uid INTEGER NOT NULL UNIQUE, nick TEXT, ts INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS app_tok (h TEXT PRIMARY KEY, uid INTEGER NOT NULL, nick TEXT, ts INTEGER NOT NULL, seen INTEGER NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS app_tok_uid ON app_tok (uid)',
+    'CREATE TABLE IF NOT EXISTS app_car (uid INTEGER PRIMARY KEY, base INTEGER NOT NULL, cct INTEGER NOT NULL, data TEXT, done INTEGER NOT NULL DEFAULT 0, ts INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS app_try (k TEXT PRIMARY KEY, n INTEGER NOT NULL, ts INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS app_dev (dev TEXT PRIMARY KEY, uid INTEGER, first INTEGER NOT NULL, last INTEGER NOT NULL, seq INTEGER NOT NULL DEFAULT 0, os TEXT)',
+    'CREATE TABLE IF NOT EXISTS app_day (day TEXT NOT NULL, dev TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, dev))',
+    'CREATE TABLE IF NOT EXISTS app_ev (day TEXT NOT NULL, game TEXT NOT NULL, opens INTEGER NOT NULL, ends INTEGER NOT NULL, PRIMARY KEY (day, game))',
+  ].map((q) => db.prepare(q)));
+  appMade = true;
+}
+const appHash = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('jgapp|' + t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+// сколько раз уже пробовали за окно времени: true — ещё можно
+async function appTry(db, k, max, ms) {
+  const now = Date.now();
+  const r = await db.prepare('INSERT INTO app_try (k, n, ts) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ts < ?3 THEN 1 ELSE n + 1 END, ts = CASE WHEN ts < ?3 THEN ?2 ELSE ts END RETURNING n').bind(k, now, now - ms).first();
+  return r.n <= max;
+}
+const appPass = async (env, uid) => { // тестовый сайт закрыт калиткой: приложению тестера нужен свой пропуск
+  if (!STAGING) return ''; await betaSchema(env.DB); const me = await env.DB.prepare('SELECT off FROM beta_inv WHERE uid = ?').bind(uid).first();
+  return (me && !me.off) || (await isAdminId(env, uid)) ? betaPass(uid, 30 * 864e5) : null;
+};
+const appPick = (d) => { const o = {}; APP_CAR.forEach((k) => { if (d && d[k] !== undefined && d[k] !== null) o[k] = d[k]; }); return o; };
+// игра в Telegram: получить код, забрать карьеру из приложения, ответить, что с ней сделали
+async function appTg(env, user, body) {
+  const db = env.DB, uid = Number(user.id), now = Date.now(), act = String(body.act || ''); await appSchema(db);
+  if (act === 'code') {
+    if (!(await appTry(db, 'c:' + uid, 20, 3600e3))) return { ok: false, error: 'many' };
+    for (let i = 0; i < 4; i++) {
+      const code = [...crypto.getRandomValues(new Uint32Array(8))].map((x) => x % 10).join(''); // 8 цифр: набирают руками
+      await db.prepare('DELETE FROM app_code WHERE uid = ? OR ts < ?').bind(uid, now - APP_CODE).run();
+      const r = await db.prepare('INSERT OR IGNORE INTO app_code (h, uid, nick, ts) VALUES (?, ?, ?, ?)').bind(await appHash(code), uid, clean(body.nick, 16) || clean(user.username || user.first_name, 16) || 'Игрок', now).run();
+      if (r.meta?.changes === 1) return { ok: true, code, till: now + APP_CODE };
+    }
+    return { ok: false, error: 'again' };
+  }
+  if (act === 'peek') {
+    const p = await db.prepare('SELECT base, cct, data FROM app_car WHERE uid = ? AND done < cct').bind(uid).first(), on = await db.prepare('SELECT COUNT(*) AS n FROM app_tok WHERE uid = ?').bind(uid).first();
+    let car = null; try { car = p && p.data ? JSON.parse(p.data) : null; } catch (e) { car = null; }
+    return { ok: true, linked: on.n, p: car ? { base: p.base, cct: p.cct, car } : null };
+  }
+  if (act === 'done') { await db.prepare('UPDATE app_car SET done = ?1, data = CASE WHEN cct <= ?1 THEN NULL ELSE data END WHERE uid = ?2 AND done < ?1').bind(Math.floor(Number(body.cct) || 0), uid).run(); return { ok: true }; }
+  if (act === 'off') { await db.prepare('DELETE FROM app_tok WHERE uid = ?').bind(uid).run(); return { ok: true }; }
+  return { ok: false, error: 'act' };
+}
+async function appStat(db, body, uid) {
+  const dev = String(body.dev || ''), now = Date.now(), seq = Math.floor(Number(body.seq) || 0), os = ['ios', 'android', 'pc'].includes(body.os) ? body.os : ''; if (!/^[a-z0-9]{16,32}$/.test(dev) || seq < 1 || !body.days || typeof body.days !== 'object') return { ok: false, error: 'bad' };
+  const was = await db.prepare('SELECT seq FROM app_dev WHERE dev = ?').bind(dev).first(); if (was && was.seq >= seq) return { ok: true, dup: true }; // ответ потерялся, а пачка уже посчитана
+  const from = dayKey(now - 60 * 864e5), to = dayKey(now + 864e5), D = Object.entries(body.days).filter(([d]) => /^\d{4}-\d\d-\d\d$/.test(d) && d >= from && d <= to).slice(0, 62), q = [], num = (v, m) => Math.max(0, Math.min(m, Math.floor(Number(v) || 0)));
+  q.push(db.prepare('INSERT INTO app_dev (dev, uid, first, last, seq, os) VALUES (?1, ?2, ?3, ?3, ?4, ?5) ON CONFLICT(dev) DO UPDATE SET uid = COALESCE(?2, uid), last = ?3, seq = ?4').bind(dev, uid, now, seq, os));
+  D.forEach(([d, x]) => {
+    q.push(db.prepare('INSERT INTO app_day (day, dev, n) VALUES (?1, ?2, ?3) ON CONFLICT(day, dev) DO UPDATE SET n = MIN(n + ?3, 999)').bind(d, dev, num(x && x.n, 200)));
+    Object.entries((x && x.g) || {}).filter(([g]) => /^[a-z0-9:-]{2,40}$/.test(g)).slice(0, 60).forEach(([g, v]) => { if (Array.isArray(v)) q.push(db.prepare('INSERT INTO app_ev (day, game, opens, ends) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(day, game) DO UPDATE SET opens = opens + ?3, ends = ends + ?4').bind(d, g, num(v[0], 300), num(v[1], 300))); });
+  });
+  for (let i = 0; i < q.length; i += 80) await db.batch(q.slice(i, i + 80));
+  return { ok: true };
+}
+// само приложение: Telegram там нет, поэтому код и ключ
+async function appOut(env, body, ip) {
+  const db = env.DB, now = Date.now(), act = String(body.act || ''); await appSchema(db);
+  if (act === 'login') {
+    const code = String(body.code || '').replace(/\D/g, ''), k = (await appHash('ip' + ip)).slice(0, 20);
+    if (!(await appTry(db, 'i:' + k, 12, 10 * 60000)) || !(await appTry(db, 'all', 150, 60000))) return { ok: false, error: 'many' }; // подбор кода
+    const h = code.length === 8 ? await appHash(code) : '', x = h ? await db.prepare('SELECT uid, nick, ts FROM app_code WHERE h = ?').bind(h).first() : null;
+    if (!x || now - x.ts > APP_CODE) return { ok: false, error: 'code' };
+    const pass = await appPass(env, x.uid); if (pass === null) return { ok: false, error: 'beta' };
+    if (!(await db.prepare('DELETE FROM app_code WHERE h = ?').bind(h).run()).meta?.changes) return { ok: false, error: 'code' };
+    const tok = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    await db.prepare('INSERT INTO app_tok (h, uid, nick, ts, seen) VALUES (?1, ?2, ?3, ?4, ?4)').bind(await appHash(tok), x.uid, x.nick, now).run();
+    await db.prepare('DELETE FROM app_tok WHERE uid = ?1 AND h NOT IN (SELECT h FROM app_tok WHERE uid = ?1 ORDER BY seen DESC LIMIT 5)').bind(x.uid).run();
+    return { ok: true, tok, nick: x.nick, pass };
+  }
+  const h = /^[0-9a-f]{64}$/.test(body.tok || '') ? await appHash(body.tok) : '', me = h ? await db.prepare('SELECT uid, nick, seen FROM app_tok WHERE h = ?').bind(h).first() : null;
+  if (act === 'stat') { // без входа тоже можно: считаем только само приложение, без имени
+    if (!me && !(await appTry(db, 's:' + (await appHash('ip' + ip)).slice(0, 20), 60, 3600e3))) return { ok: false, error: 'many' };
+    return appStat(db, body, me ? me.uid : null);
+  }
+  if (!me) return { ok: false, error: 'unauthorized' };
+  if (now - me.seen > 3600e3) await db.prepare('UPDATE app_tok SET seen = ? WHERE h = ?').bind(now, h).run();
+  if (act === 'pass') { const pass = await appPass(env, me.uid); return pass === null ? { ok: false, error: 'beta' } : { ok: true, pass }; }
+  if (act === 'pull') { // карьера из Telegram и ответ, что стало с присланной
+    const s = await db.prepare('SELECT data FROM saves WHERE id = ?').bind(me.uid).first(), p = await db.prepare('SELECT cct, done FROM app_car WHERE uid = ?').bind(me.uid).first();
+    let d = null; try { d = s && JSON.parse(s.data); } catch (e) { d = null; } const car = appPick(d), cct = Number(car.cct) || 0;
+    return { ok: true, nick: me.nick, cct, done: p ? p.done : 0, sent: p ? p.cct : 0, car: cct > 0 && cct === (Number(body.has) || 0) ? null : car };
+  }
+  if (act === 'push') {
+    const car = appPick(body.car), cct = Math.floor(Number(car.cct) || 0), base = Math.max(0, Math.floor(Number(body.base) || 0)), data = JSON.stringify(car);
+    if (!cct || data.length > 600000 || (car.cc && typeof car.cc !== 'object') || (car.ccs && !Array.isArray(car.ccs))) return { ok: false, error: 'bad' };
+    if (cct > now + 864e5) return { ok: false, error: 'clock' };
+    await db.prepare('INSERT INTO app_car (uid, base, cct, data, done, ts) VALUES (?1, ?2, ?3, ?4, 0, ?5) ON CONFLICT(uid) DO UPDATE SET base = ?2, cct = ?3, data = ?4, ts = ?5').bind(me.uid, base, cct, data, now).run();
+    return { ok: true };
+  }
+  if (act === 'out') { await db.prepare('DELETE FROM app_tok WHERE h = ?').bind(h).run(); return { ok: true }; }
+  return { ok: false, error: 'act' };
+}
+async function appLive(db) {
+  await appSchema(db); const now = Date.now(), one = async (q, ...a) => Number(((await db.prepare(q).bind(...a).first()) || {}).n) || 0, d = (n) => dayKey(now - n * 864e5);
+  const [all, tg, today, yest, week, games] = await Promise.all([one('SELECT COUNT(*) AS n FROM app_dev'), one('SELECT COUNT(DISTINCT uid) AS n FROM app_tok'), one('SELECT COUNT(*) AS n FROM app_day WHERE day = ?', d(0)), one('SELECT COUNT(*) AS n FROM app_day WHERE day = ?', d(1)), one('SELECT COUNT(DISTINCT dev) AS n FROM app_day WHERE day >= ?', d(6)),
+    db.prepare('SELECT game, SUM(opens) AS n, SUM(ends) AS e, (SELECT title FROM names WHERE names.game = app_ev.game) AS title FROM app_ev WHERE day >= ? GROUP BY game ORDER BY n DESC LIMIT 12').bind(d(6)).all()]);
+  return { all, tg, today, yest, week, games: (games.results || []).map((g) => ({ title: MODES[g.game] || g.title || g.game, n: g.n, e: g.e })) };
+}
+
 async function hello(env, user, body) {
   const db = env.DB, now = Date.now(), today = dayKey(now);
   await schema(db);
@@ -1721,9 +1832,10 @@ async function liveStats(env) {
     all('SELECT k, v FROM settings WHERE k >= ?1 AND k < ?2', 'pk:' + yest, 'pk:' + today + 'U'),
     all('SELECT k, v FROM settings WHERE k >= ?1 AND k < ?2', 'mg:' + d7, 'mg:' + today + ';'),
   ]);
+  const app = await appLive(db).catch(() => null);
   const hour = (d) => [...Array(24).keys()].map((h) => Number((peaks.find((r) => r.k === `pk:${d}T${String(h).padStart(2, '0')}`) || {}).v) || 0);
   const played = {}; mg.forEach((r) => { const [, d, g] = r.k.split(':'), x = played[g] = played[g] || { game: g, title: title(g), today: 0, week: 0 }; x.week += Number(r.v) || 0; if (d === today) x.today += Number(r.v) || 0; });
-  liveMem = { at: now, total: modes.reduce((a, m) => a + m.n, 0), modes: modes.map((m) => ({ game: m.game, n: m.n, title: title(m.game, m.title) })), who: who.map((w) => ({ nick: w.nick || 'Игрок', title: title(w.game, w.title), ts: w.ts })),
+  liveMem = { at: now, app, total: modes.reduce((a, m) => a + m.n, 0), modes: modes.map((m) => ({ game: m.game, n: m.n, title: title(m.game, m.title) })), who: who.map((w) => ({ nick: w.nick || 'Игрок', title: title(w.game, w.title), ts: w.ts })),
     seek: seek.map((s) => ({ title: title(s.game), n: s.n })), matches, visits, visitsWas: vis0, hours: hour(today), hoursWas: hour(yest), hourNow: Number(msk(now).toISOString().slice(11, 13)), played: Object.values(played).sort((a, b) => b.week - a.week) };
   return liveMem;
 }
@@ -1920,6 +2032,7 @@ export default {
         env.DB.prepare("DELETE FROM settings WHERE k >= 'pk:' AND k < ?").bind('pk:' + dayKey(Date.now() - 30 * 864e5)).run(), // пики онлайна храним 30 дней
         env.DB.prepare('DELETE FROM mmg WHERE ts < ?').bind(Date.now() - 600000).run(), // очередь поиска: брошенные строки
         cleanRelay(env.DB),
+        appSchema(env.DB).then(() => env.DB.batch([env.DB.prepare('DELETE FROM app_try WHERE ts < ?').bind(Date.now() - 864e5), env.DB.prepare('DELETE FROM app_day WHERE day < ?').bind(dayKey(Date.now() - 90 * 864e5))])),
       ];
       const results = await Promise.allSettled(jobs);
       const failed = [];
@@ -2662,6 +2775,15 @@ async function route(request, env) {
     const user = await verifyInit(body.initData, botToken(env));
     if (!user) return json({ ok: false, error: 'unauthorized' }, 401);
     return json(await beta(env, user, body));
+  }
+  if (url.pathname === '/app' && request.method === 'POST') { // игра без интернета: вход по коду, перенос карьеры, статистика
+    if (!env.DB) return json({ ok: false, error: 'no database' }, 500);
+    let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'bad json' }, 400); }
+    if (!body || typeof body !== 'object') return json({ ok: false, error: 'bad json' }, 400);
+    if (body.initData === undefined) return json(await appOut(env, body, request.headers.get('cf-connecting-ip') || ''));
+    const user = await verifyInit(body.initData, botToken(env));
+    if (!user) return json({ ok: false, error: 'unauthorized' }, 401);
+    return json(await appTg(env, user, body));
   }
   if (url.pathname === '/eco' && request.method === 'POST') {
     if (!ecoOn(env, url)) return json({ ok: false, error: 'off' });

@@ -14,6 +14,7 @@ const Track = (() => {
   // ---------- события игр ----------
   let queue = [], timer = null, cur = null, pending = null, sending = false, serial = 0;
   function push(e) {
+    if (typeof JGApp !== 'undefined' && JGApp.on) return JGApp.ev(e);
     if (!on()) return;
     queue.push(e);
     clearTimeout(timer);

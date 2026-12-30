@@ -53,6 +53,7 @@ const FCM = (() => {
 
   // ---------- верх ----------
   function top() {
+    if (OFFAPP) return tab === 'start' ? '<header class="fm-top"><span class="oa-logo"><img src="img/brand/mark-lime.png" alt="">Джексоны</span></header>' : `<header class="fm-top"><button class="fm-back" data-fm-tab="start" aria-label="Назад">‹</button><b class="fm-title">${TITLE[tab] || ''}</b></header>`;
     const u = Store.d.user || {}, title = tab === 'play' || tab === 'start' ? '' : tab === 'quests' && sub.quests === 'road' ? 'Путь трофеев' : TITLE[tab] || (HOST[tab] ? HOST[tab][1] : '');
     return `<header class="fm-top">
       ${title ? `<button class="fm-back" ${HOST[tab] ? 'data-fm-hback' : `data-fm-tab="${BACK[tab] || 'play'}"`} aria-label="Назад">‹</button><b class="fm-title">${title}</b>`
@@ -218,6 +219,7 @@ const FCM = (() => {
     const fan = [C3[1], C3[0] || Cards.get('JG:nicolas-jackson'), C3[2]].filter(Boolean), cs = Store.d.cc && Store.d.cc.v === 2 ? Store.d.cc : null, cr = (t, w) => (typeof CMode !== 'undefined' ? CMode.crest(t, w) : '');
     const hot = questsReady() || claimAny() || dvPrize() || balls().some((x) => x[2]) || (typeof ClubPath !== 'undefined' && ClubPath.ready());
     const ch = typeof Story !== 'undefined' ? Story.chapter() : 1, G = ['guess', 'quiz', 'pz'].map((c) => shelfGames(c)[0]).concat(shelfGames('duo')[0]).filter(Boolean).map((g) => gImg(g.key)).filter(Boolean).slice(0, 4);
+    if (OFFAPP) return JGApp.home(cr, G);
     return `<div class="st"><h3>Онлайн</h3>
       <button class="st-c on" data-fm-tab="play"><span class="st-fan">${fan.map((c) => `<i>${Cards.html(c, { w: 118 })}</i>`).join('')}</span><span class="st-t"><b>Моя команда</b><small>${D ? esc(Division.name(D.i)) : 'Дивизионы'}${ov ? `, состав ${ov}` : ''}</small></span>${hot ? '<em class="fm-dot"></em>' : ''}</button>
       <h3>Одиночная игра</h3>
@@ -260,12 +262,13 @@ const FCM = (() => {
   const GIMG = new Set('auction career-duel career club fc flood g2048 guess-duel guess hl memory nation ng-bingo ng-box2box ng-connect ng-context ng-darts ng-draft ng-duel ng-false9 ng-lineup ng-linkup ng-numhist ng-rank ng-replay ng-score ng-timemachine ng-top10 ng-treble ng-trumps ng-vs100 ng-whoami ng-wordle pass pick-duo pick pipes popit sbc slide sort transfer ttt-duo ttt value words'.split(' '));
   const gImg = (k) => { const [t, n] = k.split(':'); const c = t === 'ng' ? 'ng-' + n : n, alt = { 'auction-bot': 'auction', 'auction-duo': 'auction', 'pick-solo': 'pick', 'pick-bot': 'pick', 'guess-career': 'guess', 'pass-levels': 'pass', xdraft: 'ng-draft', b2b: 'ng-box2box' }[n];
     const f = GIMG.has(c) ? c : alt && GIMG.has(alt) ? alt : null; return f ? `img/games/${f}.webp` : ''; };
+  const NEEDNET = new Set(['act:xdraft', 'act:sbc', 'ng:duel', 'ng:draft', 'act:duel-live', 'act:duel-link', 'act:duel-hot']); // без интернета или без карточек клуба не играются
   function shelfGames(id) {
     const S0 = SHELF.find((x) => x[0] === id); if (!S0 || !S0[2] || typeof Home === 'undefined' || !Home.catalog) return [];
-    const cat = Home.catalog(), all = [...cat.values()];
+    const cat = Home.catalog(), all = [...cat.values()].filter((g) => !OFFAPP || !NEEDNET.has(g.key));
     const used = new Set(SHELF.flatMap((x) => (Array.isArray(x[2]) ? x[2] : [])));
     if (S0[2] === 'pz:') return all.filter((g) => g.key.startsWith('pz:'));
-    const list = S0[2].map((k) => cat.get(k)).filter(Boolean);
+    const list = S0[2].map((k) => cat.get(k)).filter((g) => g && all.includes(g));
     if (id === 'quiz') all.forEach((g) => { if (!used.has(g.key) && !g.key.startsWith('pz:')) list.push(g); }); // новые игры без полки — в викторины
     return list;
   }
@@ -308,7 +311,7 @@ const FCM = (() => {
         <i class="fm-ph-go">Играть главу ›</i></span></button>`;
   }
   // «Мини-игры» (22.12): все игры одним экраном, как раньше: сверху «С другом», ниже полки; все открыты без трофеев
-  const GSEC = [['duo', 'С другом'], ['guess', 'Угадай'], ['quiz', 'Викторины'], ['cards', 'Карточные'], ['pz', 'Головоломки']];
+  const GSEC = [['duo', 'С другом'], ['guess', 'Угадай'], ['quiz', 'Викторины'], ['cards', 'Карточные'], ['pz', 'Головоломки']]; if (OFFAPP) { GSEC.push(GSEC.shift()); GSEC[4][1] = 'Вдвоём на одном телефоне'; }
   // короткие названия на плитках: полное — в шапке игры
   const GN = { 'ng:wordle': 'Wordle', 'act:guess-career': 'Футболист', 'act:career': 'Карьера', 'act:club': 'Клуб', 'act:nation': 'Сборная', 'ng:false9': 'Ложная 9', 'ng:context': 'Тепло-холодно', 'act:transfer': 'Куда ушёл?', 'act:hl': 'Дороже — дешевле', 'act:fc': 'Рейтинг FC', 'act:value': 'Кто дороже?',
     'ng:replay': 'Повтор гола', 'ng:numhist': 'Номера', 'ng:timemachine': 'Машина времени', 'act:pick-solo': 'Кто легенда?', 'act:pick-bot': 'Этот или тот', 'act:ttt': 'Тики-така', 'act:b2b': 'Box2Box', 'act:pass-levels': 'Пас в ворота', 'pz:sort': 'Сортировка', 'pz:flood': 'Перекрась', 'pz:g2048': '2048',
@@ -786,6 +789,7 @@ const FCM = (() => {
         <div class="fm-pf-list">
           ${row('data-fmp="coll"', 'coll', 'Коллекция')}
           ${row('data-act="refs"', 'refs', 'Пригласи друга')}
+          ${JGApp.inTg() ? row('data-oa="get"', 'coll', 'Играть без интернета') : ''}
           ${row('data-act="board"', 'board', 'Таблица канала')}
           ${row('data-act="report"', 'report', 'Нашёл ошибку')}
           ${typeof Beta !== 'undefined' && Beta.role() ? row('data-fmp="beta"', 'report', 'Бета-тест') : ''}
@@ -945,6 +949,7 @@ const FCM = (() => {
   let root = null;
   function render() {
     if (!root || !on()) return;
+    if (OFFAPP && tab !== 'career' && tab !== 'modes') tab = 'start';
     if (tab === 'career') { tab = 'start'; if (typeof CMode !== 'undefined') CMode.open(); } // карьера — отдельный режим поверх меню (js/careermode.js)
     if (tab === 'store' && sub.store === 'market') { sub.store = 'top'; tab = 'market'; }
     if (tab === 'market' && !ECON.market.on) tab = 'coll'; // торговля выключена — старые ссылки ведут в коллекцию
@@ -1014,7 +1019,7 @@ const FCM = (() => {
     document.body.classList.toggle('fcm-on', on());
     const land = { matches: true }; // 19.12: новый вид и стоя
     const shown = () => on() && land.matches && !document.body.classList.contains('ck-on') && (!document.body.dataset.scr || document.body.dataset.scr === 'hub') && !(typeof Modal !== 'undefined' && Modal.isOpen);
-    if (typeof Arena3D !== 'undefined') Arena3D.backdrop(bgHost, () => shown() && tab !== 'start' && tab !== 'modes').then((b) => {
+    if (OFFAPP) { window.__fm3d = true; dispatchEvent(new Event('fm3d')); } else if (typeof Arena3D !== 'undefined') Arena3D.backdrop(bgHost, () => shown() && tab !== 'start' && tab !== 'modes').then((b) => {
       if (b) { bg3 = b; b.view(tab, true); document.body.classList.add('fm3d'); render(); }
       window.__fm3d = true; dispatchEvent(new Event('fm3d')); // экран загрузки ждёт стадион (index.html, Boot)
     }).catch((e) => { console.warn('FCM 3D', e); window.__fm3d = true; dispatchEvent(new Event('fm3d')); });

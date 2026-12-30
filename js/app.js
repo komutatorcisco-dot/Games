@@ -543,7 +543,7 @@ const App = (() => {
   };
 
   function init() {
-    Store.load();
+    Store.load(); if (OFFAPP) JGApp.prep();
     safe('Eco', () => Eco.hook()); // превью: монеты и карточки — на проверочном сервере (js/eco.js)
     safe('ClubPath', () => ClubPath.hook()); // «Карьера»: задания глав считаются по событиям игры (js/clubpath.js)
     safe('Online presence', () => Online.startPresence());
@@ -554,7 +554,7 @@ const App = (() => {
       ['TTT', () => TTT.bind()], ['Compare', () => Compare.bind()], ['Auction', () => Auction.bind()], ['Nation', () => Nation.bind()], ['Pick', () => Pick.bind()],
       ['Daily', () => Daily.bind()], ['Shop', () => Shop.bind()], ['Board', () => Board.bind()], ['Rewards', () => Rewards.bind()], ['XDraft', () => { XDraft.bind(); XMatch.bind(); }], ['SBC', () => SBC.bind()], ['Squad', () => Squad.bind()], ['Home', () => Home.bind()], ['Clubs', () => Clubs.bind()],
       ['Howto', () => Howto.addButtons()], ['Music', () => Music.arm()], ['Gate', () => Gate.start()]].forEach(([n, f]) => safe(n, f));
-    if (typeof News !== 'undefined') setTimeout(() => safe('news', () => News.maybeShow()), 2500); // новое видео канала — один раз
+    if (typeof News !== 'undefined' && !OFFAPP) setTimeout(() => safe('news', () => News.maybeShow()), 2500); // новое видео канала — один раз
     document.addEventListener('pointerdown', (e) => {
       Coins.last = { x: e.clientX, y: e.clientY };
       // блик плитки из точки касания
@@ -625,7 +625,9 @@ const App = (() => {
     else { Screens.show('hub'); User.ensure(); }
     claimDaily();
     // облако Telegram: если там сохранение новее (зашёл с другого устройства) — подхватываем его
+    if (OFFAPP) JGApp.start();
     const cloud = Cloud.pull().then((got) => {
+      if (OFFAPP) return; JGApp.peek(true);
       if (typeof Social !== 'undefined') Social.sync();
       if (typeof Eco !== 'undefined' && Eco.stage()) Eco.sync();
       Board.submit();
@@ -644,7 +646,7 @@ const App = (() => {
 
   // перерисовать главную/профиль (например, когда сервер сообщил, что это админ)
   // бонус за вход начисляется сам при первом заходе за день — без лишней кнопки на главной
-  function claimDaily() { if (Store.d.lastDaily !== today()) later(() => actions.daily(), 900); }
+  function claimDaily() { if (!OFFAPP && Store.d.lastDaily !== today()) later(() => actions.daily(), 900); }
 
   function refresh() { if (Screens.current === 'hub') renderHub(); if (Screens.current === 'profile') renderProfile(); }
 
