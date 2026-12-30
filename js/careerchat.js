@@ -18,8 +18,10 @@ const CareerChat = ((E) => {
   const read = (s, i) => { const c = get(s, i); if (c) c.u = 0; };
   // вопрос хранится целиком: [тон, текст, если да, если нет, доп]
   const quest = (k, r) => ({ k, r });
+  // два последних ответа иногда меняются на запасные: одна и та же тема звучит по-разному
+  function mixR(x, r) { const L = x.r.slice(); (x.m || []).forEach((o, i) => { if (r() > 0.5) L[2 + i] = o; }); return L; }
   function tell(s, p, t) { const c = put(s, box(s, p.i), 0, t); c.u = 1; return c; }
-  function start(s, p, k, r = R) { const T = C(); if (!T || !T.T[k] || !by(s, p.i)) return null; const c = box(s, p.i); if (c.q) return null; put(s, c, 0, any(T.HI, r)); put(s, c, 1, any(T.ME, r)); put(s, c, 0, fill(s, p, any(T.T[k].say, r))); c.u = 1; c.a = 0; c.q = quest(k, T.T[k].r); p.cq = st(s).n; return c; }
+  function start(s, p, k, r = R) { const T = C(); if (!T || !T.T[k] || !by(s, p.i)) return null; const c = box(s, p.i); if (c.q) return null; put(s, c, 0, any(T.HI, r)); put(s, c, 1, any(T.ME, r)); put(s, c, 0, fill(s, p, any(T.T[k].say, r))); c.u = 1; c.a = 0; c.q = quest(k, mixR(T.T[k], r)); p.cq = st(s).n; return c; }
 
   const TONE = { promise: 0.92, honest: 0.62, help: 0.8, push: 0.55, praise: 0.8, calm: 0.72, joke: 0.62 }, FX = { promise: [[10, 0], [2, 0]], honest: [[3, 1], [-8, 1]], help: [[7, 0], [-3, 0]], push: [[3, 1], [-9, 0]], praise: [[9, 0], [-2, 0]], calm: [[7, 0], [-4, 0]], joke: [[8, 1], [-6, 0]] };
   function likes(p, tone) { const T = E.TALK(), q = T && T.MOOD[E.traitOf(p)]; return (q && q[1][tone]) || 0; }
@@ -54,7 +56,7 @@ const CareerChat = ((E) => {
 
   // ---------- повод написать ----------
   function reasons(s) {
-    const pw = E.power(s).all, f = s.form.slice(-3), out = [], left = E.tours(s) - s.step, K = st(s);
+    const pw = E.power(s).all, f = s.form.slice(-3), out = [], left = E.tours(s) - s.step, K = st(s), nx = E.next(s), db = nx && E.derby(s.club, nx.id), L1 = (s.cal || [])[(s.cal || []).length - 1];
     s.sq.forEach((p) => {
       if (p.lo || p.vw || (get(s, p.i) || {}).q || K.n - (p.cq === undefined ? -99 : p.cq) < 8) return; const a = E.ageOf(s, p), m = mins(p), full = (p.m5 || []).length > 4, hurt = E.out(p), old = s.xi.includes(p.i), add = (k, w) => out.push([k, w, p]);
       if (full && !hurt && p.p !== 'GK' && left > 6) { if (a <= 20 && m < 90 && p.pt > p.r + 3 && p.r >= pw - 14) add('kid', 3); else if (m < 130 && p.r >= pw - 4) add('play', 5 + (p.r >= pw ? 3 : 0)); }
@@ -62,6 +64,8 @@ const CareerChat = ((E) => {
       if (p.lr && p.lr < 6.1 && old && p.h < 66 && m > 0) add('slump', 3); if (p.h < 32 && p.r >= pw - 2 && !p.ln && left > 4) add('leave', 6);
       if (p.f < 64 && m > 380 && old) add('tired', 3); if (p.lr >= 8 && old) add('hot', 2); if (p.nw !== undefined && p.nw === X.wid(s) && (p.tm || 0) > 0 && (p.tm || 0) < 5) add('fresh', 3);
       if (s.cap === p.i && f.length > 2 && !f.includes('w')) add('cap', 7); if (a >= 33) add('old', 0.6); if (p.r >= pw + 3) add('press', 0.5); if (old) add('family', 0.12);
+      if (db && old) add('derby', 2.5); if (old && f.length > 2 && f.every((x) => x === 'w')) add('run', 2); if (a <= 21 && p.h > 60) add('dream', 0.5); if (old && p.h > 50) add('idea', 0.4); if (E.traitOf(p) === 'joker' && p.h > 55) add('fun', 0.9);
+      if (p.h < 48 && !hurt) add('mate', 1.5); if (p.p === 'FW' && old && !p.g && s.step > 7) add('nogoal', 4); if (p.p === 'GK' && !hurt) { if (old && L1 && L1.sc && !L1.sc[1]) add('wall', 2); if (!old && full && !m && left > 6 && p.r >= pw - 8) add('gk2', 1.2); }
     }); return out;
   }
   function pick(s, r = R) { const K = st(s), L = reasons(s).filter((x) => !(K.t || []).includes(x[0])); if (!L.length) return null; const G = {}; L.forEach((x) => { (G[x[0]] = G[x[0]] || []).push(x); }); const T = Object.values(G).map((A) => [Math.max(...A.map((x) => x[1])), A]); let u = r() * T.reduce((a, x) => a + x[0], 0); const A = (T.find((x) => (u -= x[0]) <= 0) || T[0])[1]; return any(A, r); }
@@ -72,7 +76,7 @@ const CareerChat = ((E) => {
     s.sq.forEach((p) => { if (p.lo) return; if (c.played.has(p.i)) p.m5 = [...(p.m5 || []), c.min(p.i)].slice(-5); else if (!E.out(p)) p.m5 = [...(p.m5 || []), 0].slice(-5); });
     K.L = K.L.filter((x) => by(s, x.i)); const out = vowCheck(s, c, st0);
     K.L.slice().forEach((x) => { if (!x.q || x.q.mine) return; x.a = (x.a || 0) + 1; if (x.a > 4) { x.q = null; const p = by(s, x.i), T = C(); hp(p, -6); if (T) tell(s, p, any(T.LATE, r)); } });
-    if (K.w > 0) K.w--; else if (K.L.filter((x) => x.q && !x.q.mine).length < 2 && r() < 0.75) { const x = pick(s, r); if (x && start(s, x[2], x[0], r)) { K.t = [...(K.t || []), x[0]].slice(-3); K.w = 1 + (r() < 0.5 ? 1 : 0); } }
+    if (K.w > 0) K.w--; else if (K.L.filter((x) => x.q && !x.q.mine).length < 2 && r() < 0.75) { const x = pick(s, r); if (x && start(s, x[2], x[0], r)) { K.t = [...(K.t || []), x[0]].slice(-5); K.w = 1 + (r() < 0.5 ? 1 : 0); } }
     s.fs = Math.sign(s.fs || 0) * Math.max(0, Math.abs(s.fs || 0) - 0.5); if (s.step < E.tours(s)) K.pc = conf(s, c, r); return out;
   }
 
