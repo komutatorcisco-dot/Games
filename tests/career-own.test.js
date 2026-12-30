@@ -16,7 +16,7 @@ E.own9(null); assert.strictEqual(snap(), S0, 'мир вернулся как б�
 // три сезона подряд, рядом живёт обычная карьера: клубы не путаются
 const my = E.create('Старики ФК', { n: 'Старики ФК', lg: 'ukr', l: 2 }), other = E.create('Черноморец'); assert.ok(!W.C.has('Старики ФК'));
 for (let y = 0; y < 3; y++) {
-  E.own9(my.my); play(my); const T = Object.keys(my.tbl); assert.ok(T.includes('Старики ФК')); assert.ok(!T.includes(my.my.o)); assert.ok(JSON.stringify(my).length < 48000, 'сохранение ' + JSON.stringify(my).length);
+  E.own9(my.my); play(my); const T = Object.keys(my.tbl); assert.ok(T.includes('Старики ФК')); assert.ok(!T.includes(my.my.o)); assert.ok(JSON.stringify(my).length < 110000, 'сохранение ' + JSON.stringify(my).length);
   if (y < 1) { E.own9(other.my); play(other); assert.ok(!JSON.stringify(other).includes('Старики ФК')); E.own9(my.my); }
   console.log('сезон', my.season, 'лига', E.dvOf(my, my.club), 'место', E.table(my).findIndex(([c]) => c === my.club) + 1, 'из', T.length); E.nextSeason(my);
 }

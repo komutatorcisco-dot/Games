@@ -30,6 +30,11 @@ const CareerChat = ((E) => {
   // кому что можно обещать прямо сейчас
   const can = (s, p, o) => { const v = o[4] && o[4].vow; if (!v) return true; if (p.vw) return false; return v[0] === 'rn' ? !p.ln && p.c <= s.season : s.step + v[2] <= E.tours(s) + (v[0] === 'rest' ? 1 : 0); };
   const options = (s, i) => { const c = get(s, i), p = by(s, i); return c && c.q && !c.q.tk && p ? c.q.r.map((o, n) => [n, o]).filter(([, o]) => can(s, p, o)) : []; };
+  // игрок написал без вопроса (после прессы, про обещание, обиделся на молчание): на последнее такое сообщение тоже можно ответить.
+  // Нигде не хранится, узнаётся по тексту, поэтому работает и для уже полученных писем
+  let SF = null; const softs = () => { const T = C(), F = T && T.SOFT; if (SF || !F) return SF || new Map(); SF = new Map(); T.LATE.forEach((t) => SF.set(t, F.LATE)); ['KEPT', 'BROKE'].forEach((g) => Object.entries(T[g]).forEach(([k, L]) => L.forEach((t) => SF.set(t, F[g][k])))); Object.entries(F.PRESS).forEach(([t, r]) => SF.set(t, r)); return SF; };
+  const soft = (s, i) => { const c = get(s, i), l = c && !c.q && c.m[c.m.length - 1]; return (l && !l[0] && by(s, i) && softs().get(l[1])) || []; };
+  function sayS(s, i, n, r = R) { const o = soft(s, i)[n]; if (!o) return null; const c = get(s, i), p = by(s, i), ok = r() < chance(p, o[0]), h0 = p.h; put(s, c, 1, o[1]); put(s, c, 0, o[ok ? 2 : 3]); c.u = 0; hp(p, ok ? 3 : -2); return { ok, fx: p.h !== h0 ? [['h', p.h - h0]] : [], next: false }; }
   function vow(s, p, v) { p.vw = { k: v[0], n: v[1], m: v[2], t: v[2], g: 0, s: s.season }; }
   function say(s, i, n, r = R) {
     const c = get(s, i), p = by(s, i), o = c && c.q && !c.q.tk && c.q.r[n]; if (!p || !o || !can(s, p, o)) return null; const [tone, me, yes, no, x = {}] = o, ok = r() < chance(p, tone), f = (x.fx || FX[tone])[ok ? 0 : 1], fx = [];
@@ -122,6 +127,6 @@ const CareerChat = ((E) => {
   const home = (s) => (s.nat ? 1 : 1 + (s.fs || 0) * 0.003);
 
   E.chats((x) => { X = x; return { after, home, signed }; });
-  return { list, fresh, get, read, start, options, say, ask, reply, vowT, vowN, vows, reasons, pick, mins, chance, MEN, topics, conf, press, pq, pView, answer, next, leave, after, pl };
+  return { list, fresh, get, read, start, options, say, soft, sayS, ask, reply, vowT, vowN, vows, reasons, pick, mins, chance, MEN, topics, conf, press, pq, pView, answer, next, leave, after, pl };
 })(typeof CareerEng !== 'undefined' ? CareerEng : require('./careereng.js'));
 if (typeof module !== 'undefined') module.exports = CareerChat;

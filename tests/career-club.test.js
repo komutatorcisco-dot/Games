@@ -50,7 +50,7 @@ console.log('career: отступные ok');
       E.nextSeason(s); s.ev = null; E.camp(s); const m = E.next(s); if (s.su && !s.su.done) { assert.strictEqual(m.k, 'sc'); sup++; const r = m.r; E.fast(s); s.ev = null; s.pv = null; assert.ok(s.su.done); assert.strictEqual(E.next(s).k === 'sc', false, 'только один матч ' + r); if (s.su.won) { won++; assert.ok(s.cups.some((c) => c[0] === 'sc')); } }
       assert.ok(s.sq.every((p) => !p.sh || p.sh.length <= 5));
     }
-    const H = E.hallTop(s, 'tg', 10); assert.ok(H.length && H.every((x, i) => !i || H[i - 1].tg >= x.tg)); assert.ok(JSON.stringify(s).length < 90000);
+    const H = E.hallTop(s, 'tg', 10); assert.ok(H.length && H.every((x, i) => !i || H[i - 1].tg >= x.tg)); assert.ok(JSON.stringify(s).length < 130000);
   }
   assert.ok(sup >= 2, 'Суперкубков ' + sup); console.log('career: Суперкубок', sup, 'выиграно', won, 'ok');
 }

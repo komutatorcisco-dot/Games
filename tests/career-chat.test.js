@@ -7,6 +7,13 @@ const mk = () => { const s = E.create('Динамо Киев'); E.camp && E.camp
 // тексты: на каждую тему четыре ответа, у вопроса прессы три
 Object.entries(T.T).forEach(([k, x]) => { assert.ok(x.say.length > 1 && x.r.length === 4, k); x.r.forEach((o) => { assert.ok(o[1].length < 46 && o[2].length && o[3].length, o[1]); if (o[4] && o[4].vow) assert.ok(T.KEPT[o[4].vow[0]] && T.BROKE[o[4].vow[0]]); }); });
 Object.entries(P).forEach(([k, L]) => L.forEach((x) => { assert.strictEqual(x.length, 4, k); x.slice(1).forEach((y) => assert.ok(y[0].length < 43 && y[1] && y[4], y[0])); }));
+// на каждое письмо игрока можно ответить: и на вопрос, и на то, что он написал сам
+{
+  const N = []; Object.values(P).forEach((L) => L.forEach((x) => x.slice(1).forEach((y) => y[5] && y[5].ch && N.push(y[5].ch)))); assert.deepStrictEqual(Object.keys(T.SOFT.PRESS).filter((t) => !N.includes(t)), [], 'лишний ответ');
+  ['KEPT', 'BROKE'].forEach((g) => Object.values(T[g]).forEach((L) => N.push(...L))); N.push(...T.LATE); const s = mk(), p = s.sq.find((x) => x.p === 'FW');
+  N.forEach((t) => { s.pch = { L: [{ i: p.i, u: 1, m: [[0, t, 1, 1100]] }], n: 3, w: 1 }; const o = C.soft(s, p.i); assert.ok(o.length > 1, t); o.forEach((x) => assert.ok(x.length === 4 && x[1].length < 46 && x[2] && x[3], x[1])); });
+  const h0 = p.h = 50, tk = p.tk, x = C.sayS(s, p.i, 0, () => 0), c = C.get(s, p.i); assert.ok(x.ok && p.h === h0 + 3 && c.m.length === 3 && c.m[1][0] === 1 && !c.u && p.tk === tk); assert.strictEqual(C.soft(s, p.i).length, 0, 'второй раз не ответить'); assert.strictEqual(C.sayS(s, p.i, 0), null);
+}
 // обещание стартов: выполнено и нарушено
 { const s = mk(); s.au = 0; for (let i = 0; i < 5; i++) play(s); const p = s.sq.find((q) => !s.xi.includes(q.i) && q.p !== 'GK' && !E.out(q) && !q.vw && !q.lo && q.h < 90 && !C.get(s, q.i)); /* с ним ещё не переписывались сами */ C.start(s, p, 'play', () => 0); const c = C.get(s, p.i); assert.ok(c.u && c.m.length === 3 && !/[{}]/.test(c.m.map((m) => m[1]).join())); assert.strictEqual(C.options(s, p.i).length, 4);
   const h = p.h; let x = C.say(s, p.i, 0, () => 0); assert.ok(x.ok && p.vw && p.vw.k === 'st' && p.h > h); assert.ok(!C.get(s, p.i).q); assert.strictEqual(C.vowT(p.vw), '3 старта за 6 матчей');
