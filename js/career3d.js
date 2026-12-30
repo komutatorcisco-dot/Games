@@ -376,6 +376,6 @@ const Career3D = (() => {
     }); return (iq = iq.then(go, go));
   }
   // детали для других сцен (кабинет в careerroom3d.js)
-  const kit = { Pile, tex, lin, rnd, mesh, slab, std9, ball3, studio, stadium, makeCup, rend, free, RM, lum: lum3, live: (m) => { cur = m; } };
+  const kit = { makeShirt, Pile, tex, lin, rnd, mesh, slab, std9, ball3, studio, stadium, makeCup, rend, free, RM, lum: lum3, live: (m) => { cur = m; } };
   return { ok, kit, town, club, stop, shot, stage, cupShot, item, draw, final, get cur() { return cur; }, SH };
 })();
