@@ -2,7 +2,7 @@
 // Деньги и правила считает careereng.js, здесь только сцены. C — помощники из careermode.js.
 'use strict';
 const CareerTripUI = (C) => {
-  const E = CareerEng, { S, esc, sur, face, shirt, crest, btn, I, money, scene, sheet, nx, cells, more, haptic, lgOf } = C;
+  const E = CareerEng, { S, esc, sur, face, shirt, crest, btn, I, money, scene, sheet, cells, more, haptic, lgOf } = C;
   // первое письмо: [тон, как пишем]; {p} — игрок
   const ASK = [['p', 'Добрый день! Нам очень нравится {p}. Подскажите, сколько он стоит?'], ['s', 'Привет! {p} нужен нам в команду. Назовите цену'], ['j', 'Привет! {p} уже снится нашим болельщикам. За сколько отдадите?']];
   const TONE = { proud: 'p', calm: 'p', jolly: 'j', rush: 's', greedy: 's' };
@@ -35,8 +35,8 @@ const CareerTripUI = (C) => {
   const come = (s, k, p) => `<div class="dl31 cm" data-a="trd9:go:${esc(k)}">${scene('campus', s.club)}<div class="in">${face(p, 190, shirt(p, 170, s.club))}<h2>${esc(sur(p.t))} на нашей базе</h2><p>${any(['Осмотрелся, идёт к тебе в кабинет', 'Поздоровался со всеми, ждёт тебя', 'Уже спросил, где тут поле'], k)}</p></div></div>`;
   const yes = (s, k, p, c, d) => `<div class="dl31 cm ys">${back(p)}${scene('office', c)}<div class="in"><div class="vs">${crest(s.club, 78)}<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></i>${crest(c, 78)}</div><h2>Клубы договорились</h2><strong>${money(d.$)}</strong><p>Теперь слово за игроком</p>${btn(`trd9:base:${esc(k)}`, 'Позвать на базу', 'go big')}</div></div>`;
   function desk(s, k, p, c, d) {
-    const q = E.clubAsk(s, k), m = E.ask(s, k), want = E.wantW(s, p), left = 3 - (d.mv || []).length, L = (sheet().chat || []).slice(-2), said = L.filter((x) => !x[0]).pop(), me = L.filter((x) => x[0]).pop(), T = nx('b', { c, h: d.c === undefined ? 3 : d.c, a: Math.round(q * 0.45), b: q, mid: m, ht: m * (d.lk || 1), fin: d.fin });
-    return `<div class="dl31">${back(p)}${stage(scene('office', c), face(boss(s, c), 138, ''), esc(c), C.boss(E.bossOf(s, c)), said ? esc(said[1]) : any(HI, c + k).replace('{x}', money(q)), me && esc(me[1]), d.c === undefined ? 3 : d.c, sheet().pop)}<div class="bd">${T}${cells([['Наш бюджет', money(s.bud), s.bud < q * 0.45], ['Игрок попросит', `${C.wm(want)} в неделю`, want > E.wbud(s)]])}${more('Как сбить цену', left > 0 ? `${left} ${C.pl(left, 'попытка', 'попытки', 'попыток')}` : 'всё испробовано', C.tricks(s, k, p, d))}<div class="ft30 two" data-lv="f">${btn(`cta:${esc(k)}`, `Взять за ${money(q)}`, 'dim', s.bud < q)}${btn(`ctk:${esc(k)}`, `Предложить ${money(C.step(Math.round(q * 0.45), q, sheet().pr))}`, 'go')}</div></div></div>`;
+    const q = E.clubAsk(s, k), m = E.ask(s, k), want = E.wantW(s, p), left = 3 - (d.mv || []).length, L = (sheet().chat || []).slice(-2), said = L.filter((x) => !x[0]).pop(), me = L.filter((x) => x[0]).pop(), D0 = sheet().d = sheet().d || { ...(d.pq || { l: 0, b: 0, so: 0 }), n: C.rnd(d.fin ? q : (d.pq && d.pq.n) || q * 0.75) }, w1 = E.pkWant(s, k, D0), T = C.pack('b', { ref: m, n0: 0, them: w1 });
+    return `<div class="dl31">${back(p)}${stage(scene('office', c), face(boss(s, c), 138, ''), esc(c), C.boss(E.bossOf(s, c)), said ? esc(said[1]) : any(HI, c + k).replace('{x}', money(w1)), me && esc(me[1]), d.c === undefined ? 3 : d.c, sheet().pop)}<div class="bd">${T}${cells([['Наш бюджет', money(s.bud), s.bud < w1 * 0.45], ['Игрок попросит', `${C.wm(want)} в неделю`, want > E.wbud(s)]])}${more('Как сбить цену', left > 0 ? `${left} ${C.pl(left, 'попытка', 'попытки', 'попыток')}` : 'всё испробовано', C.tricks(s, k, p, d))}<div class="ft30 two" data-lv="f">${btn(`cta:${esc(k)}`, `Дать ${money(w1)}`, 'dim', s.bud < w1)}${btn(`ctk:${esc(k)}`, 'Предложить', 'go')}</div></div></div>`;
   }
   const sign = (s, k, p, d, fee) => `<div class="dl31 sg">${back(p)}${stage(scene('sign', s.club), face(p, 150, shirt(p, 130, s.club)), esc(sur(p.t)), 'приехал подписать контракт', sheet().say ? sheet().say[1] : E.WISH[E.wish(s, p)][1], '', E.deal(s, k) ? d.t : 3, sheet().say && sheet().say !== sheet().say9)}<div class="bd">${C.offer(s, k, p, fee)}</div></div>`;
   function view(s, k, p, c, fa, fee) { const d = E.deal(s, k) || {}, w = st(s, k, fa), r = sheet().rd9; if (r === 'fly') return ride(s, k, p, c); if (r === 'base') return come(s, k, p); return w === 'mail' || w === 'free' ? mail(s, k, p, c, fa) : w === 'desk' ? desk(s, k, p, c, d) : w === 'yes' ? yes(s, k, p, c, d) : sign(s, k, p, d, fee); }
@@ -44,7 +44,7 @@ const CareerTripUI = (C) => {
   function act(v, vv) {
     const s = S(), sh = sheet(), w = vv[0], k = vv.slice(w === 'ask' ? 2 : 1).join(':'), p = E.W.P.get(k); if (!p) return; clearTimeout(tm);
     if (w === 'go') { sh.rd9 = ''; sh.fresh = 1; return C.draw(); }
-    const d = E.dealOf(s, k); sh.pop9 = 0; delete sh.pr; sh.chat = null; sh.say = null;
+    const d = E.dealOf(s, k); sh.pop9 = 0; sh.d = null; sh.chat = null; sh.say = null;
     if (w === 'ask') { d.a9 = +vv[1]; const c = E.clubOf(s, k); if (TONE[E.bossOf(s, c)] === ASK[d.a9][0]) { d.a9g = 1; d.lk = (d.lk || 1) * 0.98; } sh.pop9 = 1; Sound.play('tap'); return C.keep(); }
     if (w === 'fly' || w === 'base') { d.s9 = w === 'fly' ? 2 : 3; if (!calm()) { const me = sh; sh.rd9 = w; tm = setTimeout(() => { if (sheet() === me && me.rd9 === w && me.v === k) { me.rd9 = ''; me.fresh = 1; C.draw(); } }, w === 'fly' ? 2300 : 2500); } sh.fresh = 1; Sound.play('good'); haptic('ok'); C.keep(); }
   }
