@@ -23,7 +23,7 @@ console.log('career: скауты, контракты, заявки, расхо�
   assert.ok(T.length > K.length * 0.85, `настоящих ${T.length} из ${K.length}`); const two = T.map((p) => p.t); assert.ok(new Set(two).size === two.length, 'без повторов'); assert.ok(K.every((p) => { const a = 2025 + p.sn - p.y; return a > 15 && a < 21; }), 'приходят в 16–20 лет');
   const o = E.create('ЛНЗ'); o.a9 = 4; o.season = 3; E.clubOf(o, 'x'); assert.ok([...E.W.P.values()].filter((p) => p.k.startsWith('Y:') && N.has(p.t)).length < 100, 'до нового лета имена прежние (бывают случайные тёзки)'); }
 { // продали дорого — новый клуб не сольёт его через две недели за полцены
-  const g = E.create('ЛНЗ'), p = g.sq.find((q) => q.k && !q.ln && E.ageOf(g, q) < 28), v = E.valM(g, p); E.log9(g, p, 'ЛНЗ', 'Кристал Пэлас', v * 2, 'b'); E.gone(g, p, 'Кристал Пэлас'); const w = E.W.P.get(p.k); assert.ok(E.valW(g, w) >= v * 1.8, 'цена держится'); assert.ok(E.ask(g, p.k) >= v * 1.8, 'обратно дешевле не купить');
+  const g = E.create('ЛНЗ'), p = g.sq.find((q) => q.k && !q.ln && E.ageOf(g, q) < 28), v = E.valM(g, p); E.log9(g, p, 'ЛНЗ', 'Кристал Пэлас', v * 2, 'b'); E.gone(g, p, 'Кристал Пэлас'); assert.ok(E.looks(g, p.k) === E.LOOK && E.seen9(g, p), 'бывшего своего знаем'); const w = E.W.P.get(p.k); assert.ok(E.valW(g, w) >= v * 1.8, 'цена держится'); assert.ok(E.ask(g, p.k) >= v * 1.8, 'обратно дешевле не купить');
   for (let i = 0; i < 40; i++) E.moves(g, 20); assert.strictEqual(E.clubOf(g, p.k), 'Кристал Пэлас', 'в этом сезоне не перепродают'); g.season++; assert.ok(E.valW(g, w) >= v * 1.5); }
 console.log('career: академии и перепродажа ok');
 { // задание скаутам: едет несколько дней, занимает скаута, хороший находит лучше; без просмотра ни цифр, ни цены
