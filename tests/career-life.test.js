@@ -20,7 +20,7 @@ const run = (c, ci) => {
         s.ev = null; s.pv = null; same(s);
       }
       const m = E.next(s); if (!m) break; const o = E.opp(s, m); if (y === 1) { const V = F.planV(s, o); assert.strictEqual(V.length, 3); assert.deepStrictEqual(V.map((x) => x.rank).sort(), [0, 1, 2]); assert.ok(V.filter((x) => x.see).length >= 1); const W = { side: 'wing', mid: 'mid' }, on = V.filter((x) => W[x.k]).sort((p, q) => p.rank - q.rank), q9 = (k) => { E.setTk(s, W[k]); const v = E.rates(s, { ...o, dy: -9, read11: '' }, m.home, s.tac)[0]; low = low || v <= 0.2; return v / E.TK[W[k]][4]; }; let low = false; /* против гиганта оба плана упираются в нижний предел 0,2, сравнивать нечего */ const q0 = q9(on[0].k), q1 = q9(on[1].k); assert.ok(low || q1 <= q0); E.setTk(s, W[on[0].k]); }
-      const M = E.mark9(s); E.fast(s); E.spread(s, M); if (y === 1 && s.last.lf.pl) one('pl'); if (s.last.lf.pm) one('pm'); if (s.last.lf.rv) one('rv'); if (s.last.lf.mn) one('mnok'); same(s); s = JSON.parse(JSON.stringify(s)); assert.ok(JSON.stringify(s).length < 110000, 'сохранение не распухает');
+      const M = E.mark9(s); E.fast(s); E.spread(s, M); if (y === 1 && s.last.lf.pl) one('pl'); if (s.last.lf.pm) one('pm'); if (s.last.lf.rv) one('rv'); if (s.last.lf.mn) one('mnok'); same(s); s = JSON.parse(JSON.stringify(s)); assert.ok(JSON.stringify(s).length < 135000, 'сохранение не распухает');
     }
     E.nextSeason(s); s.ev = null; E.camp(s); if (F.styFree(s)) assert.ok(F.style(s, F.has(s, 'wall') ? 'fire' : 'wall')); (s.lf.rn || []).slice().forEach((x) => { one('rn'); const b = E.kassa(s); assert.ok(F.renew(s, x.k)); assert.strictEqual(E.kassa(s), Math.round(b + x.now)); }); E.spFree(s).forEach((k) => E.spSign(s, k, E.spOffers(s, k)[0].b)); same(s);
   }

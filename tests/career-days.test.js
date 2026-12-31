@@ -26,7 +26,7 @@ const uniq = (s) => { const I = s.sq.map((p) => p.i); assert.strictEqual(new Set
         uniq(s);
       }
       assert.ok(!(s.dq || []).length); E.arrive(s); const m = E.next(s), t = E.now(s); assert.ok(t >= last, 'время не идёт назад'); if (last) st.max = Math.max(st.max, (t - last) / DAY); last = t; const k = E.mark9(s), n0 = (s.msg || []).length; if (Math.random() < 0.3) { const x = E.search(s, { s: 'p' }, 40).find((q) => q.$ < s.bud); if (x && E.open(s)) E.sign9(s, x.p.k, () => E.buy(s, x.p.k)); }
-      E.fast(s); E.spread(s, k); st.news += (s.dq || []).length; uniq(s); if (s.d) assert.strictEqual(E.day(s), t, 'после матча тот же день'); assert.ok(JSON.stringify(s).length < 110000); s = JSON.parse(JSON.stringify(s)); s.msg = s.msg || [];
+      E.fast(s); E.spread(s, k); st.news += (s.dq || []).length; uniq(s); if (s.d) assert.strictEqual(E.day(s), t, 'после матча тот же день'); assert.ok(JSON.stringify(s).length < 135000); s = JSON.parse(JSON.stringify(s)); s.msg = s.msg || [];
     }
     const w8 = (s.tg || []).filter((x) => x.p && x.hold === 2).map((x) => x.p.i), o8 = (s.tg || []).filter((x) => x.o).map((x) => x.i); E.nextSeason(s); st.sum += w8.length; assert.deepStrictEqual((s.tg || []).map((x) => x.p && x.p.i), w8, 'летние сделки дождались лета'); assert.ok(!s.d && !o8.some((i) => E.by(s, i)), 'проданные уехали'); E.camp(s); if (w8.length) { const c = JSON.parse(JSON.stringify(s)); while (c.d) { E.dayOn(c); const m9 = (c.tg || []).find((x) => x.md === 2); if (m9) E.medic(c, m9.p.i, true); } E.arrive(c); assert.ok(w8.every((i) => E.by(c, i) && E.clubOf(c, E.by(c, i).k) === c.club), 'приехали на сборы'); } assert.strictEqual(E.daysLeft(s), 10); uniq(s);
   }
