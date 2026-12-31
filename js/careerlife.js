@@ -208,7 +208,7 @@ const CareerLife = ((E, D) => {
     (c.tz || []).forEach((z) => { const k = Object.keys(s.spo || {}).find((q) => s.spo[q].b === z.b); if (k) relAdd(s, k, z.ok ? 10 : -5); });
     Object.keys(s.spo || {}).forEach((k) => { if (rel(s, k) <= 0) { X.say(s, 'board', `${E.brand(s.spo[k].b)[1]} разорвал договор: слишком много обещаний впустую.`); delete s.spo[k]; } });
     // наставники
-    (L.mn || []).slice().forEach((m) => { const a = by(s, m[0]), b = by(s, m[1]); if (!a || !b || a.lo || b.lo) { L.mn = L.mn.filter((q) => q !== m); return; } if (++m[2] >= MNN) { L.mn = L.mn.filter((q) => q !== m); if (b.pt < 92) b.pt += 1; hp(a, 8); hp(b, 10); s.cnt.mn = (s.cnt.mn || 0) + 1; X.say(s, 'kid', `${sn(a)} многому научил молодого: ${sn(b)} теперь может вырасти до ${b.pt}.`, b.i); out.mn = b.i; } });
+    (L.mn || []).slice().forEach((m) => { const a = by(s, m[0]), b = by(s, m[1]); if (!a || !b || a.lo || b.lo) { L.mn = L.mn.filter((q) => q !== m); return; } if (++m[2] >= MNN) { L.mn = L.mn.filter((q) => q !== m); if (b.pt < 92) b.pt += 1; hp(a, 8); hp(b, 10); s.cnt.mn = (s.cnt.mn || 0) + 1; X.say(s, 'kid', `${sn(a)} многому научил молодого: ${sn(b)} теперь может вырасти ещё выше.`, b.i); out.mn = b.i; } });
     // обещания
     (L.pm || []).forEach((x) => { if (x.k === 'xi') { x.m--; if (c.played.has(x.i)) x.g++; } }); const P = prCheck(s); if (P.length) out.pm = P;
     // личный соперник
