@@ -235,12 +235,12 @@ const CMode = (() => {
   // ---------- входящие ----------
   // всё, что ждёт тренера: решения, заявки, спонсор, академия; ниже письма
   const akNew = (s) => E.ak(s).filter((p) => E.akReady(s, p));
-  const inbN = (s) => (s.nat ? 0 : (said ? 1 : 0) + E.bids(s).length + (s.pv ? 1 : 0) + (s.ev !== null && s.ev !== undefined ? 1 : 0) + (LU.askV(s) ? 1 : 0) + (spAsk(s) ? 1 : 0) + (LU.campV(s) ? 1 : 0) + ((s.yt || []).length ? 1 : 0) + akNew(s).length + (s.tg || []).filter((x) => x.md === 2).length + (s.msg || []).filter((x) => x.u && prv(x)).length);
+  const inbN = (s) => (s.nat ? 0 : (said ? 1 : 0) + CareerArc.open(s).length + E.bids(s).length + (s.pv ? 1 : 0) + (s.ev !== null && s.ev !== undefined ? 1 : 0) + (LU.askV(s) ? 1 : 0) + (spAsk(s) ? 1 : 0) + (LU.campV(s) ? 1 : 0) + ((s.yt || []).length ? 1 : 0) + akNew(s).length + (s.tg || []).filter((x) => x.md === 2).length + (s.msg || []).filter((x) => x.u && prv(x)).length);
   const inR = (act, pic, t, d, r = '') => `<button class="nr" data-a="${act}"><span class="p">${pic}</span><span class="t"><b>${t}</b><small>${d}</small></span>${r}${I('play')}</button>`;
   function inbox() {
     const s = S(), B = E.bids(s), Y = s.yt || [], K = akNew(s), box = (t, h) => (h ? `${h3(t)}<section class="ck-nl in">${h}</section>` : ''), way = wayV(s), dec = ask(s, 1) + LU.askV(s) + LU.campV(s);
     const bids = B.map((b, n) => { const p = E.by(s, b.i); return p && !b.hu ? inR(`sheet:bid:${n}`, face(p, 50, shirt(p, 44, s.club)), esc(sur(p.t)), `${crest(b.c, 20)}${esc(b.c)}${b.sp === 'rent' ? ', аренда' : b.sp === 'swap' ? ', обмен' : ''}`, `<strong>${money(b.$)}</strong>`) : ''; }).join('');
-    const hun = HN.row(s);
+    const hun = HN.row(s) + AZ.row(s, 1);
     const ac = (Y.length ? inR('sheet:look', `<i class="ic9">${I('sc')}</i>`, 'Новички ждут просмотра', `${Y.length} ${pl(Y.length, 'игрок', 'игрока', 'игроков')}`) : '') + K.map((p) => inR(`sheet:ak:${p.i}`, face(p, 50, shirt(p, 44, s.club)), esc(sur(p.t)), 'Готов к основе', `<strong class="rt9 ${tier(p.r)}">${p.r}</strong>`)).join('');
     return `${hun}${dec}${box('Заявки на твоих игроков', bids)}${spAsk(s) ? h3('Спонсор') + spAsk(s) : ''}${box('Академия', ac)}${way ? h3('Переходы') + way : ''}${lettersV(s)}`;
   }
@@ -290,7 +290,7 @@ const CMode = (() => {
     const dotOn = { up: Object.keys(E.UP).some((k) => canUp(s, k)) || (!s.nat && E.spMail(s).length > 0) || gNew(s) > 0, kid: false, co: !!co.p, cup: false };
     return `${lv ? '' : `<div class="wk27">${sc27('office', s.club)}${weekV(s)}</div>` + (LU.on ? '' : scV(s))}${vsCard(s, m, lv ? btn('resume', `Доиграть матч: ${lv.L.min}′, ${lv.L.sc.join(':')}`, 'go') : s.d ? `<div class="ck-go9">${btn('days', 'Продолжить', 'go')}${btn('daygo', 'К матчу', 'dim')}</div>` : btn('tab:match', 'К матчу', 'go'))}
       <section class="ck-hm9"><button data-a="tab:league"><b>${s.step ? `${pc}-е` : '–'}</b><small>цель ${s.goal}-е</small></button><button data-a="go:league:cal">${s.form.length ? `<span>${s.form.map(chip).join('')}</span>` : '<b>–</b>'}<small>форма</small></button><button data-a="sheet:aims">${E.chOn(s) ? ((G) => `<b>${G.filter((g) => g[2] >= 100).length} из ${G.length}</b><small>испытание</small>`)(E.chGoals(s)) : `<b style="color:${hue(s.tru, 25, 50)}">${Math.round(s.tru)}%</b><small>${(s.obj || []).length ? `задачи ${s.obj.filter((o) => o.ok).length} из ${s.obj.length}` : 'доверие'}</small>`}</button></section>
-      ${HN.row(s)}${hubB(s, dotOn)}
+      ${HN.row(s)}${AZ.row(s)}${hubB(s, dotOn)}
       ${CU.home(s)}${N0 ? `<button class="ck-n19" data-a="page:in"><i class="p">${nPic(s, nWho(s, N0.x), 40)}</i><b>${esc(CareerNews.text(N0.x))}</b><u class="${N0.n ? 'on' : ''}"></u></button>` : ''}`;
   }
   // ---------- спонсоры ----------
@@ -1335,7 +1335,7 @@ const plSeg = (T, L, nx) => `<div class="ck-tb27 ${nx ? 'nx' : ''}">${nx ? `<but
     if (a === 'beta') { sheet = null; drawSheet(); Beta.open(); return; }
     if (a === 'days' && page && s && s.d) { page = ''; tab = 'home'; } if (said && ['tab', 'go', 'hub', 'page'].includes(a)) said = null; // ушёл со страницы — ответ прочитан
     if (s && !s.nat && LU.act(a, v, s)) return; if (a === 'close') return closeSheet(); if (a === 'rcp') { Sound.play('tap'); return RPgo(+v); } if (a === 'rcg') return RP.replay(); if (a === 'rcs') return RP.send(); if (a === 'rci') return RP.image();
-    if (a === 'hnk') { const x = CareerHunt.keep(s, v); if (!x) return; sheet = { k: 'hunt', v: '', r: x }; Sound.play(x.ok ? 'good' : 'bad'); if (x.ok) haptic('ok'); save(); return drawSheet(); } if (a === 'hnn') { CareerHunt.refuse(s); Sound.play('whistle'); save(); return drawSheet(); }
+    if (a === 'arq' || a === 'aro') { AZ.act(a, vv[0], vv[1]); if (a === 'arq') save(); return drawSheet(); } if (a === 'arn') return closeSheet(); if (a === 'hnk') { const x = CareerHunt.keep(s, v); if (!x) return; sheet = { k: 'hunt', v: '', r: x }; Sound.play(x.ok ? 'good' : 'bad'); if (x.ok) haptic('ok'); save(); return drawSheet(); } if (a === 'hnn') { CareerHunt.refuse(s); Sound.play('whistle'); save(); return drawSheet(); }
     if (a === 'exit') return hide(); if (a === 'sure') { sheet.sure = v === '' && s && s.nat ? 0 : +v || 1; return drawSheet(); } if (a === 'bidn') { sheet.bid = +v; sheet.say = null; return drawSheet(); } if (a === 'plt') { sheet.tab = v; sheet.lo = 0; return drawSheet(); } if (a === 'yf') { sheet.f = v; return drawSheet(); } if (a === 'nxp') { sheet = { k: 'pl', v, tab: sheet.tab, fresh: 1 }; return drawSheet(1); } if (a === 'plk') { sheet[v] = sheet[v] ? 0 : 1; sheet.say = null; return drawSheet(); } if (a === 'cly') { sheet.y = v; return drawSheet(); } if (a === 'mo9') { sheet.mo9 = +v; return drawSheet(); }
     if (a === 'retry') ready = 0; else if (a === 'chal') { sheet = null; page = 'chal'; top = 1; }
     else if (a === 'chgo' || a === 'chre') { const id = a === 'chre' ? s.ch.id : v, i = a === 'chre' ? Store.d.ccn : slots().findIndex((x) => !x); if (i < 0) return; useSlot(i); Store.d.cc = E.challenge(id); E.camp(Store.d.cc); sheet = null; page = ''; tab = 'home'; top = 1; Sound.play('whistle'); }
@@ -1498,6 +1498,7 @@ const plSeg = (T, L, nx) => `<div class="ck-tb27 ${nx ? 'nx' : ''}">${nx ? `<but
   // архив сезонов: победители, «Золотой мяч», рекорды лиг, кто закончил (js/careerhist.js)
   const CB9 = CareerClubUI({ S, esc, sur, pl, face, shirt, crest, I, h3, money, rep, flag: (l) => flag9(l), pos: (p) => E.det(p).join(', '), teamV, movesC, cols, fansT, lgN, rt9, sheet: () => sheet || {} });
   const HU = CareerHistUI({ esc, sur, pl, face, shirt, crest, btn, I, h3, flag: (l) => flag9(l), cupI, champs });
+  const AZ = CareerArcUI({ S, esc, sur, pl, money, crest, face, ph28, btn, I, haptic, cols: (c) => { const k = cols(c); return [tn9(k), k[1]]; }, sheet: () => sheet || {} }); SH.arc = (k) => AZ.view(k);
   const EX = CareerExUI({ esc, sur, pl, money, face, shirt, crest, h3, bn28, btn });
   const LT = CareerChronUI({ S, esc, sur, pl, money, face, shirt, crest, I, h3, cupI, statV, what: (s, m) => (m.k === 'lg' ? `Тур ${m.r + 1}` : whatM(s, m).replace(/ · (.)/, (q, x) => `, ${x.toLowerCase()}`)), dt, mark, sheet: () => sheet || {} }); Object.assign(SH, LT.SH);
   let typing = 0; // поиск: обновляем только список, чтобы клавиатура не закрывалась
