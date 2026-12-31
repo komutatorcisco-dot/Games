@@ -59,7 +59,7 @@ const CMode = (() => {
   }
   const me = () => S().club, LG = () => D.LEAGUES[E.lgOf(S())];
   // название лиги, где клуб играет сейчас: высшая или вторая
-  const lgN = (c, s = S()) => { const l = D.LEAGUES[(E.W.C.get(c) || {}).lg]; return !l ? 'Еврокубки' : E.dvOf(s, c) === 2 ? l.full2 : l.full; };
+  const lgN = (c, s = S()) => { const l = D.LEAGUES[(E.W.C.get(c) || {}).lg]; return !l ? (Object.values(D.CUPX).some((o) => o[c]) ? 'Вторая лига' : 'Еврокубки') : E.dvOf(s, c) === 2 ? l.full2 : l.full; };
   const C3 = typeof Career3D !== 'undefined' ? Career3D : null;
   // игрок: футболка с номером вместо фото (фото этих футболистов в игре нет)
   const shirt = (p, w = 40, club = me()) => { const [c1, c2] = cols(club), gk = p.p === 'GK', dark = lum(c1) < 150; return `<svg class="cm-sh" viewBox="0 0 24 24" style="width:${w}px;height:${w}px" aria-hidden="true"><path d="${IC.squad}" fill="${gk ? '#2fbf71' : c1}" stroke="#fff" stroke-opacity=".6" stroke-width=".7"/><text x="12" y="16.500" text-anchor="middle" font-family="Inter T, sans-serif" font-weight="900" font-size="7" fill="${gk || dark ? '#fff' : lum(c2) < 110 ? c2 : '#17181c'}">${p.n || 2 + E.hash(p.k || p.t) % 38}</text></svg>`; };
