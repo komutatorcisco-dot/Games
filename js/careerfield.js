@@ -7,7 +7,11 @@ const CareerField = (()=>{
   // Подобрано по записи матчей: 4-5 передач во владении, удар в среднем с 15-16 м, издали около трети.
   // ST сила команд, XD борьба на навесе, SH удар издали, BT точность, RK риск паса, G1-G3 тяга вперёд по третям, BX штрафная,
   // AD с какого расстояния спрашивать тренера, FD отдать вместо удара, RS рывок в атаке, WD фланг, TB и TR пас на ход и его риск.
-  const ST=.13,XD=1.6,SH0=.65,SH1=.06,BT=1,RK=.02,G1=.16,G2=.7,G3=1.1,BX=12,AD=25,FD=.3,RS=9.4,WD=9,TB=12,TR=.04,FAR=.012,WEAK=.6,PA=.55,PB=.6;
+  const ST=.13,XD=1.6,SH0=.65,SH1=.06,BT=1,RK=.02,G1=.16,G2=.7,G3=1.1,BX=12,AD=25,FD=.3,RS=9.4,WD=9,TB=12,TR=.04,FAR=.012,WEAK=.6,PA=.55,PB=.6,HG=110,HA=80,LP=22,OWN=1.1; // OWN: голы разошлись по команде, общая результативность осталась прежней
+  // Обычная доля голов и передач по линиям. Кто забрал больше своей, того закрывают плотнее и мяч чаще идёт к другим.
+  const NG={GK:0,DF:.04,MF:.115,FW:.155},NA={GK:0,DF:.07,MF:.115,FW:.11};
+  const loads=(s)=>{let g=0,a=0,r=0;for(const p of s.sq){g+=p.g||0;a+=p.a||0}for(const i of s.xi){const p=s.sq.find(q=>q.i===i);r+=p?p.r:60}r/=11;
+    return p=>{const k=clamp(1+(p.r-r)*.05,.7,1.4);return [clamp(((p.g||0)-NG[p.p]*k*g)/(g+8),-.07,.3),clamp(((p.a||0)-NA[p.p]*k*a)/(a+6),-.07,.3)]}};
   const tapes=new WeakMap(), cache=new WeakMap();
   function shape(f){
     const rows=f.split('-').map(Number), result=[[34,4]];
@@ -19,13 +23,14 @@ const CareerField = (()=>{
     let data=cache.get(L);
     if(!data || data.key!==key){
       const rival=E.foeXI(s,o.t,o.r), gone=E.offL(L);
-      const all=[s.fm,E.fmOf(s,o.t)].flatMap((f,sd)=>shape(f).map(([x,y],i)=>{
+      const load=loads(s),all=[s.fm,E.fmOf(s,o.t)].flatMap((f,sd)=>shape(f).map(([x,y],i)=>{
         const sub=sd&&(L.fx||[]).find(q=>q.o===i);
         const info=rival[i],p=sd?E.W.P.get(sub?sub.k:info[0]):E.by(s,s.xi[i]);
         const rating=sd?(sub&&p?p.r:info[5]||o.r):p?p.r:55;
+        const ld=!sd&&p&&NG[p.p]!=null?load(p):[0,0];
         const val=k=>p && ['GK','DF','MF','FW'].includes(p.p)?M.val(p,k)+rating-p.r:rating;
         return {sd,i,id:sd?i:s.xi[i],x:sd?68-x:x,y,off:sd?(L.fb||[]).includes(i):gone.includes(s.xi[i])||!p,
-          rating,hot:!sd&&p&&p.gm>4?clamp(p.g/p.gm-.35,0,.6):0,pass:val('pass'),run:val('run'),drib:val('drib'),tack:val('tack'),head:val('head'),shot:val('far'),keep:val('gk')};
+          rating,hot:ld[0],fed:ld[1],pass:val('pass'),run:val('run'),drib:val('drib'),tack:val('tack'),head:val('head'),shot:val('far'),keep:val('gk')};
       }));
       data={key,all};cache.set(L,data);
     }
@@ -118,7 +123,7 @@ const CareerField = (()=>{
     if(!S.pos || L.min===46 || L.min===91 || L.min===106 || S.restart)reset(S,A,L.min===46||L.min===106?1:S.restart?S.next:0);
     const P=S.pos,frames=[],out=[],skill=(i,k)=>clamp(A[i][k]+A[i].mod,15,99);
     // Кто уже бил, того держат плотнее: мяч чаще получает кто-то другой.
-    const shots=S.by||(S.by={}),feeds=S.fd||(S.fd={}),marked=i=>Math.min(18,(shots[i]||0)*4.5+(A[i].hot||0)*14); // hot: кто забивает почти в каждом матче, того закрывают плотнее
+    const shots=S.by||(S.by={}),feeds=S.fd||(S.fd={}),marked=i=>Math.min(18,(shots[i]||0)*4.5+A[i].hot*HG); // hot: доля голов сверх обычной, fed: то же с передачами
     // Характер по навыкам, а не по фамилии (модель ChatGPT, choose): быстрый и техничный тащит сам, плеймейкер ищет передачу за спину, бомбардир бьёт, а не отдаёт.
     const solo=(i,room)=>clamp((skill(i,'run')*.45+skill(i,'drib')*.35+room*12-18*(1-room)-skill(i,'pass')*.72-16*(1-room)-1)/170,-.05,.08);
     const nine=i=>clamp((skill(i,'shot')-skill(i,'pass'))/240,-.05,.05), maker=i=>clamp((skill(i,'pass')-72)*.07,-1,1.4);
@@ -137,7 +142,7 @@ const CareerField = (()=>{
       if(record)frames.push({kind,ball:S.ball,point:point||{...P[S.ball]},p:P.map((v,i)=>A[i].off?null:[v.x,v.y])})};
     function turnover(i){S.tr=2;S.tn=2;S.prev=-1;S.run=[];S.ball=i;S.stats[A[i].sd].take++;S.stats[A[i].sd].wv=(S.stats[A[i].sd].wv|0)+1}
     if(S.corner!=null){
-      const team=S.corner, taker=lists[team].slice(1).sort((a,b)=>skill(b,'pass')+(A[b].y>40?12:0)-skill(a,'pass')-(A[a].y>40?12:0))[0];
+      const team=S.corner, taker=lists[team].slice(1).sort((a,b)=>skill(b,'pass')+(A[b].y>40?12:0)-A[b].fed*160-skill(a,'pass')-(A[a].y>40?12:0)+A[a].fed*160)[0];
       const wing=P[S.ball].x>34?1:67;
       P[taker]={x:wing,y:local(team,104)};S.ball=taker;S.prev=-1;S.run=[];
       for(const sd of [0,1])lists[sd].slice(1).sort((a,b)=>skill(b,'head')-skill(a,'head')).slice(0,5).forEach((i,j)=>{
@@ -147,6 +152,7 @@ const CareerField = (()=>{
     if(A[S.ball].off){S.order='';turnover(pressure(P,lists[A[S.ball].sd],P[S.ball]).j)}
     // Ближняя восьмёрка открывается по диагонали внутрь, опорный страхует глубже в другом коридоре, крайний защитник
     // подстраховывает сзади, отдавший пас бежит под стенку, если за ним есть страховка. Дальний край остаётся широким.
+    const lap=(i,sd,z)=>z>42&&(i+(S.stats[sd].wv|0))%5<3; // чья очередь забегать
     function support(b,sd,p,z,line,pivot){
       const ours=lists[sd],bx=p.x-34,d=Math.abs(bx)>7?-Math.sign(bx):0,out={},q=S.sp&&S.sp.sd===sd?S.sp:null;
       const free=ours.filter(i=>i!==b&&A[i].i&&i!==pivot&&A[i].y>30&&!(Math.abs(A[i].x-34)>16&&(A[i].y>50||(A[i].x-34)*bx<0&&Math.abs(bx)>7)));
@@ -158,7 +164,7 @@ const CareerField = (()=>{
       if(pivot!==undefined&&pivot!==b){const s9=d||(one!==undefined?-side(one):1);out[pivot]=z<40?[p.x+s9*(d?11:7),z+(d?3:9)]:[p.x+s9*(d?10:7),z-8]}
       const same=i=>(A[i].x-34)*bx>0&&Math.abs(A[i].x-34)>16;
       if(Math.abs(bx)>13&&z>30)for(const i of ours){if(i===b||i===one||i===pivot||!same(i))continue;
-        if(A[i].y===24&&A[b].y>24)out[i]=[p.x+(d||1)*2,Math.max(12,z-11)];
+        if(A[i].y===24&&A[b].y>24){if(!lap(i,sd,z))out[i]=[p.x+(d||1)*2,Math.max(12,z-11)]}
         else if(A[b].y===24&&A[i].y>42&&z<72)out[i]=[p.x-(d||1)*1.5,up(z+12)]}
       const w=S.prev;
       if(w>=0&&w!==b&&w!==one&&w!==pivot&&A[w].sd===sd&&!A[w].off&&A[w].y>30&&z>38&&z<84&&dist(P[w],p)<20)out[w]=[p.x+(d||(P[w].x>p.x?1:-1))*7,up(z+9)];
@@ -189,6 +195,8 @@ const CareerField = (()=>{
           }else if(j===pivot){x=34+bx*.4;y=z<62?z+10:Math.min(y,z-9);if(z<62&&Math.abs(x-p.x)<5)x+=(bx>0?-6:6)}
           else if(a.y<65){y=clamp(y,z<45?z+15:z-14,z<45?z+24:z+20);if(z>62&&a.y>42&&(j+wave)%2)y=Math.min(line-.4,86)}
           else{ if(wing)x=34+sg*26;y=clamp(y+((j+wave)%3-1)*3,0,line-.4);}
+          // Крайний защитник своей стороны по очереди забегает за спину вингеру и навешивает от лицевой.
+          if(a.y===24&&wing&&rows[sd]>3&&w*bx>-40&&lap(j,sd,z)){x=34+sg*30;y=Math.min(line-.4,Math.max(y,z+9))}
           if(plan==='side'&&wing){x=34+sg*29;y+=a.y<30?5:3}
           if(plan==='mid'&&a.y>30&&!wing)x+=(34-x)*.2;
           if(tac==='c'&&a.y>46)y+=6;
@@ -244,7 +252,7 @@ const CareerField = (()=>{
         S.corner=null;
         const t={x:24+r()*20,y:local(sd,94+r()*3)};
         const duel=ours.concat(theirs).filter(i=>A[i].i&&i!==b);
-        const score=i=>skill(i,'head')*.15-dist(P[i],t)+r()*4;
+        const score=i=>skill(i,'head')*.15-dist(P[i],t)-A[i].hot*18+r()*4;
         const winner=duel.map(i=>[i,score(i)]).sort((a,b)=>b[1]-a[1])[0][0];
         if(A[winner].sd===sd){S.run=[A[b].id];S.prev=b;S.assist=A[b].id;S.ball=winner;S.order='header';st.ok++}
         else turnover(winner);
@@ -282,8 +290,9 @@ const CareerField = (()=>{
         p.y=local(sd,Math.min(93,z+6+skill(b,'run')*.05));p.x+=(34-p.x)*.35;S.tr=0;snap('carry');continue;
       }
       // Нападающий не бьёт из любой позиции: видит партнёра в штрафной и отдаёт под удар.
-      if(shootable&&!order&&A[b].y>65&&d>9&&r()<Math.min(.9,FD-nine(b)+(A[b].hot||0)*.5+(shots[b]||0)*.12-(feeds[b]||0)*.3)){
-        const mates=ours.filter(i=>{const v=P[i],u=local(sd,v.y);return i!==b&&A[i].i&&A[i].y>30&&u>84&&u<=line+.2&&Math.abs(v.x-34)<15&&dist(p,v)<27});
+      const full=A[b].y===24&&Math.abs(A[b].x-34)>16;
+      if(!order&&full&&z>74&&r()<.6||shootable&&!order&&A[b].y>65&&d>9&&r()<Math.min(.9,FD-nine(b)+A[b].hot*1.2-A[b].fed*1.6+(shots[b]||0)*.12-(feeds[b]||0)*.3)){
+        const mates=ours.filter(i=>{const v=P[i],u=local(sd,v.y);return i!==b&&A[i].i&&A[i].y>30&&u>84&&u<=line+.2&&Math.abs(v.x-34)<15&&dist(p,v)<(full?34:27)});
         const rate=i=>skill(i,'shot')*.1-dist(P[i],{x:34,y:local(sd,105)})*.25+Math.min(6,pressure(P,theirs,P[i]).d)-marked(i)+r()*9;
         const to=mates.map(i=>[i,rate(i)]).sort((a,b)=>b[1]-a[1])[0];
         if(to){
@@ -293,11 +302,11 @@ const CareerField = (()=>{
         }
       }
       // Навес с края: борьба в штрафной, чаще выигрывает защита.
-      if(!order&&z>80&&Math.abs(p.x-34)>17&&r()<(plan==='side'?.5:.34)*(1+.5*push(sd))*clamp(1+(skill(b,'pass')-70)*.012,.75,1.3)){
+      if(!order&&z>(full?74:80)&&Math.abs(p.x-34)>17&&r()<(full?.75:plan==='side'?.5:.34)*(1+.5*push(sd))*clamp(1+(skill(b,'pass')-70)*.012-A[b].fed*3,.4,1.5)){
         const box=i=>A[i].i&&i!==b&&local(sd,P[i].y)>86&&Math.abs(P[i].x-34)<17,mine=ours.filter(i=>box(i)&&local(sd,P[i].y)<=line+.2);
         if(mine.length>1){
           const t={x:34+(p.x>34?-1:1)*(r()*7-1),y:local(sd,94+r()*4)};
-          const win=mine.concat(theirs.filter(box)).map(i=>[i,skill(i,'head')*.15-dist(P[i],t)*.8+(A[i].sd===sd?0:XD)+r()*7]).sort((a,c)=>c[1]-a[1])[0][0];
+          const win=mine.concat(theirs.filter(box)).map(i=>[i,skill(i,'head')*.15-dist(P[i],t)*.8+(A[i].sd===sd?0:XD)-A[i].hot*18+r()*7]).sort((a,c)=>c[1]-a[1])[0][0];
           st.passes++;
           if(A[win].sd===sd){S.prev=b;S.assist=A[b].id;S.run.push(A[b].id);if(S.run.length>8)S.run.shift();S.ball=win;S.order='header';st.ok++;st.wide++}else turnover(win);
           snap('cross');continue;
@@ -319,7 +328,7 @@ const CareerField = (()=>{
         // насколько вратарю тянуться: расстояние от него до линии удара
         const gx=target.x-p.x,gy=goalY-p.y,gn=gx*gx+gy*gy||1,gf=clamp(((P[gk].x-p.x)*gx+(P[gk].y-p.y)*gy)/gn,0,1),reach=Math.hypot(P[gk].x-p.x-gx*gf,P[gk].y-p.y-gy*gf);
         const acc=clamp(.72-d*.014+(finish-70)*.005+room*.12-(1-angle)*.25,.14,.95);
-        const beat=BT*clamp((.65-.021*d-Math.max(0,d-15)*FAR)*angle+clamp((finish-keeper)*.006,-.1,.07)+strength*ST+room*.08+(quick?.06:0)+clamp((reach-1.7)*.05,-.07,.14),.05,.91);
+        const beat=(sd?BT:BT*OWN)*clamp((.65-.021*d-Math.max(0,d-15)*FAR)*angle+clamp((finish-keeper)*.006,-.1,.07)+strength*ST+room*.08+(quick?.06:0)+clamp((reach-1.7)*.05,-.07,.14),.05,.91);
         const k=r()>acc?'miss':r()<beat?'goal':'save';
         const e={side:sd,k,min:L.min,who:sd?null:A[b].id,distance:Math.round(d),xg:+(acc*beat).toFixed(3),at:[Math.round(sd?68-p.x:p.x),Math.round(z)],build:S.run.slice(-8)};
         if(sd)e.f=A[b].i;
@@ -356,7 +365,7 @@ const CareerField = (()=>{
         const ideal=fast?18:z<38?13:15,wide=Math.abs(v.x-p.x)>24&&gap>7?2.4:0;
         const value=clamp(gain,-20,23)*go+Math.min(gap,9)*.62
           -Math.abs(len-ideal)*.26-Math.max(0,len-24)*(fast?.18:.42)-Math.max(0,3.2-cut.d)*2.9
-          +bias+wide+(z>26&&z<82&&w>16&&gap>3?WD:0)+(through(i,u)?TB+maker(b)+(tac==='c'?2:0):0)+(u>84&&w<15?BX:0)-(A[i].i?0:4.5)-(z>66&&gain<-14?3:0)-marked(i)-(feeds[i]||0)*4-(i===S.prev?4.5:0)+Math.max(0,len-18)*(skill(b,'pass')-72)*.012+r()*5;
+          +bias+wide+(z>26&&z<82&&w>16&&gap>3?WD:0)+(through(i,u)?TB+maker(b)+(tac==='c'?2:0):0)+(u>84&&w<15?BX:0)-(A[i].i?0:4.5)-(z>66&&gain<-14?3:0)+(A[i].y===24&&w>16&&u>64?LP:0)-marked(i)-(feeds[i]||0)*4-(z>48?A[i].fed*HA:0)-(i===S.prev?4.5:0)+Math.max(0,len-18)*(skill(b,'pass')-72)*.012+r()*5;
         if(value>best){best=value;to=i;path=cut}
       }
       const named=want>=0&&want!==b&&A[want]&&!A[want].off&&A[want].sd===sd;if(named){to=want;path=lane(P,theirs,p,P[to])}
