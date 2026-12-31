@@ -8,7 +8,9 @@ else { const LOW = new Function(fs.readFileSync(__dirname + '/../js/data/cards-l
 E.setWorld(...D.world(cards, DB));
 const { W } = E;
 const M = require('../js/careermoments.js'), OLD = process.env.V;
-const game = (club, pick, mo) => { const s = E.create(club), m = E.next(s), o = E.opp(s, m), L = E.live(s, m); if (mo) M.plan(L); while (L.min < 90) { E.tick(s, L, o); while (M.due(L)) { const q = M.make(s, L, o); const n = q.o.length ? pick(q) : 0; M.act(s, L, o, n, Math.floor(Math.random() * 3)); } } return [s, L]; };
+// начало карьеры готовим заранее: 80 разных стартов на клуб, матч каждый раз новый (создавать мир на каждый матч слишком долго)
+const pool = {}, start = (club) => { const P = pool[club] = pool[club] || []; if (P.length < 80) { const s = E.create(club); P.push(JSON.stringify(s)); return s; } return JSON.parse(P[Math.floor(Math.random() * 80)]); };
+const game = (club, pick, mo) => { const s = start(club), m = E.next(s), o = E.opp(s, m), L = E.live(s, m); if (mo) M.plan(L); while (L.min < 90) { E.tick(s, L, o); while (M.due(L)) { const q = M.make(s, L, o); const n = q.o.length ? pick(q) : 0; M.act(s, L, o, n, Math.floor(Math.random() * 3)); } } return [s, L]; };
 const clubs = ['Черноморец', 'Барселона', 'Шахтёр'].filter((c) => W.C.get(c)); const any = (q) => Math.floor(Math.random() * q.o.length), smart = (q) => q.o.map((c, i) => [c.g - c.x - (c.ban ? 0.01 : 0), i]).sort((a, b) => b[0] - a[0])[0][1];
 const avg = (club, pick, mo, N = 700) => { let g = 0, a = 0, p = 0, w = 0; for (let i = 0; i < N; i++) { const [, L] = game(club, pick, mo), [x, y] = L.sc; g += x; a += y; p += x > y ? 3 : x === y ? 1 : 0; } return [g / N, a / N, p / N]; };
 clubs.forEach((c) => { const A = avg(c, any, 0), B = avg(c, any, 1), C = avg(c, smart, 1); if (OLD) console.log(c, 'без моментов', A.map((x) => x.toFixed(2)).join(' '), '| наугад', B.map((x) => x.toFixed(2)).join(' '), '| с умом', C.map((x) => x.toFixed(2)).join(' ')); assert.ok(Math.abs(B[2] - A[2]) < 0.24, 'баланс ' + c); assert.ok(C[2] > B[2] - 0.15, 'умный выбор не хуже'); });
