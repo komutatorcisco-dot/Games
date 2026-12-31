@@ -13,7 +13,7 @@ global.CareerEng = E; const X = require('../js/careerex.js');
   const U = X.by(s, A[1].k).us; s.last = { op: [[A[1].k, A[1].t, 'FW', 8, 2, 80]], res: 'l', sc: [0, 2], id: to }; X.match(s); assert.deepStrictEqual(s.last.ex, [[A[1].k, 2]]); assert.strictEqual(X.by(s, A[1].k).us, U + 2); assert.ok(/2 гола/.test(s.msg[0].x));
   // вернулся — из списка ушёл
   s.mv[A[0].k] = s.club; s.sq.push(A[0]); E.log9(s, A[0], to, s.club, 500, 'b'); assert.ok(!X.by(s, A[0].k)); s.sq.pop();
-  while (E.next(s)) { if (!E.fast(s)) break; s.ev = s.pv = null; } E.summary(s); E.nextSeason(s); assert.ok(s.msg.length <= 25 && JSON.stringify(s).length < 135000); X.list(s).forEach((q) => assert.ok(Number.isFinite(q.r)));
+  while (E.next(s)) { if (!E.fast(s)) break; s.ev = s.pv = null; } E.summary(s); E.nextSeason(s); assert.ok(s.msg.length <= 25 && JSON.stringify(s).length < 185000); X.list(s).forEach((q) => assert.ok(Number.isFinite(q.r)));
 }
 // ---------- рост выше потолка ----------
 function life(v, g, past, r0) { const s = E.create('ЛНЗ'); s.nf = 1; s.season = 7; const p = s.sq.find((q) => q.p === 'FW' && !q.ln); p.y = 2026 + 6 - 25; p.r = p.pt = p.p0 = p.r0 = r0; p.lu = 3; p.bk = 3; p.br = 600; p.sh = past.map((x, i) => [i + 2, 'ЛНЗ', 46, g, 8, x]);

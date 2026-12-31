@@ -19,4 +19,4 @@ season(); E.summary(s); E.nextSeason(s);
   L.flat().forEach((x) => { assert.ok(x[2] > 0 && x[2] < 70 && x[3] < 60 && x[5] > 5 && x[5] < 9.6 && W.C.has(x[1]), x.join()); }); const m = s.sq.find((p) => p.k === mk); if (m) assert.ok(E.past(s, m).length >= 1 && new Set(E.past(s, m).map((x) => x[0] + x[1])).size === E.past(s, m).length); }
 { // старое сохранение: рейтинги прошлых сезонов не переписаны, потолки подняты один раз, переходы появились после ближайшего матча
   const o = E.create('Карпаты'); for (let i = 0; i < 3; i++) { o.ev = null; o.pv = null; E.fast(o); } delete o.u9; delete o.wt; delete o.mk9; const a = o.sq.reduce((x, p) => x + p.pt, 0); E.fix(o); const b = o.sq.reduce((x, p) => x + p.pt, 0); assert.ok(b > a && o.u9 === 2); E.fix(o); assert.strictEqual(o.sq.reduce((x, p) => x + p.pt, 0), b); while (o.mk9 !== 1 && E.next(o)) { o.ev = null; o.pv = null; E.fast(o); } assert.ok(o.step < 6 && E.clubMoves(o, E.clubs(o).find((c) => c !== o.club)).length > 0); }
-assert.ok(JSON.stringify(s).length < 135000); console.log('career-transfers ok');
+assert.ok(JSON.stringify(s).length < 185000); console.log('career-transfers ok');

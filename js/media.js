@@ -3884,6 +3884,8 @@ const FreshFaces = (() => {
   document.addEventListener('error', (e) => {
     const t = e.target;
     const m = t && t.tagName === 'IMG' && !t.dataset.fb && t.src.match(/\/face\/(\d+)/);
+    // сервер лиц под нагрузкой иногда не отвечает: пробуем ещё дважды, а пока под лицом видна футболка
+    if (m && !LOCAL.has(m[1]) && (+t.dataset.rt || 0) < 2) { const n = (+t.dataset.rt || 0) + 1, u = t.src; t.dataset.rt = n; t.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; setTimeout(() => { t.src = u; }, n * 1500 + Math.random() * 900); return; }
     if (m) { t.dataset.fb = '1'; t.src = LOCAL.has(m[1]) ? `img/players/${m[1]}.webp` : 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; }
   }, true);
   // у свежих лиц серый фон: вырезаем его на лету — заливка от верхнего и боковых краёв, мягкая кромка

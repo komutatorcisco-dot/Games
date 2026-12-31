@@ -45,6 +45,10 @@ const Move = (() => {
   const mark = (root) => { if (root) all9(root).forEach(src9); };
   const pics = (...R) => { const M = new Map(); R.forEach((root) => { if (root) all9(root).forEach((e) => { if (e.tagName === 'IMG' && !e.complete) return; const k = src9(e); if (!M.has(k)) M.set(k, []); M.get(k).push(e); }); }); return M; };
   const keep = (M, root) => { if (!root) return; const L = all9(root); L.forEach(src9); if (!M || !M.size) return; const put = (e) => { const A = M.get(src9(e)); let o = A && A.shift(); while (o && o.isConnected) o = A.shift(); if (o) e.replaceWith(o); return !!o; }; L.filter((e) => e.tagName !== 'IMG').forEach((e) => { put(e); }); L.forEach((e) => { if (e.tagName === 'IMG' && root.contains(e)) put(e); }); };
+  // Картинки, которые уже показывали: экран открыли снова — лица и гербы берём готовыми, а не грузим ещё раз. Держим последние 900
+  const POOL = new Map();
+  const stash = (M) => { if (!M) return; M.forEach((L, k) => { if (!L.length || L[0].tagName !== 'IMG') return; const S = POOL.get(k) || new Set(); POOL.delete(k); L.forEach((e) => { if (S.size < 4 && !(e.naturalWidth < 2)) S.add(e); }); POOL.set(k, S); }); for (const k of POOL.keys()) { if (POOL.size <= 900) break; POOL.delete(k); } };
+  const reuse = (root) => { if (root && POOL.size) root.querySelectorAll('img').forEach((e) => { if (e.complete && e.naturalWidth) return; const S = POOL.get(src9(e)); if (S) for (const o of S) if (!o.isConnected) { S.delete(o); e.replaceWith(o); break; } }); };
   // ---- уходящее: старый узел доигрывает поверх и убирается ----
   function host(root) { const h = document.createElement('div'); h.className = 'ck mv-gh'; h.setAttribute('aria-hidden', 'true'); h.style.cssText = root.id === 'career-app' ? root.style.cssText : ''; document.body.appendChild(h); return h; }
   function bye(h, el, f, dur) { const a = an(el, f, { duration: dur, fill: 'forwards', easing: 'cubic-bezier(.4,0,.6,1)' }), end = () => h.remove(); if (a) a.onfinish = end; setTimeout(end, dur + 120); if (!a) end(); }
@@ -71,6 +75,6 @@ const Move = (() => {
   }, { passive: false });
   const drop = () => { const d = D; D = null; if (!d || !d.go || !d.n.isConnected) return; const g = d.n.previousElementSibling; if (d.y > 120 || (d.v > 0.55 && d.y > 30)) { dragY = d.y; d.x.click(); setTimeout(() => { dragY = 0; }, 0); return; } d.n.style.transform = ''; if (g) g.style.opacity = ''; an(d.n, [{ transform: `translate3d(0,${d.y}px,0)` }, { transform: 'none' }], { duration: 260 }); };
   document.addEventListener('touchend', drop); document.addEventListener('touchcancel', drop);
-  return { on, pics, keep, mark, an, roll, snap, play, sheetOut, come, read, word };
+  return { on, pics, keep, mark, stash, reuse, an, roll, snap, play, sheetOut, come, read, word };
 })();
 if (typeof module !== 'undefined') module.exports = Move;
