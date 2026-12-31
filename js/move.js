@@ -39,8 +39,12 @@ const Move = (() => {
     if (gone.length <= 2) gone.forEach(([, x]) => { if (x.el.querySelector('canvas')) return; const h = host(root), r = x.r; Object.assign(x.el.style, { position: 'absolute', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: 0 }); h.appendChild(x.el); bye(h, x.el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(-46px,0,0)' }], 220); });
   }
   // картинки, которые остались на экране, не создаём заново: иначе лица и гербы мигают при каждой перерисовке
-  const pics = (root) => { const M = new Map(); if (root) root.querySelectorAll('img').forEach((e) => { if (e.complete && e.naturalWidth) { const k = e.outerHTML; if (!M.has(k)) M.set(k, []); M.get(k).push(e); } }); return M; };
-  const keep = (M, root) => { if (!M || !M.size) return; root.querySelectorAll('img').forEach((e) => { const L = M.get(e.outerHTML), o = L && L.shift(); if (o && !o.isConnected) e.replaceWith(o); }); };
+  // Перерисовка без моргания: шапки и картинки, которые не изменились, остаются теми же узлами. Ключ — каким блок был сразу после рисования
+  // (потом у него может догрузиться крупное фото). У картинок svg в Safari нет naturalWidth, поэтому смотрим только на complete.
+  const KEEP = '.hr28, .ck-hd', src9 = (e) => e._k9 || (e._k9 = e.outerHTML.replace(/\bcm[a-z]\d+/g, 'cm')), all9 = (root) => [...(root.matches(KEEP) ? [root] : []), ...root.querySelectorAll(KEEP), ...root.querySelectorAll('img')];
+  const mark = (root) => { if (root) all9(root).forEach(src9); };
+  const pics = (...R) => { const M = new Map(); R.forEach((root) => { if (root) all9(root).forEach((e) => { if (e.tagName === 'IMG' && !e.complete) return; const k = src9(e); if (!M.has(k)) M.set(k, []); M.get(k).push(e); }); }); return M; };
+  const keep = (M, root) => { if (!root) return; const L = all9(root); L.forEach(src9); if (!M || !M.size) return; const put = (e) => { const A = M.get(src9(e)); let o = A && A.shift(); while (o && o.isConnected) o = A.shift(); if (o) e.replaceWith(o); return !!o; }; L.filter((e) => e.tagName !== 'IMG').forEach((e) => { put(e); }); L.forEach((e) => { if (e.tagName === 'IMG' && root.contains(e)) put(e); }); };
   // ---- уходящее: старый узел доигрывает поверх и убирается ----
   function host(root) { const h = document.createElement('div'); h.className = 'ck mv-gh'; h.setAttribute('aria-hidden', 'true'); h.style.cssText = root.id === 'career-app' ? root.style.cssText : ''; document.body.appendChild(h); return h; }
   function bye(h, el, f, dur) { const a = an(el, f, { duration: dur, fill: 'forwards', easing: 'cubic-bezier(.4,0,.6,1)' }), end = () => h.remove(); if (a) a.onfinish = end; setTimeout(end, dur + 120); if (!a) end(); }
@@ -67,6 +71,6 @@ const Move = (() => {
   }, { passive: false });
   const drop = () => { const d = D; D = null; if (!d || !d.go || !d.n.isConnected) return; const g = d.n.previousElementSibling; if (d.y > 120 || (d.v > 0.55 && d.y > 30)) { dragY = d.y; d.x.click(); setTimeout(() => { dragY = 0; }, 0); return; } d.n.style.transform = ''; if (g) g.style.opacity = ''; an(d.n, [{ transform: `translate3d(0,${d.y}px,0)` }, { transform: 'none' }], { duration: 260 }); };
   document.addEventListener('touchend', drop); document.addEventListener('touchcancel', drop);
-  return { on, pics, keep, an, roll, snap, play, sheetOut, come, read, word };
+  return { on, pics, keep, mark, an, roll, snap, play, sheetOut, come, read, word };
 })();
 if (typeof module !== 'undefined') module.exports = Move;
