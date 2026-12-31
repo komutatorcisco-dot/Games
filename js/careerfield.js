@@ -321,7 +321,7 @@ const CareerField = (()=>{
         const acc=clamp(.72-d*.014+(finish-70)*.005+room*.12-(1-angle)*.25,.14,.95);
         const beat=BT*clamp((.65-.021*d-Math.max(0,d-15)*FAR)*angle+clamp((finish-keeper)*.006,-.1,.07)+strength*ST+room*.08+(quick?.06:0)+clamp((reach-1.7)*.05,-.07,.14),.05,.91);
         const k=r()>acc?'miss':r()<beat?'goal':'save';
-        const e={side:sd,k,min:L.min,who:sd?null:A[b].id,distance:Math.round(d),xg:+(acc*beat).toFixed(3),build:S.run.slice(-8)};
+        const e={side:sd,k,min:L.min,who:sd?null:A[b].id,distance:Math.round(d),xg:+(acc*beat).toFixed(3),at:[Math.round(sd?68-p.x:p.x),Math.round(z)],build:S.run.slice(-8)};
         if(sd)e.f=A[b].i;
         if(!sd&&S.prev>=0&&S.prev!==b&&!A[S.prev].off&&A[S.prev].id===S.assist&&r()<.76){e.as=S.assist;if(k==='goal')feeds[S.prev]=(feeds[S.prev]||0)+1}
         st.shots++;st.xg+=e.xg;shots[b]=(shots[b]||0)+1;out.push(e);
