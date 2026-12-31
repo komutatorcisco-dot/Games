@@ -380,7 +380,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   // календарь общего этапа: соперники из всех корзин, без земляков и повторов, половина матчей дома
   function euPlan(s, cup) {
     // корзины считаем по силе на старте сезона. В большом кубке сильные чаще встречают сильных: из первой корзины трое, из последней один; у слабых наоборот
-    const ids = euIds(s, cup), N = EN[cup], n = ids.length, nw = s.ep9 === s.season, od = nw ? (s.euro && s.euro.cup === cup && s.euro.po) || potOrd(s, cup) : ''; return memo(['plan', s.seed, s.season, cup, hash(ids.join()), od].join('|'), () => {
+    const ids = euIds(s, cup), N = EN[cup], n = ids.length, nw = s.epW === s.season, od = nw ? (s.euro && s.euro.cup === cup && s.euro.po) || potOrd(s, cup) : ''; return memo(['plan', s.seed, s.season, cup, hash(ids.join()), od].join('|'), () => {
       const g = sim(s.seed, s.season, 'plan', cup), P = N === 8 ? 9 : 6, rk = nw ? [...od].map((x) => parseInt(x, 36)) : null, pot = (i) => Math.floor((rk ? rk[i] : i) / P), WM = N === 8 ? (nw ? [[3, 2, 2, 1], [2, 2, 2, 2], [2, 2, 2, 2], [1, 2, 2, 3]] : null) : 0, want = (i, q) => (WM ? WM[pot(i)][q] : WM === 0 ? 1 : 2), np = Math.ceil(n / P), ct = ids.map(ctry), met = Array.from({ length: n }, () => new Uint8Array(n)), cnt = Array.from({ length: n }, () => new Int8Array(np)), rounds = [];
       const pc = (i, q, dl) => { const a = cnt[i][q] - want(i, q); return dl > 0 ? 2 * a + 1 : 1 - 2 * a; }, bad = (a, b) => (ct[a] === ct[b] ? 60 : 0) + (met[a][b] ? 90 : 0);
       const put = (a, b, v) => { met[a][b] += v; met[b][a] += v; cnt[a][pot(b)] += v; cnt[b][pot(a)] += v; }, cost2 = (a, b) => { const c = bad(a, b) + pc(a, pot(b), 1) + (cnt[b][pot(a)] - want(b, pot(a))) * 2 + 1; put(a, b, 1); return c; };
@@ -416,7 +416,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
     if (!w) e.out = 1; else if (st === 4) { e.won = 1; pay('Победа в турнире', E.cup); s.cups.push([e.cup, s.season, s.club]); s.rep += 3; s.tru = cl(s.tru + 30, 0, 100); fam(s, s.club, 12); } else { e.stage++; pay('Проход дальше', E.win * (st ? 1 : 0.6)); } return { adv: w ? 1 : -1, ag: [x, y], pen };
   }
   function draw(s) {
-    s.euro = null; s.eqx = 0; s.ep9 = s.season; wput(s, 0); let cup = s.season === 1 && !s.eq ? ['lch', 'le', 'lk'].find((k) => D.EU26[k].includes(s.club)) : euOf(s, s.club); if (!cup && s.season === 1 && !s.eq && lgOf(s) === 'ukr' && dv(s) === 1 && euroFor('ukr', rank(s.club, s))) { cup = 'lk'; s.eqx = s.club; } if (!cup) return;
+    s.euro = null; s.eqx = 0; s.epW = s.season; wput(s, 0); let cup = s.season === 1 && !s.eq ? ['lch', 'le', 'lk'].find((k) => D.EU26[k].includes(s.club)) : euOf(s, s.club); if (!cup && s.season === 1 && !s.eq && lgOf(s) === 'ukr' && dv(s) === 1 && euroFor('ukr', rank(s.club, s))) { cup = 'lk'; s.eqx = s.club; } if (!cup) return;
     s.euro = { v: 2, cup, n: 0, r: [], ko: 0, stage: 0, k: [[], [], [], [], []], p: [], out: 0, won: 0 }; s.euro.po = potOrd(s, cup); /* взнос за выход в еврокубок: четверть сразу на трансферы, остальное в кассу */ s.bud += nice(EURO[cup].in * 0.25); if (s.cash !== undefined) fin(s, 'pz', nice(EURO[cup].in * 0.75));
   }
 
@@ -508,7 +508,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
     return L;
   }
   const note = (s, t, k, x, i, d) => put9(s, Object.assign({ t: k, s: s.season, n: s.step, x, u: 1, at: t }, i ? { i } : {}, d ? { d } : {}));
-  function land(s, x, t) { s.tg = s.tg.filter((y) => y !== x); if (x.hold) { const p = x.p, w = W.P.get(p.k); if (w) { p.r = nowR(s, w); p.pt = Math.max(p.r, p.pt); s.mv[p.k] = s.club; } p.nw = wid(s); if (!p.ln) p.c = s.season + (p.yr || 4) - 1; } delete x.p.yr; s.sq.push(x.p); log9(s, x.p, x.from, s.club, x.$, x.p.ln ? 'l' : 'b'); if (!x.p.ln) hallAdd(s, 'hb', x.p, x.from, x.$); (x.m || []).forEach((m) => { m.at = t; m.s = s.season; m.n = s.step; put9(s, m); }); if (s.au) auto(s); }
+  function land(s, x, t) { s.tg = s.tg.filter((y) => y !== x); if (x.hold) { const p = x.p, w = W.P.get(p.k); if (w) { p.r = nowR(s, w); p.pt = Math.max(p.r, p.pt); s.mv[p.k] = s.club; } p.nw = wid(s); if (!p.ln) p.c = s.season + (p.yr || 4) - 1; } delete x.p.yr; x.p.r0 = x.p.r; s.sq.push(x.p); log9(s, x.p, x.from, s.club, x.$, x.p.ln ? 'l' : 'b'); if (!x.p.ln) hallAdd(s, 'hb', x.p, x.from, x.$); (x.m || []).forEach((m) => { m.at = t; m.s = s.season; m.n = s.step; put9(s, m); }); if (s.au) auto(s); }
   const cutSo = (s, p, $) => { if (!p.so) return 0; const v = nice($ * p.so / 100); s.bud = Math.max(0, s.bud - v); say(s, 'market', `${p.so}% от продажи игрока ${sn(p.t)} ушли прежнему клубу: ${mon(v)}.`); return v; };
   function off9(s, x, p, t) { cutSo(s, p, x.$); s.tg = s.tg.filter((y) => y !== x); saleTo(s, x.$); paid(s, x.c, x.$); s.cnt.sold = Math.max(s.cnt.sold || 0, x.$); hallAdd(s, 'hs', p, x.c, x.$); log9(s, p, s.club, x.c, x.$, 'b'); gone(s, p, x.c); earn(s, x.$); note(s, t, 'market', `${p.t} уехал в ${x.c}: +${mon(x.$)}.`, 0, p.k ? [p.k] : 0); }
   // договорились с новичком: сначала медосмотр, потом приезд. fn — обычная покупка или аренда

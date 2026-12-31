@@ -8,6 +8,13 @@ const play = (s) => { const m = E.next(s), o = E.opp(s, m), L = E.live(s, m, o);
   const s = E.create('Динамо Киев'); s.bud = 1e6; let n = 0; E.search(s, { ln: 1, all: 1 }, 300).forEach((x) => { if (E.sign9(s, x.p.k, () => E.loan(s, x.p.k))) n++; }); assert.strictEqual(n, E.LOANS); assert.strictEqual(E.loaned(s), E.LOANS); }
 { // отмена аренды платная, без денег нельзя
   const s = E.create('Динамо Киев'); s.bud = 1e6; let r; for (const x of E.search(s, { ln: 1, all: 1 }, 300)) if ((r = E.loan(s, x.p.k))) break; const c = E.dropCost(s, r.p), b = s.bud; assert.ok(c >= 5); s.bud = c - 1; assert.strictEqual(E.drop(s, r.p.i), false); s.bud = b; assert.ok(E.drop(s, r.p.i)); assert.strictEqual(s.bud, b - c); assert.strictEqual(E.loaned(s), 0); assert.strictEqual(E.thOf(s)[0][6], 'r'); }
+{ // свои в аренду уходят только через предложения клубов: сразу никто не уезжает, снял с аренды — предложений нет
+  const s = E.create('Арсенал'); s.nf = 1; const p = s.sq.find((q) => E.canLend(s, q)); assert.ok(p); assert.ok(E.loanList(s, p.i, true)); assert.ok(!p.lo); for (let i = 0; i < 20; i++) E.loanBids(s, Math.random);
+  const B = E.bids(s).filter((b) => b.i === p.i && b.lnl); assert.ok(B.length > 0 && B.length <= 3); assert.strictEqual(new Set(B.map((b) => b.c)).size, B.length); B.forEach((b) => { assert.ok(b.$ >= 0 && b.c !== s.club); assert.ok([0, 1, 2, 3].includes(E.lnRole(s, p, b.c))); });
+  E.loanList(s, p.i, false); assert.ok(!E.bids(s).some((b) => b.lnl)); E.loanList(s, p.i, true); for (let i = 0; i < 20; i++) E.loanBids(s, Math.random);
+  const b = E.bids(s)[0], m = s.bud; assert.ok(E.take(s, b)); assert.strictEqual(p.lo, b.c); assert.strictEqual(s.bud, m + b.$); assert.ok(!E.bids(s).some((x) => x.i === p.i)); assert.ok(!p.ol); }
+{ // имена читаются по-человечески
+  const T = [...E.W.P.values()].map((q) => q.t); assert.ok(!T.some((t) => /Книгхт|Уригхт|Мицхал |Патрицк/.test(t))); }
 { // свой в аренде: статистика, строка за сезон, туры сходятся с таблицей
   const s = E.create('Динамо Киев'); s.nf = 1; const p = s.sq.find((q) => E.canLend(s, q)); assert.ok(p); E.lend(s, p.i); while (E.next(s)) play(s); const x = p.lx; assert.ok(x.t > 10 && x.gm <= x.t && x.st <= x.gm && x.mn <= x.gm * 90 && x.l.length <= 6); x.l.forEach((m) => assert.ok(m[5] + m[6] <= m[2]));
   const R = E.rounds(s, 'ukr', 1), g = {}; assert.strictEqual(R.length, E.tours(s)); R.forEach(([, m]) => m.forEach(([a, b, u, v]) => { g[a] = (g[a] || 0) + u; g[b] = (g[b] || 0) + v; })); Object.keys(g).forEach((c) => assert.strictEqual(g[c], s.tbl[c][4], c));
