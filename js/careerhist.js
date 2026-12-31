@@ -16,11 +16,12 @@ const CareerHist = ((E, D) => {
     const W = winners(s), EU = {}, all = []; ['lch', 'le', 'lk'].forEach((q) => E.stat(s, q).forEach((x) => { EU[x.k || 'i' + x.i] = x; }));
     LG.forEach((l) => E.stat(s, `lg:${l}:1`).forEach((x) => {
       const N = 2 * (E.tier(s, l, 1).length - 1), p = x.me ? E.by(s, x.i) : E.W.P.get(x.k); if (!p || x.gm < N * 0.55) return; const r = x.me ? p.r : E.nowR(s, p); if (r < 78) return;
-      const e = EU[x.k || 'i' + x.i], g = x.g + (e ? e.g : 0), a = x.a + (e ? e.a : 0), gm = x.gm + (e ? e.gm : 0), K = { GK: 0, DF: 0.9, MF: 1.15, FW: 1 }[p.p], c = x.c;
-      const v = (r - 80) * 0.085 + (x.v - 6.8) * 0.5 + (g + a * 0.6) / gm * K * (top5[l] ? 1 : 0.55) + (W.ch[l] === c ? 0.28 : 0) * (top5[l] ? 1 : 0.4) + (W.eu[0] === c ? 0.5 : 0) + (W.cu[l] === c ? 0.08 : 0) + (p.p === 'GK' ? 0.25 : p.p === 'DF' ? 0.15 : 0) - (top5[l] ? 0 : 0.2) + E.rnd(s.seed, s.season, 'зм', x.k || x.t) * 0.12;
+      const e = EU[x.k || 'i' + x.i], g = x.g + (e ? e.g : 0), a = x.a + (e ? e.a : 0), gm = x.gm + (e ? e.gm : 0), K = { GK: 0, DF: 0.35, MF: 1.1, FW: 1.05 }[p.p], c = x.c;
+      const v = (r - 80) * 0.085 + (x.v - 6.8) * 0.5 + (g + a * 0.6) / gm * K * (top5[l] ? 1 : 0.55) + (W.ch[l] === c ? 0.28 : 0) * (top5[l] ? 1 : 0.4) + (W.eu[0] === c ? 0.5 : 0) + (W.cu[l] === c ? 0.08 : 0) + (p.p === 'GK' ? 0.05 : 0) - (top5[l] ? 0 : 0.2) + E.rnd(s.seed, s.season, 'зм', x.k || x.t) * 0.12;
       all.push([v, [x.k || '', p.t, c, p.p, g, a, p.fc || '', x.me ? x.i : 0]]);
     }));
-    all.sort((x, y) => y[0] - x[0]); bC = key; return (bV = all.slice(0, 3).map((x) => x[1]));
+    // второй и третий из одного клуба проигрывают голоса друг другу: тройка не должна быть из одной команды
+    all.sort((x, y) => y[0] - x[0]); const top = [], L = all.slice(0, 60); while (top.length < 3 && L.length) { let b = 0, bv = -99; L.forEach((x, i) => { const n = top.filter((t) => t[2] === x[1][2]).length, v = x[0] - (n > 1 ? 1.5 : n * 0.22); if (v > bv) { bv = v; b = i; } }); top.push(L.splice(b, 1)[0][1]); } bC = key; return (bV = top);
   }
   const pts = (t) => E.pts(t);
   // рекорды чемпионатов: очки, голы клуба и голы игрока за сезон. rc[лига] = {p, f, g}

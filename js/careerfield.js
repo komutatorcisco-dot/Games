@@ -29,10 +29,11 @@ const CareerField = (()=>{
       }));
       data={key,all};cache.set(L,data);
     }
+    const extra=s.nat?0:E.over9(s); // лишнее сверх предела общих прибавок
     for(const a of data.all){
       const p=!a.sd&&E.by(s,a.id);
       const started=p?(L.mi||{})[a.id]||0:((L.fx||[]).find(v=>v.o===a.i)||{}).m||0;
-      a.mod=(p?E.eff(p)-p.r-(p.gb||0)+((L.pm||{})[a.id]||0)*8:0)-Math.max(0,L.min-started-50)*.115;
+      a.mod=(p?E.eff(p)-p.r-(p.gb||0)+((L.pm||{})[a.id]||0)*8-extra:0)-Math.max(0,L.min-started-50)*.115;
     }
     return data.all;
   }

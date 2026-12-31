@@ -10,9 +10,10 @@ const CareerHunt = ((E) => {
     const B = E.W.C.get(s.club).s0, L = s.sq.filter((p) => !p.ln && !p.lo && E.mayGo(s, p) && E.ageOf(s, p) <= 26 && p.pt >= 66 && (p.pt >= B + 6 || p.r >= B + 2) && !(s.ohn && s.ohn.s === s.season && s.ohn.i === p.i) && (p.gm > 3 || s.season > 1)).map((p) => [(p.pt - B) * 0.5 + (p.r - B) * 0.4 + (p.g + p.a * 0.6) * 0.25 + (p.lr || 6.5) + (p.ns ? -3 : 0) + r() * 4, p]).sort((a, b) => b[0] - a[0]);
     for (const [, p] of L.slice(0, 4)) { const v = E.valM(s, p), C = E.W.A.filter((c) => c !== s.club && s0(c) >= Math.max(B + 4, p.r - 3) && s0(c) <= Math.max(p.pt + 3, p.r + 8) && E.purse(s, c) >= v * 0.95); if (C.length) return { p, c: C[Math.floor(r() * C.length)] }; } return null;
   }
-  const price = (s, p, c, k) => E.nice(Math.min(E.purse(s, c), E.valM(s, p) * k));
+  // деньги под него клуб отложил, когда начал следить: даже если потратился на других, меньше 90% цены не предложит
+  const price = (s, p, c, k) => E.nice(Math.max(Math.min(E.purse(s, c), E.valM(s, p) * k), E.valM(s, p) * 0.9)), heal = (s, x) => { const p = x && x.st === 'ask' && E.by(s, x.i), b = p && mine(s); if (b && x.$ < E.valM(s, p) * 0.6) { x.$ = b.$ = price(s, p, x.c, 1); delete b.top; } };
   function put(s, x) { drop(s); E.setBids(s, [...E.bids(s), { i: x.i, c: x.c, $: x.$, n: s.step, hu: 1 }]); }
-  function ask(s, x, r) { const p = E.by(s, x.i); x.st = 'ask'; x.n = (x.n || 0) + 1; x.t = now(s); x.$ = x.$ ? E.nice(Math.min(E.purse(s, x.c), x.$ * (1.12 + r() * 0.12))) : price(s, p, x.c, 0.98 + r() * 0.16); delete x.seen; put(s, x); if (x.n < 2) p.h = cl(p.h - 6, 0, 100); E.tell(s, 'market', x.n > 1 ? `${x.c} вернулся с новой суммой: ${E.mon(x.$)}. Нужен всё тот же ${sn(p)}.` : `${x.c} предлагает ${E.mon(x.$)}. ${sn(p)} просит отпустить его.`, p.i); }
+  function ask(s, x, r) { const p = E.by(s, x.i); x.st = 'ask'; x.n = (x.n || 0) + 1; x.t = now(s); x.$ = x.$ ? E.nice(Math.max(x.$ * 1.05, price(s, p, x.c, 1), Math.min(E.purse(s, x.c), x.$ * (1.12 + r() * 0.12)))) : price(s, p, x.c, 0.98 + r() * 0.16); delete x.seen; put(s, x); if (x.n < 2) p.h = cl(p.h - 6, 0, 100); E.tell(s, 'market', x.n > 1 ? `${x.c} вернулся с новой суммой: ${E.mon(x.$)}. Нужен всё тот же ${sn(p)}.` : `${x.c} предлагает ${E.mon(x.$)}. ${sn(p)} просит отпустить его.`, p.i); }
   function start(s, p, c, w) { s.oh = { i: p.i, c, st: 'eye', $: 0, n: 0, u: [], t: now(s), s: s.season, ...(w ? { w: 1, bad: 1 } : {}) }; const n = s.ohn && s.ohn.s === s.season ? s.ohn.n : 0; s.ohn = { s: s.season, n: n + 1, l: now(s), i: p.i }; E.tell(s, 'market', w ? `${sn(p)} помнит невыполненное обещание. За ним уже следит ${c}.` : `${c} следит за твоим игроком: ${sn(p)}. Скауты были на последнем матче.`, p.i); }
   // после каждого матча
   function day(s, r = Math.random) {
@@ -48,7 +49,7 @@ const CareerHunt = ((E) => {
     s.sq.forEach((p) => { const o = p.hvw; if (!o || o.s > s.season) return; delete p.hvw; const ok = o.k === 'cup' ? s.cups.some((c) => c[1] === s.season && c[2] === s.club) : o.k === 'up' ? m.up : !!m.eu; p.h = cl(p.h + (ok ? 18 : -35), 0, 100); if (!ok) p.hbr = s.season + 1; E.tell(s, 'mood', ok ? `Обещание выполнено: ${OW[o.k]}. ${sn(p)} верит тебе и никуда не собирается.` : `Обещание не выполнено: ${OW[o.k]}. ${sn(p)} не забудет и захочет уйти.`, p.i); }); drop(s); delete s.oh;
   }
   E.hunts({ day, year });
-  return { cur, live, day, year, start, ask, keep, refuse, can, odds, word, wage, vows, mine, pick, end, OW };
+  return { heal, cur, live, day, year, start, ask, keep, refuse, can, odds, word, wage, vows, mine, pick, end, OW };
 })(typeof CareerEng !== 'undefined' ? CareerEng : require('./careereng.js'));
 if (typeof module !== 'undefined') module.exports = CareerHunt;
 
@@ -60,11 +61,11 @@ const CareerHuntUI = (C) => {
   function view(sh) {
     const s = S(), x = H.live(s), r = sh.r;
     if (r && r.ok) { const p = r.p; return `<div class="hn37 ok" style="--a:${cols(s.club)[0]}">${top(p, s.club, 'Он остаётся')}<p class="q">«Ладно, тренер. Убедили. Остаюсь.»</p><section class="gv">${r.w ? `<span><small>Новая зарплата</small><b>${wm(r.w)} в неделю</b></span>` : ''}${r.o ? `<span><small>Ты обещал ${r.o.w}</small><b>${r.o.t}</b></span>` : ''}</section>${r.o ? '<p class="nt">Не выполнишь, он вспомнит это летом</p>' : ''}${btn('close', 'Отлично', 'go big')}</div>`; }
-    if (!x) return ''; const p = E.by(s, x.i), idx = E.bids(s).findIndex((b) => b.hu), b = E.bids(s)[idx]; if (!p) return '';
+    if (!x) return ''; H.heal(s, x); const p = E.by(s, x.i), idx = E.bids(s).findIndex((b) => b.hu), b = E.bids(s)[idx]; if (!p) return '';
     if (x.no) return `<div class="hn37" style="--a:${cols(x.c)[0]}">${top(p, x.c, 'Ты отказал')}<p class="q">«Понял вас, тренер.»</p><p class="nt">Настроение упало. ${esc(x.c)} может вернуться с новой суммой</p>${btn('close', 'Понятно', 'go big')}</div>`;
     const V = H.vows(s), row = (k, ic, t, d) => { const no = H.can(s, k), [w, c] = H.word(H.odds(s, k)), us = x.u.includes(k); return `<button data-a="hnk:${k}" ${no ? 'disabled' : ''} class="${us ? 'us' : ''}">${I(ic)}<span><b>${t}</b><small>${d}</small></span><em class="${no ? '' : c}">${us ? 'Не помогло' : no ? no.replace(/^./, (q) => q.toUpperCase()) : w}</em></button>`; }, wv = H.wage(s, p);
     return `<div class="hn37" style="--a:${cols(x.c)[0]}">${top(p, x.c, `Хочет в клуб ${esc(x.c)}`)}<p class="q ${sh.r ? 'pop' : ''}">«${x.u.length ? q9(s, { ...x, i: x.i + x.u.length }, NO) : x.bad ? BAD : q9(s, x, SAY)(esc(x.c))}»</p>
-      <section class="of"><span><small>Предлагают</small><b>${money(b ? b.$ : x.$)}</b></span><span><small>Стоит</small><b>${money(E.valM(s, p))}</b></span><span><small>Настроение</small><b class="${p.h < 40 ? 'r' : ''}">${Math.round(p.h)}%</b></span></section>
+      <section class="of"><span><small>Клуб заплатит нам</small><b>${money(b ? b.$ : x.$)}</b></span><span><small>Рынок</small><b>${money(E.valM(s, p))}</b></span><span><small>Настроение</small><b class="${p.h < 40 ? 'r' : ''}">${Math.round(p.h)}%</b></span></section>
       <h3>Уговорить остаться</h3><section class="op">${row('pay', 'bag', `Зарплата ${wm(wv)}`, `в неделю, сейчас ${wm(E.wageOf(s, p))}`)}${V.map((v) => row(v.k, v.k === 'cup' ? 'league' : 'star', v.t, `обещание ${v.w}`)).join('')}</section>
       <div class="two">${idx >= 0 ? btn(`sheet:bid:${idx}`, 'Торговаться', 'go') : ''}${btn('hnn', 'Отказать клубу', 'dim')}</div><p class="nt">Откажешь без уговоров, и он сильно расстроится</p></div>`;
   }
