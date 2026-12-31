@@ -8,7 +8,7 @@ const CareerHunt = ((E) => {
   // за кем пойдут: молодой с большим потолком или тот, кто уже перерос нашу лигу
   function pick(s, r) {
     const B = E.W.C.get(s.club).s0, L = s.sq.filter((p) => !p.ln && !p.lo && E.mayGo(s, p) && E.ageOf(s, p) <= 26 && p.pt >= 66 && (p.pt >= B + 6 || p.r >= B + 2) && !(s.ohn && s.ohn.s === s.season && s.ohn.i === p.i) && (p.gm > 3 || s.season > 1)).map((p) => [(p.pt - B) * 0.5 + (p.r - B) * 0.4 + (p.g + p.a * 0.6) * 0.25 + (p.lr || 6.5) + (p.ns ? -3 : 0) + r() * 4, p]).sort((a, b) => b[0] - a[0]);
-    for (const [, p] of L.slice(0, 4)) { const v = E.valM(s, p), C = E.W.A.filter((c) => c !== s.club && s0(c) >= Math.max(B + 4, p.r - 3) && s0(c) <= Math.max(p.pt + 3, p.r + 8) && E.purse(s, c) >= v * 0.95); if (C.length) return { p, c: C[Math.floor(r() * C.length)] }; } return null;
+    for (const [, p] of L.slice(0, 4)) { const v = E.valM(s, p), C = E.W.A.filter((c) => c !== s.club && !E.noGo(s, p, s.club, c) && s0(c) >= Math.max(B + 4, p.r - 3) && s0(c) <= Math.max(p.pt + 3, p.r + 8) && E.purse(s, c) >= v * 0.95); if (C.length) return { p, c: C[Math.floor(r() * C.length)] }; } return null;
   }
   // деньги под него клуб отложил, когда начал следить: даже если потратился на других, меньше 90% цены не предложит
   const price = (s, p, c, k) => E.nice(Math.max(Math.min(E.purse(s, c), E.valM(s, p) * k), E.valM(s, p) * 0.9)), heal = (s, x) => { const p = x && x.st === 'ask' && E.by(s, x.i), b = p && mine(s); if (b && x.$ < E.valM(s, p) * 0.6) { x.$ = b.$ = price(s, p, x.c, 1); delete b.top; } };
@@ -24,7 +24,7 @@ const CareerHunt = ((E) => {
       if (!b) return refuse(s, 1); b.n = s.step; if (now(s) - x.t >= 5 || left < 1) { p.h = cl(p.h - 10, 0, 100); E.tell(s, 'market', `Ты так и не ответил. ${x.c} ушёл ни с чем, ${sn(p)} расстроен.`, p.i); end(s); } return;
     }
     if (left < 4 || E.chOn(s)) return; const N = s.ohn && s.ohn.s === s.season ? s.ohn : { n: 0, l: -99 }, bad = s.sq.find((p) => p.hbr && p.hbr <= s.season && E.mayGo(s, p) && !p.ln && !p.lo);
-    if (bad) { const v = E.valM(s, bad), C = E.W.A.filter((c) => c !== s.club && s0(c) >= s0(s.club) && s0(c) <= Math.max(bad.pt, bad.r) + 8 && E.purse(s, c) >= v * 0.8); delete bad.ob; if (C.length) return start(s, bad, C[Math.floor(r() * C.length)], 1); }
+    if (bad) { const v = E.valM(s, bad), C = E.W.A.filter((c) => c !== s.club && !E.noGo(s, bad, s.club, c) && s0(c) >= s0(s.club) && s0(c) <= Math.max(bad.pt, bad.r) + 8 && E.purse(s, c) >= v * 0.8); delete bad.ob; if (C.length) return start(s, bad, C[Math.floor(r() * C.length)], 1); }
     if (N.n > 1 || (N.n && now(s) - N.l < 8) || s.step < 3 || r() > (E.open(s) ? 0.16 : 0.09)) return; const q = pick(s, r); if (q) start(s, q.p, q.c);
   }
   // ---------- чем удержать ----------
