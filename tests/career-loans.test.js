@@ -13,6 +13,9 @@ const play = (s) => { const m = E.next(s), o = E.opp(s, m), L = E.live(s, m, o);
   const B = E.bids(s).filter((b) => b.i === p.i && b.lnl); assert.ok(B.length > 0 && B.length <= 3); assert.strictEqual(new Set(B.map((b) => b.c)).size, B.length); B.forEach((b) => { assert.ok(b.$ >= 0 && b.c !== s.club); assert.ok([0, 1, 2, 3].includes(E.lnRole(s, p, b.c))); });
   E.loanList(s, p.i, false); assert.ok(!E.bids(s).some((b) => b.lnl)); E.loanList(s, p.i, true); for (let i = 0; i < 20; i++) E.loanBids(s, Math.random);
   const b = E.bids(s)[0], m = s.bud; assert.ok(E.take(s, b)); assert.strictEqual(p.lo, b.c); assert.strictEqual(s.bud, m + b.$); assert.ok(!E.bids(s).some((x) => x.i === p.i)); assert.ok(!p.ol); }
+{ // вырос в звезду — просит зарплату звезды, а не чуть больше копеечной; за сезон записан рейтинг и его изменение
+  const s = E.create('Барселона'), p = s.sq.find((q) => q.p === 'FW'); Object.assign(p, { r: 88, pt: 88, y: 2003, wg: 2.3, h: 75, r0: 85, gm: 20, rs: 144 }); assert.ok(E.renewW(s, p) > 50, 'просит ' + E.renewW(s, p));
+  s.nf = 1; while (E.next(s)) E.fast(s); const k = p.i; E.nextSeason(s); const q = s.sq.find((x) => x.i === k); if (q) { const x = q.sh[q.sh.length - 1]; assert.ok(x[7] > 60 && Number.isFinite(x[8])); } }
 { // имена читаются по-человечески
   const T = [...E.W.P.values()].map((q) => q.t); assert.ok(!T.some((t) => /Книгхт|Уригхт|Мицхал |Патрицк/.test(t))); }
 { // свой в аренде: статистика, строка за сезон, туры сходятся с таблицей

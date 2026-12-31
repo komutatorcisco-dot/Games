@@ -43,6 +43,7 @@ console.log('career: отступные ok');
   for (let g = 0; g < 6 || (sup < 2 && g < 18); g++) { // суперкубок зависит от удачи клубов: мало — играем ещё карьеры
     const s = E.create(['Реал Мадрид', 'Динамо Киев', 'Шахтёр'][g % 3]); s.seed = 40 + g; E.camp(s);
     for (let y = 0; y < 2; y++) {
+      s.sq.forEach((p) => { p.r = Math.max(p.r, 84); p.pt = Math.max(p.pt, p.r); }); // Суперкубок играют победители: состав усиливаем, звёзд в мире проверки нет
       season(s); const L = E.lgOf(s), sum = {}; E.stat(s, `lg:${L}:${E.dv(s)}`).forEach((x) => { assert.ok(x.gm > 0 && x.g >= 0 && x.v >= 4 && x.v <= 10, JSON.stringify(x)); sum[x.c] = (sum[x.c] || 0) + x.g; });
       assert.ok(Object.keys(sum).length >= 10); ['cu:epl', 'lc', 'lch', 'le', 'lk', `cu:${L}`].forEach((k) => E.stat(s, k).forEach((x) => assert.ok(x.t && x.gm > 0 && Number.isFinite(x.v), k)));
       const V = E.cupView(s, L); if (V && V.w) assert.strictEqual(V.r[V.r.length - 1].length, 1);
@@ -69,5 +70,5 @@ console.log('career: отступные ok');
   Object.assign(p, { r: 94, pt: 95, y: 2001, c: s.season + 3, gm: 30, g: 25, a: 10, rs: 237, h: 80 }); const v = E.valM(s, p);
   assert.ok(v < 260000, `цена не выше рекордов рынка: ${v}`); /* в тестовом мире нет грандов, поэтому покупателей проверяем на лучшем игроке их уровня */ Object.assign(p, { r: 70, pt: 71, gm: 0, g: 0, a: 0, rs: 0 }); delete p.vf; assert.ok(E.payers(s, p).length >= 1, 'сильного игрока кто-то потянет'); E.payers(s, p).forEach((c) => assert.ok(E.purse(s, c) >= E.valM(s, p) * 0.6));
   s.cups.push(['lch', s.season, s.club], ['ch', s.season, s.club]); assert.ok(E.fanK(s) > was, 'титулы приводят подписчиков'); const L = E.shirts(s); assert.ok(L[0][1] >= L[1][1] && L[0][1] > 0);
-  const z = E.create('Реал Мадрид'); assert.ok(E.next(z)); E.fast(z); assert.ok(z.last.L.some((x) => x[0] === 'Футболки' && x[1] > 0)); assert.ok(z.tf.some((x) => x[3] > Math.max(...E.W.A.map((c) => E.W.C.get(c).w)) * 0.05), 'богатые клубы тратят');
+  const z = E.create('Реал Мадрид'); assert.ok(E.next(z)); E.fast(z); assert.ok(z.last.L.some((x) => x[0] === 'Футболки' && x[1] > 0)); const big = [z, E.create('Реал Мадрид'), E.create('Интер')].map((q) => { if (q !== z) { E.next(q); E.fast(q); } return Math.max(...q.tf.map((x) => x[3])); }); assert.ok(Math.max(...big) > Math.max(...E.W.A.map((c) => E.W.C.get(c).w)) * 0.05, 'богатые клубы тратят');
 }

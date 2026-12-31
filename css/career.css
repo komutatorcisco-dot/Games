@@ -1642,3 +1642,6 @@ pen-view { position: absolute; inset: 0; display: block; overflow: hidden; backg
 .hr28 .tg i.d46 { font-weight: 800; font-variant-numeric: tabular-nums; }
 .ck .sq44 u small.d46 { min-width: 20px; text-align: left; color: #8f9ac0; font-size: 14px; } .ck .sq44 u small.d46.g { color: #9cdd85; } .ck .sq44 u small.d46.r { color: #f09aa0; }
 .hr28 .rr { right: 62px; } .hr28 .rr > .st37, .hr28 .rr > .rb { flex: none; } .hr28 .st37 > i { white-space: nowrap; }
+.ck-sh > .x[data-t]::before { content: attr(data-t); right: -12px; box-sizing: border-box; padding: 26px 70px 0 18px; font: 700 20px/30px 'Oswald T', 'Inter T', sans-serif; text-align: left; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ck .ck-upl p { padding-left: 60px; }
+.ck small > .y46 { display: inline; margin-left: 4px; font: inherit; font-weight: 800; color: #aab6e0; } .ck small > .y46.up { color: #9cdd85; } .ck small > .y46.dn { color: #f09aa0; }
