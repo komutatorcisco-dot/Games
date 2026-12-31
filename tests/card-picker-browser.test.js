@@ -12,7 +12,7 @@ const {chromium}=require('playwright');
       const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
       const Store={d:{},save(){}}, Ui={get:()=>''}, esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
       const Sound={play(){}}, haptic=()=>{}, plural=()=>'', Screens={current:'squad'};
-      const Release={weekKey:()=> '2026-10-05',at:Date.parse}, Day={key:()=> '2026-10-10'};
+      const Release={weekKey:()=> '2026-10-05',dayKey:()=> '2026-10-09',dayEnd:()=> Date.now()+36e5,at:Date.parse}, Day={key:()=> '2026-10-10'};
     `});
     for(const f of ['players','media','data/fcstats','data/cards','data/fcpos','positions','cards','xdraft/engine','xdraft/ui'])
       await page.addScriptTag({path:'js/'+f+'.js'});
