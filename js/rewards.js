@@ -22,7 +22,7 @@ const Rewards = (() => {
     r.games = r.games || { week: '', ids: [] };
     return r;
   };
-  const dayKey = () => Day.key();
+  const dayKey = () => Release.dayKey(); // задания меняются в 10:00 по Европе
   function addTrophies(n) {
     const r = S(), before = r.trophies;
     r.trophies = Math.min(MAX_TROPHIES, before + Math.max(0, Math.floor(Number(n) || 0)));
@@ -162,6 +162,15 @@ const Rewards = (() => {
     p[line].push(i); Store.save(); Sound.play('coin'); haptic('ok');
     giveReward(PASS[i][line === 'free' ? 0 : 1], `ПРОПУСК · УРОВЕНЬ ${L}`);
   }
+  // забрать всё готовое разом: монеты и лаймовые — сразу, карточки — показом, паки — друг за другом
+  function passReady() { const p = passSync(), L = passLevel(), out = []; for (let i = 0; i < L; i++) { if (!p.free.includes(i)) out.push([i, 'free']); if (p.premium && !p.prem.includes(i)) out.push([i, 'prem']); } return out; }
+  function claimPassAll() {
+    const p = passSync(), L = passReady(); if (!L.length) return; const packs = [], keys = []; let coins = 0, lime = 0;
+    L.forEach(([i, line]) => { p[line].push(i); const r = PASS[i][line === 'free' ? 0 : 1]; if (r.pack !== undefined) packs.push(r.pack); else if (r.coins) coins += r.coins; else if (r.lime) lime += r.lime; else if (r.key && Cards.get(r.key)) keys.push(r.key); });
+    if (packs.length) givePacks(packs.sort((a, b) => a - b), true); Store.save(); Sound.play('coin'); haptic('ok');
+    if (lime) giveReward({ lime }, 'ПРОПУСК'); if (coins) giveReward({ coins }, 'ПРОПУСК'); const next = () => { if (packs.length) setTimeout(openPacks, 300); };
+    if (keys.length) giveCards(keys, next); else next(); refresh();
+  }
   async function buyPass() {
     if (typeof CONFIG !== 'undefined' && CONFIG.stage) { toast('В превью покупки отключены — это проверочная версия'); return; }
     const base = CONFIG.api;
@@ -202,7 +211,28 @@ const Rewards = (() => {
     { id: 'draft', t: 'Сыграй матч в «Драфте»', ev: 'end:act:xdraft', n: 1, xp: 150 },
     { id: 'draftw', t: 'Выиграй матч в «Драфте»', ev: 'win:act:xdraft', n: 1, xp: 200 },
     { id: 'squad', t: 'Сыграй матч «Моим составом»', ev: 'end:squad', n: 1, xp: 140 },
+    // 31.12: больше разных
+    { id: 'win3', t: 'Выиграй 3 раза', ev: 'win', n: 3, xp: 150 },
+    { id: 'games4', t: 'Сыграй в 4 разные игры', ev: 'dgame', n: 4, xp: 180 },
+    { id: 'sbc', t: 'Сдай состав в «Испытаниях»', ev: 'sbc', n: 1, xp: 140 },
+    { id: 'sbc2', t: 'Сдай два состава в «Испытаниях»', ev: 'sbc', n: 2, xp: 200 },
+    { id: 'wch', t: 'Сыграй матч «Испытания недели»', ev: 'end:xm:wch', n: 1, xp: 140 },
+    { id: 'club', t: 'Угадай клуб', ev: 'win:act:club', n: 1, xp: 130 },
+    { id: 'hl', t: 'Сыграй в «Дороже или дешевле»', ev: 'end:act:hl', n: 1, xp: 100 },
+    { id: 'transfer', t: 'Угадай, куда ушёл игрок', ev: 'win:act:transfer', n: 1, xp: 130 },
+    { id: 'whoami', t: 'Сыграй в «Кто я?»', ev: 'end:ng:whoami', n: 1, xp: 110 },
+    { id: 'top10', t: 'Сыграй в «Топ-10»', ev: 'end:ng:top10', n: 1, xp: 110 },
+    { id: 'connect', t: 'Сыграй в «Связи»', ev: 'end:ng:connect', n: 1, xp: 110 },
+    { id: 'lineup', t: 'Угадай состав', ev: 'win:ng:lineup', n: 1, xp: 140 },
   ];
+  // четыре задания дня — из четырёх разных групп, и внутри группы по кругу: вчерашнее сегодня не повторяется
+  const DAYSET = [['win2', 'games3', 'play3', 'win3', 'pack', 'games4', 'win4', 'play6', 'pack3'], ['wordle', 'nationw', 'career', 'club', 'whoami', 'wordlew', 'transfer', 'lineup', 'nation', 'dly'],
+    ['draft', 'sbc', 'wch', 'squad', 'draftw', 'sbc2'], ['auction', 'ttt', 'hl', 'trumps', 'connect', 'pick', 'top10', 'duel']];
+  function dayPick(d, avail) {
+    const n = Math.floor(Date.parse(d) / 864e5), out = [];
+    DAYSET.forEach((G, g) => { const L = G.filter((id) => avail.some((x) => x.id === id)); if (L.length) out.push(L[(n + g * 2) % L.length]); });
+    return out;
+  }
   const WEEKLY = [
     { id: 'w-win15', t: 'Выиграй 15 раз', ev: 'win', n: 15, xp: 450 },
     { id: 'w-win25', t: 'Выиграй 25 раз', ev: 'win', n: 25, xp: 650 },
@@ -231,7 +261,7 @@ const Rewards = (() => {
   function questSync() {
     const q = S().q, d = dayKey(), w = weekKey();
     const avail = DAILY.filter((x) => { const g = x.ev.split(':').slice(1).join(':'); return !g || g === 'act:dly' || Release.isOut(g); });
-    if (q.day !== d) { q.day = d; q.list = pick(avail, 4, d).map((x) => ({ id: x.id, p: 0, done: false, got: false })); }
+    if (!q.day || d > q.day || Date.parse(q.day) - Date.parse(d) > 2 * 864e5) { q.day = d; q.list = dayPick(d, avail).map((id) => ({ id, p: 0, done: false, got: false })); } // d раньше q.day — переход с московской полуночи на 10:00: сегодняшние задания доигрываются
     if (q.week !== w) { q.week = w; q.wlist = pick(WEEKLY, 4, w).map((x) => ({ id: x.id, p: 0, done: false, got: false })); S().games = { week: w, ids: [] }; }
     if (q.season !== season()) { q.season = season(); q.slist = SEASONAL.map((x) => ({ id: x.id, p: 0, done: false, got: false })); }
     if (q.dgday !== d) { q.dgday = d; q.dg = []; }
@@ -252,7 +282,7 @@ const Rewards = (() => {
     const q = questSync(), x = [...q.list, ...q.wlist, ...(q.slist || [])].find((y) => y.id === id);
     if (!x || !x.done || x.got) return;
     x.got = true; addPassXp(qdef(id).xp); Sound.play('coin'); haptic('ok'); refresh();
-    if (q.wlist.includes(x)) angry(1); // недельное задание — злой мяч
+    if (q.wlist.includes(x)) givePacks([1]); // недельное задание — сверхредкий пак
   }
 
   // ---------- сыграли партию ----------
@@ -276,9 +306,18 @@ const Rewards = (() => {
   }
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   // ---------- злой мяч (5.11): чёрно-красный, минимум эпический, внутри лаймовые очки или золотая карточка ----------
-  // откуда: онлайн-победы (не больше 2 в день), недельные задания, пройденная глава «Карьеры»
+  // 31.12: новых злых мячей игра не выдаёт (вместо них паки, см. ниже), осталось открытие накопленных
   function angry(n = 1) { const s = S(); s.angry = (s.angry || 0) + n; Store.save(); refresh(); setTimeout(() => (typeof Notify !== 'undefined' ? Notify.angry(n) : toast('Злой мяч! Открой его на главной')), 900); }
-  function angryWin() { const s = S(), d = Day.key(); if (!s.ad || s.ad.day !== d) s.ad = { day: d, n: 0 }; if (s.ad.n >= 2) return; s.ad.n++; angry(1); }
+  // ---------- паки, которые ждут открытия (31.12, вместо злых мячей): дивизионы, лига, недельные задания, глава, победа в дуэли ----------
+  // Уровни лежат в сохранении, пока пак не открыт. Уже полученные злые мячи остаются и открываются как раньше.
+  const waiting = () => { const s = S(); if (!Array.isArray(s.wp)) s.wp = []; return s.wp; };
+  function givePacks(L, quiet) { const w = waiting(); L.forEach((lv) => { if (w.length < 300) w.push(Math.max(0, Math.min(4, lv | 0))); }); Store.save(); refresh(); if (!quiet) setTimeout(() => (typeof Notify !== 'undefined' ? Notify.pack(L) : toast('Пак ждёт в магазине')), 900); }
+  function openPacks() {
+    const w = waiting(); if (!w.length) return; const lv = w[0];
+    openDrop({ title: w.length > 1 ? `Ещё паков: ${w.length - 1}` : 'Твой пак', minLevel: lv,
+      onStart: () => { const k = waiting().indexOf(lv); if (k >= 0) waiting().splice(k, 1); Store.save(); refresh(); }, onDone: () => setTimeout(() => { if (waiting().length) openPacks(); }, 400) });
+  }
+  function duelWin() { const s = S(), d = Day.key(); if (!s.ad || s.ad.day !== d) s.ad = { day: d, n: 0 }; if (s.ad.n >= 2) return; s.ad.n++; givePacks([0]); } // онлайн-победа: обычный пак, до 2 в день
   // награда злого мяча по его редкости (0 — редкий … 4 — легендарный): в основном лаймовые очки и карточки
   const ANGRY_W = [{ lime: 70, coins: 30 }, { lime: 60, card: 25, coins: 15 }, { lime: 55, card: 35, pack: 10 }, { lime: 50, card: 35, pack: 15 }, { lime: 45, card: 35, pack: 20 }];
   const ANGRY_MIN = [0, 0, 80, 83, 85], ANGRY_PACK = [0, 0, 2, 3, 4], ANGRY_COINS = [[150, 250], [300, 500]];
@@ -487,5 +526,5 @@ const Rewards = (() => {
     header();
   }
 
-  return { angry, angryWin, openAngry, angryN, passLevel, passSync, PASS, PASS_STEP, PASS_LEVELS, seasonEnd, questArt, claimPass, claimRoad, ROAD, questSync, qdef, claimQuest, DAILY, weekend, onEnd, addTrophies, MAX_TROPHIES, quest, openDrop, open, bind, refresh, buyPass, serverPass, claimable, contents, season, S, giveReward, giveCards, rewardLabel };
+  return { givePacks, openPacks, packsN: () => waiting().length, waiting, duelWin, passReady, claimPassAll, dayPick, openAngry, angryN, passLevel, passSync, PASS, PASS_STEP, PASS_LEVELS, seasonEnd, questArt, claimPass, claimRoad, ROAD, questSync, qdef, claimQuest, DAILY, weekend, onEnd, addTrophies, MAX_TROPHIES, quest, openDrop, open, bind, refresh, buyPass, serverPass, claimable, contents, season, S, giveReward, giveCards, rewardLabel };
 })();

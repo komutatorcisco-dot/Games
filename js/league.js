@@ -18,14 +18,14 @@ const League = (() => {
     return busy;
   }
   const prizeFor = (place) => { const p = ECON.league.places.find(([a, b]) => place >= a && place <= b); return p ? p[2] : null; };
-  const prizeText = (z) => [z.angry ? `${z.angry} ${plural(z.angry, 'злой мяч', 'злых мяча', 'злых мячей')}` : '', z.lime ? `${z.lime} лаймовых очков` : '', z.coins ? `${z.coins.toLocaleString('ru-RU')} монет` : ''].filter(Boolean).join(' · ');
+  const prizeText = (z) => [(z.packs || []).map((lv) => ['обычный пак', 'сверхредкий пак', 'эпический пак', 'легендарный пак', 'пак «Джексон!!»'][lv]).join(', '), z.lime ? `${z.lime} лаймовых очков` : '', z.coins ? `${z.coins.toLocaleString('ru-RU')} монет` : ''].filter(Boolean).join(' · ');
   // забрать награду за место прошлой недели: сервер отмечает один раз, награда начисляется в игре
   async function claim(onDone) {
     if (!ready()) return;
     const r = await post({ act: 'claim' }).catch(() => null);
     if (!r || !r.ok) { toast((r && r.error) || 'Нет связи — попробуй ещё раз'); return; }
     const z = prizeFor(r.prize.place) || {};
-    if (z.angry && typeof Rewards !== 'undefined' && Rewards.angry) Rewards.angry(z.angry);
+    if (z.packs && typeof Rewards !== 'undefined') { Rewards.givePacks(z.packs, true); setTimeout(() => Rewards.openPacks(), 1200); }
     if (z.lime && typeof Lime !== 'undefined') Lime.add(z.lime, 'league');
     if (z.coins) { Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(z.coins, 'game'); }
     if (typeof confetti === 'function') confetti(); Sound.play('goal'); haptic('ok');

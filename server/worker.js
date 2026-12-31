@@ -130,7 +130,7 @@ async function social(env, user, body) {
     const d = await db.prepare('SELECT 1 AS n FROM daily WHERE id = ? AND won = 1 LIMIT 1').bind(row.uid).first();
     // для профиля: клуб, победы в играх, дни в игре, турниры драфта — всё по первичным ключам и индексам, без перебора таблиц
     const cl = await db.prepare('SELECT c.name, c.emoji FROM cmembers m JOIN clubs c ON c.id = m.club WHERE m.id = ?').bind(row.uid).first();
-    const gw = await db.prepare('SELECT COALESCE(SUM(wins), 0) AS n FROM gwins WHERE id = ?').bind(row.uid).first();
+    const gw = await db.prepare('SELECT COALESCE(SUM(wins), 0) AS n FROM gwins WHERE id = ? AND game NOT LIKE \'wch:%\'').bind(row.uid).first();
     const sn = await db.prepare('SELECT days FROM seen WHERE id = ?').bind(row.uid).first();
     const dt = await db.prepare('SELECT COUNT(*) AS n FROM draft_tours WHERE uid = ?').bind(row.uid).first();
     const showcase = await shownFor(db, row.uid);
@@ -412,6 +412,8 @@ async function saveScore(env, user, body) {
     Object.entries(body.gw).slice(0, 60).forEach(([g, w]) => {
       if (!/^[a-z0-9:-]{2,40}$/.test(g)) return;
       const n = Math.max(0, Math.min(100000, Math.floor(Number(w) || 0))); if (!n) return;
+      // «Испытание недели» (js/xdraft/weekrules.js): только эта неделя, очки × 100 + разница мячей, не больше 15 очков
+      if (g.startsWith('wch:') && (g !== 'wch:' + weekKey(now) || n > 1599 || n % 100 < 1)) return;
       ops.push(db.prepare('INSERT INTO gwins (id, game, wins) VALUES (?1, ?2, ?3) ON CONFLICT(id, game) DO UPDATE SET wins = ?3 WHERE ?3 > wins').bind(id, g, n));
     });
   }
@@ -626,8 +628,8 @@ const ECON = {
   // ---- лига канала (22.11): неделя — трофеи, заработанные за неделю в дивизионах; за места — награда (по слову пользователя).
   // cap — больше этого за неделю не засчитывается (защита от правки трофеев); places: [с места, по место, награда]
   league: { cap: 4000, top: 25, places: [
-    [1, 1, { angry: 3, lime: 600, coins: 15000 }], [2, 2, { angry: 2, lime: 400, coins: 10000 }], [3, 3, { angry: 2, lime: 300, coins: 7000 }],
-    [4, 10, { angry: 1, lime: 150, coins: 3000 }], [11, 25, { lime: 80, coins: 1500 }]] },
+    [1, 1, { packs: [4], lime: 600, coins: 15000 }], [2, 2, { packs: [3], lime: 400, coins: 10000 }], [3, 3, { packs: [2, 1], lime: 300, coins: 7000 }],
+    [4, 10, { packs: [1], lime: 150, coins: 3000 }], [11, 25, { lime: 80, coins: 1500 }]] },
   // ---- боты рынка (только проверочный сервер, выключаются в настройках) ----
   bots: { on: true, n: 12, budgetDay: 600000, maxShare: 0.08, buyBelow: 0.9, bidUpTo: 0.85, listMax: 140, tickSec: 60, actions: 6, durH: [1, 3, 6, 12] },
 };

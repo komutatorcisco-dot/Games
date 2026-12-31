@@ -1,6 +1,6 @@
 // Дивизионы (5.11): главный режим, где растут трофеи. Матч 11 на 11 «Моим составом» против живого игрока; 10 дивизионов
 // (10 → 1, первый — «Элита»). Победа даёт очки дивизиона и трофеи; ниже начала своего дивизиона не опускаешься.
-// Раз в неделю — награда по лучшему дивизиону недели: злые мячи, лаймовые очки, монеты.
+// Раз в неделю — награда по лучшему дивизиону недели: паки, лаймовые очки, монеты.
 // Сохранение: Store.d.div = { pts, w, dr, l, best, week, wbest, prize, live, last }.
 'use strict';
 
@@ -8,8 +8,8 @@ const Division = (() => {
   const START = [0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2750]; // очки начала дивизиона 10 … 1
   const PTS = { win: 30, draw: 10, loss: -15 };
   const TIER = (i) => (i >= 9 ? 'elite' : i >= 6 ? 'gold' : i >= 3 ? 'silver' : 'bronze');
-  // недельная награда по лучшему дивизиону: [злых мячей, лаймовых очков, монет]
-  const WEEK = [[1, 50, 200], [1, 70, 300], [1, 90, 400], [2, 120, 500], [2, 150, 650], [2, 180, 800], [3, 220, 1000], [3, 260, 1200], [3, 320, 1500], [4, 400, 2000]];
+  // недельная награда по лучшему дивизиону: [уровни паков 0…4, лаймовых очков, монет]. 31.12: паки вместо злых мячей
+  const WEEK = [[[1], 50, 200], [[1, 0], 70, 300], [[1, 1], 90, 400], [[2, 0], 120, 500], [[2, 1], 150, 650], [[3], 180, 800], [[3, 1], 220, 1000], [[3, 2], 260, 1200], [[3, 3], 320, 1500], [[4, 1], 400, 2000]];
   const S = () => { const d = Store.d; if (!d.div || typeof d.div !== 'object') d.div = { pts: 0, w: 0, dr: 0, l: 0, best: 0, week: '', wbest: 0, prize: null, live: 0, last: null }; return d.div; };
   const idx = (p = S().pts) => { let i = 0; while (i < START.length - 1 && p >= START[i + 1]) i++; return i; };
   const num = (i) => 10 - i;
@@ -26,11 +26,12 @@ const Division = (() => {
   }
   function claimWeek() {
     const s = week(), p = s.prize; if (!p) return;
-    const [a, lime, coins] = WEEK[p.i]; s.prize = null; Store.save();
-    if (typeof Rewards !== 'undefined' && Rewards.angry) Rewards.angry(a);
+    const [packs, lime, coins] = WEEK[p.i]; s.prize = null; Store.save();
+    if (typeof Rewards !== 'undefined') Rewards.givePacks(packs.slice().reverse(), true);
     if (typeof Lime !== 'undefined') Lime.add(lime, 'road');
     Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(coins, 'game');
-    Sound.play('goal'); haptic('ok'); toast(`Награда недели: ${a} злых мяча, ${lime} лаймовых очков`);
+    Sound.play('goal'); haptic('ok'); toast(`Награда недели: ${lime} лаймовых очков, ${coins * Eco.K()} монет`);
+    if (typeof Rewards !== 'undefined') setTimeout(() => Rewards.openPacks(), 700);
   }
 
   // ---- матч 11 на 11 своим составом (js/match11.js). Соперник — только живой игрок, который тоже нажал «Играть»; ботов нет.

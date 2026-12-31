@@ -80,7 +80,7 @@ const SBC = (() => {
   const hash = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const wk = () => Release.weekKey();
   const weekEnd = () => Release.at(new Date(Date.parse(wk()) + 7 * 864e5).toISOString().slice(0, 10));
-  const dayEnd = () => Date.parse(Day.key(1)) - 3 * 3600e3;
+  const dayEnd = () => Release.dayEnd();
   const left = (t) => {
     const m = Math.max(0, Math.round((t - Date.now()) / 6e4)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
     return d ? `${d} дн. ${h} ч.` : h ? `${h} ч. ${m % 60} мин.` : `${m % 60} мин.`;
@@ -97,21 +97,26 @@ const SBC = (() => {
   // ---------- испытания ----------
   // Стартовые задания доступны новичкам; улучшения ограничены днём или неделей.
   let cache = null;
+  const EASY = [['Тройка из одной лиги', [{ t: 'same', k: 'lg', min: 3 }]], ['Тройка на 75', [{ t: 'rating', v: 75 }]], ['Один золотой', [{ t: 'rar', in: GOLDUP, min: 1 }]], ['Три разных клуба', [{ t: 'diff', k: 'club', min: 3 }, { t: 'rating', v: 70 }]],
+    ['Двое земляков', [{ t: 'same', k: 'nat', min: 2 }]], ['Три страны', [{ t: 'diff', k: 'nat', min: 3 }, { t: 'rating', v: 72 }]], ['Серебряная тройка', [{ t: 'only', in: ['silver'] }]]];
+  const MID = (l) => [['Соседи по лиге', 5, [{ t: 'same', k: 'lg', min: 4 }]], ['Шесть стран', 6, [{ t: 'diff', k: 'nat', min: 6 }]], ['Крепкая пятёрка', 5, [{ t: 'rating', v: 76 }]], ['Земляки', 5, [{ t: 'same', k: 'nat', min: 3 }]],
+    [`Гости из лиги: ${l}`, 5, [{ t: 'from', k: 'lg', v: l, min: 3 }]], ['Серебро со всей Европы', 7, [{ t: 'only', in: ['silver'] }, { t: 'diff', k: 'lg', min: 4 }]], ['Золотая пара', 6, [{ t: 'rar', in: GOLDUP, min: 2 }]], ['Семь клубов', 7, [{ t: 'diff', k: 'club', min: 7 }, { t: 'rating', v: 70 }]],
+    ['Бронзовый запас', 7, [{ t: 'only', in: ['bronze'] }, { t: 'diff', k: 'nat', min: 4 }]], ['Двое одноклубников', 6, [{ t: 'same', k: 'club', min: 2 }, { t: 'diff', k: 'lg', min: 3 }]]];
+  const HARD = (l) => [['Восемь стран', [{ t: 'diff', k: 'nat', min: 8 }, { t: 'rating', v: 75 }]], ['Костяк сборной', [{ t: 'same', k: 'nat', min: 4 }, { t: 'rating', v: 75 }]], [`Основа из лиги: ${l}`, [{ t: 'from', k: 'lg', v: l, min: 5 }, { t: 'rating', v: 75 }]], ['Золотая пятёрка', [{ t: 'rar', in: GOLDUP, min: 5 }, { t: 'diff', k: 'club', min: 7 }]],
+    ['Одиннадцать клубов', [{ t: 'diff', k: 'club', min: 11 }, { t: 'rating', v: 74 }]], ['Одна лига', [{ t: 'same', k: 'lg', min: 7 }, { t: 'rating', v: 74 }]], ['Шесть лиг', [{ t: 'diff', k: 'lg', min: 6 }, { t: 'rating', v: 76 }]], ['Состав на 78', [{ t: 'rating', v: 78 }]],
+    ['Трое одноклубников', [{ t: 'same', k: 'club', min: 3 }, { t: 'rating', v: 75 }]]];
   function defs() {
-    const W = wk(), D = Day.key();
+    const W = wk(), D = Release.dayKey();
     if (cache && cache.key === W + D) return cache.list;
-    const dl = LEAGUES[hash(D) % LEAGUES.length];
-    const dayReq = [
-      [{ t: 'same', k: 'lg', min: 3 }],
-      [{ t: 'from', k: 'lg', v: dl, min: 2 }],
-      [{ t: 'rating', v: 75 }],
-      [{ t: 'rar', in: GOLDUP, min: 1 }],
-      [{ t: 'diff', k: 'club', min: 3 }],
-    ][hash(D + 'q') % 5];
+    // 31.12: каждый день в 10:00 по Европе три новых испытания; условия идут по кругу, поэтому соседние дни не повторяются
+    const N = Math.floor(Date.parse(D) / 864e5), dl = LEAGUES[N % 5], dl2 = LEAGUES[(N * 2 + 1) % 5], end = dayEnd(), of = (L) => L[N % L.length];
+    const E = of(EASY), M = of(MID(dl)), H = of(HARD(dl2));
     const list = [
-      { id: 'day:' + D, cat: 'day', ico: 'clock', diff: 1, title: 'Испытание дня', desc: 'Три карточки за сверхредкий пак. Новое каждый день.', n: 3, req: dayReq, reward: { pack: 1 }, limit: 1, ends: dayEnd() },
-      { id: 'up:b:' + D, cat: 'up', ico: 'medal:#d9905a', diff: 1, title: 'Бронзовое улучшение', desc: '11 бронзовых за 5 карточек, включая золотую. Раз в день.', n: 11, req: [{ t: 'only', in: ['bronze'] }], reward: { pack: 1 }, limit: 1, ends: dayEnd() },
-      { id: 'up:s:' + D, cat: 'up', ico: 'medal:#d6dde6', diff: 2, title: 'Серебряное улучшение', desc: '11 серебряных за 8 карточек, включая две золотые. Раз в день.', n: 11, req: [{ t: 'only', in: ['silver'] }], reward: { pack: 2 }, limit: 1, ends: dayEnd() },
+      { id: 'day:' + D, cat: 'day', ico: '1', diff: 1, title: E[0], desc: 'Три карточки за сверхредкий пак.', n: 3, req: E[1], reward: { pack: 1 }, limit: 1, ends: end },
+      { id: 'dm:' + D, cat: 'day', ico: '2', diff: 2, title: M[0], desc: `${M[1]} ${plural(M[1], 'карточка', 'карточки', 'карточек')} за сверхредкий пак.`, n: M[1], req: M[2], reward: { pack: 1 }, limit: 1, ends: end },
+      { id: 'dh:' + D, cat: 'day', ico: '3', diff: 3, title: H[0], desc: 'Полный состав за эпический пак.', n: 11, req: H[1], reward: { pack: 2 }, limit: 1, ends: end },
+      { id: 'up:b:' + D, cat: 'up', ico: 'medal:#d9905a', diff: 1, title: 'Бронзовое улучшение', desc: '11 бронзовых за 5 карточек, включая золотую. Раз в день.', n: 11, req: [{ t: 'only', in: ['bronze'] }], reward: { pack: 1 }, limit: 1, ends: end },
+      { id: 'up:s:' + D, cat: 'up', ico: 'medal:#d6dde6', diff: 2, title: 'Серебряное улучшение', desc: '11 серебряных за 8 карточек, включая две золотые. Раз в день.', n: 11, req: [{ t: 'only', in: ['silver'] }], reward: { pack: 2 }, limit: 1, ends: end },
       { id: 'up:g:' + W, cat: 'up', ico: 'medal:#ffcf3a', diff: 4, title: 'Улучшение 85+', desc: '11 золотых или особых карт, рейтинг состава 85. Легендарный пак — раз в неделю.', n: 11, req: [{ t: 'only', in: GOLDUP }, { t: 'rating', v: 85 }], reward: { pack: 3 }, limit: 1, ends: weekEnd() },
       { id: 'b:first', cat: 'base', ico: '1', diff: 1, title: 'Первый состав', desc: 'Любые три карточки. Начни с простого.', n: 3, req: [], reward: { coins: 150 }, limit: 1 },
       { id: 'b:league', cat: 'base', ico: '2', diff: 1, title: 'Одна лига', desc: 'Все пятеро из одной лиги.', n: 5, req: [{ t: 'same', k: 'lg', min: 5 }], reward: { pack: 1 }, limit: 1 },
@@ -124,7 +129,7 @@ const SBC = (() => {
     cache = { key: W + D, list };
     // старые дневные и недельные отметки больше не нужны
     const keep = new Set(); list.forEach((x) => { keep.add(x.id); (x.items || []).forEach((i) => keep.add(i.id)); });
-    const done = S().done; Object.keys(done).forEach((k) => { if (/^(day|pl|fs|up:j):/.test(k) && !keep.has(k)) delete done[k]; });
+    const done = S().done; Object.keys(done).forEach((k) => { if (/^(day|dm|dh|pl|fs|up:[bsgj]):/.test(k) && !keep.has(k)) delete done[k]; });
     return list;
   }
   function find(id) {
@@ -269,16 +274,16 @@ const SBC = (() => {
     </div>`;
   }
 
-  let view = { mode: 'list', tab: 'all' }, cur = null, sheet = null, lastTab = 'all';
-  const TABS = [['all', 'Все'], ['up', 'Улучшения'], ['base', 'Основы']];
+  let view = { mode: 'list', tab: 'day' }, cur = null, sheet = null, lastTab = 'day';
+  const TABS = [['day', 'Сегодня'], ['up', 'Улучшения'], ['base', 'Основы']];
   function listHTML() {
-    const L = defs().filter((x) => view.tab === 'all' || x.cat === view.tab || (view.tab === 'up' && x.cat === 'day'));
+    const L = defs().filter((x) => x.cat === view.tab);
     const sorted = L.slice().sort((a, b) => (closed(a) ? 1 : 0) - (closed(b) ? 1 : 0));
     const n = clubCount();
     return `<nav class="fx-tabs">${TABS.map(([k, t]) => `<button class="${view.tab === k ? 'on' : ''}" data-sbt="${k}">${t}</button>`).join('')}</nav>
       <div class="fx-club"><span class="fx-cl-ico"></span><span><b>${n}</b> ${plural(n, 'карточка', 'карточки', 'карточек')} в клубе<small>Сданные игроки остаются в галерее</small></span>
         <button class="fx-mini" data-act="collection">Галерея</button></div>
-      <div class="fx-list">${sorted.map(card).join('')}</div>`;
+      ${view.tab === 'day' ? `<p class="fx-new">Новые каждый день в 10:00 по Европе, ещё <b data-left="${dayEnd()}">${left(dayEnd())}</b></p>` : ''}<div class="fx-list">${sorted.map(card).join('')}</div>`;
   }
   function groupHTML(g) {
     const n = groupDone(g), got = closed(g);
@@ -496,6 +501,7 @@ const SBC = (() => {
     if (!Cards.use(keys)) return;
     cur.submitted = true;
     S().done[ch.id] = doneN(ch.id) + 1; Store.save();
+    if (typeof Rewards !== 'undefined') safe('rewards', () => Rewards.quest('sbc'));
     if (typeof Track !== 'undefined') Track.end(true, 'act:sbc'); // статистика: испытание ИПК сдано
     const groupRes = claimGroup(ch.parent);
     // Выдаём до анимации: закрытие приложения не должно терять награду.
@@ -607,5 +613,6 @@ const SBC = (() => {
   // для значка: доступно ли испытание дня
   const ready = () => { try { const d = defs()[0]; return d && d.cat === 'day' && !closed(d) ? 1 : 0; } catch (e) { return 0; } };
 
-  return { open, bind, ready, autofill, test, rating, defs, find, allOk, art };
+  const today = () => { try { const L = defs().filter((x) => x.cat === 'day'); return { n: L.filter(closed).length, all: L.length, ends: dayEnd() }; } catch (e) { return { n: 0, all: 3, ends: 0 }; } };
+  return { open, bind, ready, today, dayDefs: (l) => ({ EASY, MID: MID(l), HARD: HARD(l) }), autofill, test, rating, defs, find, allOk, art };
 })();

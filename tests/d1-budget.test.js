@@ -46,7 +46,7 @@ const plan = (q, n) => sql.prepare('EXPLAIN QUERY PLAN ' + q).all(...Array(n).fi
     ['SELECT trophies FROM ustats WHERE id = ?', 1, 'трофеи'],
     ['SELECT 1 AS n FROM daily WHERE id = ? AND won = 1 LIMIT 1', 1, 'игрок дня'],
     ['SELECT c.name, c.emoji FROM cmembers m JOIN clubs c ON c.id = m.club WHERE m.id = ?', 1, 'клуб'],
-    ['SELECT COALESCE(SUM(wins), 0) AS n FROM gwins WHERE id = ?', 1, 'победы в играх'],
+    ["SELECT COALESCE(SUM(wins), 0) AS n FROM gwins WHERE id = ? AND game NOT LIKE 'wch:%'", 1, 'победы в играх'],
     ['SELECT days FROM seen WHERE id = ?', 1, 'дни в игре'],
     ['SELECT COUNT(*) AS n FROM draft_tours WHERE uid = ?', 1, 'турниры драфта'],
     ['SELECT keys FROM social_shown WHERE uid = ?', 1, 'витрина'],

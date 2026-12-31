@@ -58,6 +58,9 @@ const Release = (() => {
     const d = new Date(t + tzOffset(t) - HOUR * 3600e3), wd = (d.getUTCDay() + 6) % 7;
     return new Date(d.getTime() - wd * 864e5).toISOString().slice(0, 10);
   }
+  // день с 10:00 до 10:00 по Европе: новые ИПК и задания (js/sbc.js, js/rewards.js); dayEnd — когда он закончится
+  const dayKey = (t = Date.now()) => new Date(t + tzOffset(t) - HOUR * 3600e3).toISOString().slice(0, 10);
+  const dayEnd = (t = Date.now()) => at(new Date(Date.parse(dayKey(t)) + 864e5).toISOString().slice(0, 10));
   // момент выхода игры с датой понедельника date
   function at(date) { const local = Date.parse(date) + HOUR * 3600e3; return local - tzOffset(local - tzOffset(local)); }
 
@@ -97,7 +100,7 @@ const Release = (() => {
   const soon = (key) => known(key) && !out.has(key);
   const need = (key) => { const u = UNLOCKS.find((x) => x[2].includes(key)); return u ? u[0] : 0; };
   return {
-    isOut, soon, refresh, weekKey, at, known, need, trophies, UNLOCKS,
+    isOut, soon, refresh, weekKey, dayKey, dayEnd, at, known, need, trophies, UNLOCKS,
     feature: (f) => isOut('feat:' + f),
     current: () => { refresh(); return cur ? { title: cur[1], keys: cur[2], at: cur[0] } : null; },
     next: () => { refresh(); return nxt ? { title: nxt[1], keys: nxt[2], need: nxt[0] } : null; },

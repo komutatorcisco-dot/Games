@@ -22,6 +22,11 @@ const S = sctx.testAPI;
   const env = { DB: db }, T0 = Date.parse('2026-11-18T12:00:00Z'); // среда
   sctx.Date.now = () => T0;
   await S.schema(db);
+  { // «Испытание недели»: только эта неделя, не больше 15 очков, хуже прежнего не записывается
+    const wk = 'wch:2026-11-16', put = (id, gw) => S.saveScore(env, { id, first_name: 'Тест' }, { xp: 1, nick: 'Т' + id, gw }), got = () => sql.prepare("SELECT id, game, wins FROM gwins WHERE game LIKE 'wch:%' ORDER BY id").all().map((x) => ({ ...x }));
+    await put(901, { [wk]: 1054 }); await put(901, { [wk]: 760 }); await put(902, { [wk]: 9999 }); await put(903, { 'wch:2026-11-09': 1200 }); await put(904, { [wk]: 1561 });
+    assert.deepEqual(got(), [{ id: 901, game: wk, wins: 1054 }, { id: 904, game: wk, wins: 1561 }]); sql.exec("DELETE FROM gwins; DELETE FROM users; DELETE FROM weekly");
+  }
   const score = (id, nick, tro) => S.saveScore(env, { id, first_name: nick }, { xp: 10, nick, tro });
   // в начале недели у всех свои трофеи — неделя считает только прибавку
   await score(1, 'Аня', 500); await score(2, 'Боря', 300); await score(3, 'Вика', 100); await score(4, 'Гоша', 0);
