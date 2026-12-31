@@ -8,7 +8,7 @@ const LOW = new Function(fs.readFileSync(path.join(__dirname, '../js/data/cards-
 E.setWorld(...D.world(LOW.map(([id, name, r, pos, club, lg, nat, , born]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, born })), DB));
 const T = { g: 0, m: 0, top: 0, as: 0, mf: 0, df: 0, dfa: 0, n: 0 };
 ['Хетафе', 'Сассуоло', 'Черноморец', 'Эвертон'].forEach((c) => {
-  const s = E.create(c); s.nf = 1; let q = 0; while (E.next(s) && q++ < 90) { E.fast(s); s.ev = s.pv = null; }
+  const s = E.create(c), S0 = Math.round(E.W.C.get(c).s0); s.nf = 1; /* в тестовом мире нет звёзд: основа не слабее настоящей силы клуба */ s.sq.forEach((p) => { if (s.xi.includes(p.i) && p.r < S0) { p.r = S0; p.pt = Math.max(p.pt, S0); } }); let q = 0; while (E.next(s) && q++ < 90) { E.fast(s); s.ev = s.pv = null; }
   const L = s.sq.filter((p) => p.gm), sum = (f, A = L) => A.reduce((a, p) => a + f(p), 0), G = sum((p) => p.g), line = (l) => L.filter((p) => p.p === l); assert.ok(G > 10, c);
   T.n++; T.g += s.tbl[c][4]; T.m += s.tbl[c][0]; T.top += Math.max(...L.map((p) => p.g + p.a)) / G; T.as += Math.max(...L.map((p) => p.a)) / G; T.mf += sum((p) => p.g + p.a, line('MF')) / G; T.dfa += sum((p) => p.a, line('DF')); T.df += sum((p) => p.g, line('DF'));
 });
