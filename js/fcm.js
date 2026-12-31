@@ -225,7 +225,7 @@ const FCM = (() => {
       <h3>Одиночная игра</h3>
       <button class="st-c car" data-fm-tab="career"><span class="st-cr">${cs ? cr(cs.club, 104) : cr('Барселона', 62) + cr('Черноморец', 80) + cr('Реал Мадрид', 62)}</span><span class="st-t"><b>Карьера</b><small>${cs ? `${esc(cs.club)}, сезон ${cs.season}` : 'Стань тренером клуба'}</small></span></button>
       <div class="st-2"><button class="st-c sto" data-fm-tab="story"><img class="bg" src="img/story/ch${ch}.webp?v=1" alt=""><img class="jx" src="img/story/jac.webp?v=1" alt=""><span class="st-t"><b>История</b><small>Глава ${ch}</small></span></button>
-      <button class="st-c mg" data-fm-tab="modes"><span class="st-gi">${G.map((x) => `<img src="${x}" alt="">`).join('')}</span><span class="st-t"><b>Мини-игры</b><small>Одному и с другом</small></span></button></div>${typeof Donate !== 'undefined' ? Donate.strip() : ''}</div>`;
+      <button class="st-c mg" data-fm-tab="modes"><span class="st-gi">${G.map((x) => `<img src="${x}" alt="">`).join('')}</span><span class="st-t"><b>Мини-игры</b><small>${typeof Daily !== 'undefined' && !Daily.state().done ? 'Угадай игрока дня' : 'Одному и с другом'}</small></span></button></div>${typeof Donate !== 'undefined' ? Donate.strip() : ''}</div>`;
   }
   function play() {
     const jg = Cards.get('JG:nicolas-jackson');
@@ -318,7 +318,8 @@ const FCM = (() => {
     'ng:duel': 'Викторина', 'act:pick-duo': 'Этот или тот', 'act:guess-duel': 'Футболист', 'act:career-duel': 'Карьера', 'act:ttt-duo': 'Тики-така', 'act:auction-duo': 'Аукцион' };
   function modes() {
     const tile = (g) => { const im = gImg(g.key); return `<button class="gx-t" ${gAttr(g)} aria-label="${esc(g.title)}">${im ? `<img src="${im}" alt="" loading="lazy">` : `<i>${ico('modes')}</i>`}<b>${esc(GN[g.key] || g.title)}</b></button>`; };
-    return `<div class="gx"><div class="gx-r">${GSEC.map(([id, t]) => `<button class="${id}" data-gx="${id}"><b>${t}</b></button>`).join('')}</div>${GSEC.map(([id, t]) => { const L = shelfGames(id); return L.length ? `<section class="gx-s ${id}" id="gx-${id}"><h3>${t}<small>${L.length}</small></h3><div class="gx-g">${L.map(tile).join('')}</div></section>` : ''; }).join('')}</div>`;
+    const D9 = !OFFAPP && typeof Daily !== 'undefined' ? Daily.state() : null, day = D9 ? `<button class="gx-day ${D9.done ? 'done' : ''}" data-act="dly"><i>?</i><span><b>Игрок дня</b><small>${D9.done ? `${D9.won ? 'Сегодня угадано' : 'Сегодня не вышло'}, новый завтра` : D9.begun ? 'Ты ещё не закончил' : 'Один футболист на всех, новый каждый день'}</small></span><em>${D9.done ? 'Итог' : 'Угадать'}</em></button>` : '';
+    return `<div class="gx">${day}<div class="gx-r">${GSEC.map(([id, t]) => `<button class="${id}" data-gx="${id}"><b>${t}</b></button>`).join('')}</div>${GSEC.map(([id, t]) => { const L = shelfGames(id); return L.length ? `<section class="gx-s ${id}" id="gx-${id}"><h3>${t}<small>${L.length}</small></h3><div class="gx-g">${L.map(tile).join('')}</div></section>` : ''; }).join('')}</div>`;
   }
   // «Клуб → Матчи»: дивизион крупно, ниже остальные футбольные режимы
   function match() {

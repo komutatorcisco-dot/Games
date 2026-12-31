@@ -9,6 +9,7 @@ const Daily = (() => {
   const REWARD = [0, 80, 60, 45, 35, 25, 15];
   const BLUR = [0, 26, 20, 15, 10, 6, 3];
   const LINE = { ГК: 0, ЦЗ: 1, ЛЗ: 1, ПЗ: 1, ЦОП: 2, ЦП: 2, ЦАП: 2, ЛВ: 3, ПВ: 3, ФРВ: 3 };
+  const money = (n) => Math.round(n * (typeof Eco !== 'undefined' && Eco.K ? Eco.K() : 1)).toLocaleString('ru-RU'); // столько и правда придёт или спишется
   const YEAR = new Date().getFullYear();
 
   // День считаем по Москве: новый игрок появляется в полночь по МСК у всех сразу
@@ -92,7 +93,7 @@ const Daily = (() => {
     const st = typeof FC_STATS !== 'undefined' && FC_STATS[p.name];
     if (!st) return ['Рост в игре', `${p.tier === 1 ? 'Звезда мирового уровня' : p.tier === 2 ? 'Игрок сборной и основы' : 'Крепкий игрок основы'}`];
     const s = st.slice(1, 7), k = s.indexOf(Math.max(...s));
-    return ['Рейтинг FC и сильная сторона', `${st[0]} · ${STAT[k]} ${s[k]}`];
+    return ['Рейтинг и сильная сторона', `${st[0]}, ${STAT[k]} ${s[k]}`];
   }
   // Подсказки от сложных к лёгким: сначала цифры, в конце — клуб и первая буква
   function clues(p) {
@@ -112,18 +113,33 @@ const Daily = (() => {
     syncDay();
     answer = playerOf(dayNum());
     Screens.show('dly');
-    render();
+    render(); loadTop(0);
   }
+
+  // Кто угадал сегодня: таблица дня с сервера (та же, что в «Рейтинге»). Пока не сыграл, видно только сколько угадали
+  let top9 = null;
+  function boardV() {
+    if (!top9 || !top9.total) return ''; const me = top9.me, L = top9.rows.slice(0, 5), out = me && !L.some((r) => r.me);
+    const row = (n, r) => `<div class="dly-r ${r.me ? 'me' : ''}"><i>${n}</i>${r.profile ? `<button data-profile="${esc(r.profile)}">${esc(r.nick)}</button>` : `<b>${esc(r.nick)}</b>`}<em>${r.score} ${plural(r.score, 'ход', 'хода', 'ходов')}</em></div>`;
+    return `<h3>Кто угадал сегодня<small>${top9.total}</small></h3>${L.map((r, i) => row(i + 1, r)).join('')}${out ? row(me.place, { me: 1, nick: Store.d.user.nick || 'Ты', score: me.score }) : ''}<button class="dly-all" data-dly-all>Вся таблица</button>`;
+  }
+  function loadTop(wait) {
+    if (typeof Board === 'undefined' || !Board.ready()) return; const day = dayKey();
+    later(() => Board.post('/top', { scope: 'day' }).then((r) => { if (!r || !r.ok || day !== dayKey()) return; top9 = r; const el = $('#dly-board'); if (el) el.innerHTML = boardV(); else if (!S().done) left9(); }).catch(() => { /* без таблицы тоже можно играть */ }), wait);
+  }
+  const left9 = () => { const s = S(); $('#dly-left').textContent = s.done || s.tries <= used() ? '' : `Догадок осталось: ${s.tries - used()}${top9 && top9.total ? `. Сегодня угадали: ${top9.total}` : ''}`; };
 
   function render() {
     const s = S(), p = answer;
     const lvl = s.done ? MAX : s.level;
-    $('#dly-sub').textContent = `#${dayNum()} · серия ${s.streak}`;
+    $('#dly-sub').textContent = s.streak ? `№${dayNum()}, серия ${s.streak}` : `№${dayNum()}`;
     $('#dly-photo').style.setProperty('--b', (s.done ? 0 : BLUR[lvl]) + 'px');
-    $('#dly-photo').innerHTML = `<img src="${faceSrc(FACES[p.name])}" alt="">`;
+    if ($('#dly-photo').dataset.p !== p.name) { $('#dly-photo').dataset.p = p.name; $('#dly-photo').innerHTML = `<img src="${faceSrc(FACES[p.name])}" alt="">`; } // одно и то же фото: только становится чётче, не моргает
+    $('#dly-name').innerHTML = s.done ? `<b>${esc(p.name)}</b><small>${p.flag} ${esc(p.club)}</small>` : '';
+    $('#dly').classList.toggle('done', !!s.done);
     $('#dly-clues').innerHTML = clues(p).map(([k, v], i) => (i < lvl
       ? `<div class="dly-clue open" style="--i:${i}"><span>${k}</span><b>${v}</b></div>`
-      : `<div class="dly-clue"><span>${k}</span><b>${Ui.get('lock')} Подсказка ${i + 1}</b></div>`)).join('');
+      : `<div class="dly-clue"><span>${k}</span><b>${Ui.get('lock')}</b></div>`)).join('');
     const tr = s.ev.filter((e) => e !== 'h'); // точки — только догадки, подсказки их не тратят
     $('#dly-tries').innerHTML = tr.map((e) => `<i class="ev-${e}"></i>`).join('') + '<i></i>'.repeat(Math.max(0, MAX - tr.length));
     $('#dly-guesses').innerHTML = s.guessed.map((id) => guessRow(PLAYERS[id])).join('');
@@ -131,7 +147,7 @@ const Daily = (() => {
     $('#dly-play').hidden = !playing;
     $('#dly-hint').disabled = s.level >= MAX;
     $('#dly-hint').textContent = s.level >= MAX ? 'Все подсказки открыты' : 'Открыть подсказку';
-    $('#dly-left').textContent = playing ? `Догадок осталось: ${s.tries - used()}` : '';
+    left9();
     $('#dly-result').hidden = playing;
     if (!playing) renderResult();
   }
@@ -151,18 +167,17 @@ const Daily = (() => {
     const box = $('#dly-result');
     if (s.done) {
       box.innerHTML = `
-        <div class="player-card"><img class="dly-face" src="${faceSrc(FACES[p.name])}" alt=""><div class="pname">${esc(p.name)}</div>
-          <div class="pmeta">${p.flag} ${esc(p.nat)} · ${esc(p.club)}</div></div>
-        <p class="dly-verdict">${s.won ? `Угадал с ${s.level}-й подсказки! +${REWARD[s.level]} монет` : 'Сегодня не вышло.'}</p>
+        <p class="dly-verdict">${s.won ? `Угадал с ${s.level}-й подсказки! +${money(REWARD[s.level])} монет` : 'Сегодня не вышло.'}</p>
         <div class="dly-share-row">${shareSquares()}</div>
         <button class="btn gold" data-act="dly-share">Поделиться результатом</button>
+        <div id="dly-board">${boardV()}</div>
         <p class="muted dly-next">Новый игрок через <b id="dly-timer"></b></p>`;
       tick();
     } else {
       // попытки кончились, но вторую попытку ещё можно купить
       box.innerHTML = `
         <p class="dly-verdict">Догадки закончились.</p>
-        <button class="btn gold" data-act="dly-retry">Вторая попытка · ${RETRY_COST} монет (+${RETRY_TRIES} догадки)</button>
+        <button class="btn gold" data-act="dly-retry">Ещё ${RETRY_TRIES} догадки за ${money(RETRY_COST)} монет</button>
         <button class="btn ghost" data-act="dly-giveup">Показать ответ</button>`;
     }
   }
@@ -240,7 +255,7 @@ const Daily = (() => {
       Sound.play('lose');
     }
     Store.save();
-    Board.submit(); // результат дня — в рейтинг «Игрок дня»
+    Board.submit(); loadTop(4500); // результат дня уходит в таблицу через пару секунд, потом её перечитываем
     safe('rewards', () => Rewards.onEnd(won, 'act:dly'));
     Track.end(won);
     render();
@@ -275,6 +290,7 @@ const Daily = (() => {
         .sort((x, y) => (norm(x.name).startsWith(q) ? 0 : 1) - (norm(y.name).startsWith(q) ? 0 : 1))
         .map((p) => ({ key: p.id, label: p.name, sub: `${p.flag} ${p.club}` })),
       (id) => guess(id));
+    $('#dly').addEventListener('click', (e) => { if (e.target.closest('[data-dly-all]')) { Sound.play('tap'); Board.open('day'); } });
   }
 
   // Карточка на главной
@@ -289,5 +305,8 @@ const Daily = (() => {
     $('#dly-card').classList.toggle('done', s.done);
   }
 
-  return { start, bind, hint, retry, share, hubCard, giveup: () => finish(false), dayKey, get answer() { return answer; } };
+  // для меню: сыграно ли сегодня и чем кончилось
+  const state = () => { syncDay(); const s = S(); return { done: s.done, won: s.won, level: s.level, begun: s.ev.length > 0, streak: s.lastWin === dayKey() || s.lastWin === dayKey(-1) ? s.streak : 0 }; };
+
+  return { start, bind, state, hint, retry, share, hubCard, giveup: () => finish(false), dayKey, get answer() { return answer; } };
 })();

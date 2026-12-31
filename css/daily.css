@@ -1,0 +1,25 @@
+/* «Игрок дня»: плитка в мини-играх и сам экран */
+.fcm .gx-day { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 12px 14px 12px 12px; border-radius: 18px; color: #fff; text-align: left; background: linear-gradient(100deg, #1c6b46, #124a56 70%, #17386e); box-shadow: 0 6px 16px rgba(0,0,0,.28); }
+.gx-day > i { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 14px; background: rgba(255,255,255,.13); font: 900 34px/1 "Inter Tight", sans-serif; }
+.gx-day b { display: block; font: 900 20px/1.1 "Inter Tight", sans-serif; } .gx-day small { display: block; margin-top: 4px; font: 600 14px/1.25 "Inter Tight", sans-serif; color: #cfe6e0; }
+.gx-day em { padding: 11px 14px; border-radius: 12px; background: #b7e34b; color: #10240c; font: 800 15px/1 "Inter Tight", sans-serif; }
+.gx-day.done { background: linear-gradient(100deg, #26375f, #1b2a50); } .gx-day.done em { background: rgba(255,255,255,.14); color: #fff; }
+body #dly { font-family: "Inter Tight", sans-serif; }
+body #dly:not([hidden]) { isolation: isolate; } #dly::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, #17305f, #0c1833 60%, #0a1328); }
+#dly .dly-top { gap: 12px; }
+#dly .dly-photo { width: 190px; height: 190px; border-radius: 26px; background: radial-gradient(90% 90% at 50% 20%, #4a6db4, #22386e); box-shadow: 0 12px 28px rgba(0,0,0,.35); }
+#dly .dly-photo img { object-position: 50% 0; transform: none; filter: blur(calc(var(--b, 20px) * 1.25)); }
+#dly .dly-name { text-align: center; } #dly .dly-name:empty { display: none; } #dly .dly-name b { display: block; font-size: 26px; font-weight: 800; line-height: 1.1; } #dly .dly-name small { display: block; margin-top: 5px; font-size: 16px; color: #b9c6e2; }
+#dly .dly-tries i { width: 34px; height: 8px; border-radius: 4px; }
+#dly .dly-clues, body.fcm-on #dly .dly-clues { gap: 0 !important; margin: 14px 0 12px; padding: 2px 14px; border-radius: 18px; background: rgba(255,255,255,.06); }
+#dly .dly-clue, body.fcm-on #dly .dly-clue, body.fcm-on #dly .dly-clue.open { min-height: 42px !important; padding: 8px 0 !important; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 15px; }
+#dly .dly-clue:last-child { border-bottom: 0 !important; } #dly .dly-clue span { color: #a9b8d8; } #dly .dly-clue:not(.open) { opacity: .6; } #dly .dly-clue b { font-weight: 700; } #dly .dly-clue b span { color: #fff; }
+#dly .dly-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } #dly .dly-actions .btn { width: 100%; max-width: none; min-height: 50px; font-size: 16px; } #dly .dly-actions small { font-size: 14px; text-align: center; color: #a9b8d8; }
+#dly .dly-g { padding: 10px 12px; background: rgba(255,255,255,.06); font-size: 15px; } #dly .dly-g span { font-size: 14px; }
+#dly .dly-verdict { font-size: 18px; } #dly.done .dly-tries { display: none; }
+#dly-board { text-align: left; } #dly-board:empty { display: none; } #dly-board h3 { display: flex; gap: 8px; align-items: baseline; margin: 8px 0 6px; font-size: 19px; font-weight: 800; } #dly-board h3 small { font-size: 15px; color: #a9b8d8; }
+.dly-r { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; min-height: 44px; padding: 0 12px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 16px; } .dly-r i { font-style: normal; color: #a9b8d8; } .dly-r b, .dly-r button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: none; color: #fff; font: 700 16px "Inter Tight", sans-serif; text-align: left; min-height: 44px; } .dly-r b { line-height: 44px; } .dly-r em { font-style: normal; color: #cbd6ee; }
+.dly-r.me { border-radius: 12px; border-color: transparent; background: rgba(183,227,75,.16); }
+.dly-all { width: 100%; min-height: 46px; margin-top: 8px; border: 0; border-radius: 14px; background: rgba(255,255,255,.1); color: #fff; font: 700 15px "Inter Tight", sans-serif; }
+#dly.done .dly-clues, #dly.done .dly-guesses { display: none; } #dly.done .dly-result { margin-top: 6px; }
+html body.fcm-on #dly:not([hidden]) > .topbar { z-index: 6; background: #17305f !important; box-shadow: 0 0 0 40px #17305f; clip-path: inset(-40px -40px 0 -40px); }
