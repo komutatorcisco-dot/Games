@@ -812,7 +812,13 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   const wageFree = (s) => Math.round((wageCap(s) - bill(s) - billIn(s)) * 10) / 10;
   // правление добавляет к зарплатам раз в окно, если доверяет тренеру
   // до какого сезона контракт у игрока другого клуба: свой у каждого, кончился — клуб продлил на три года
-  function ctrOf(s, k) { const c = clubOf(s, k); if (!c) return 0; let e = 1 + Math.floor(rnd(s.seed, c, k, 'ctr') * 4); while (e < s.season) e += 3; return e; }
+  // Подписывают надолго: молодых на пять сезонов, основу на четыре-пять, после тридцати меньше. Продлевают обычно за год до конца, поэтому последний сезон — редкость
+  let sgK9 = '', sgM9 = new Map(); const signY = (s, k, c) => { const id = [s.seed, s.season, (s.th || []).length, ((s.wt || {})[s.season] || '').length].join('.'); if (id !== sgK9) { sgK9 = id; sgM9 = new Map(); thOf(s).forEach((x) => { if (!sgM9.has(x[0])) sgM9.set(x[0], [x[3], x[5]]); }); } const x = sgM9.get(k); return x && x[0] === c ? x[1] : 0; };
+  function ctrOf(s, k) {
+    const c = clubOf(s, k), p = W.P.get(k); if (!c) return 0; const u = (...x) => rnd(s.seed, c, k, 'ctr', ...x), age = (n) => (p ? ageOf(s, p) - s.season + n : 26), len = (n) => { const a = age(n); return a < 24 ? (u('л', n) < 0.75 ? 4 : 3) : a < 29 ? (u('л', n) < 0.55 ? 4 : 3) : a < 32 ? (u('л', n) < 0.6 ? 3 : 2) : a < 34 ? 2 : 1; };
+    const t0 = p && p.c !== c ? signY(s, k, c) : 0, a1 = age(1); let e = t0 ? t0 + len(t0) : p && p.sn ? p.sn + 4 : 1 + (a1 < 24 ? 2 + Math.floor(u() * 3) : a1 < 30 ? Math.floor(Math.pow(u(), 0.6) * 5) : Math.floor(u() * 3));
+    for (let g = 0; g < 40; g++) { const t = age(e) < 34 && u('р', e) < 0.85 ? e - 1 : e + 1; if (s.season < t) break; e = t + len(t); if (e < t + 1) e = t + 1; } return Math.max(e, s.season);
+  }
   const wageAsk = (s) => (s.wq === wid(s) ? 'wait' : s.tru < 45 ? 'tru' : ''); function wageMore(s) { if (wageAsk(s)) return null; s.wq = wid(s); const ok = s.tru >= 60 || rnd(s.seed, wid(s), 'wq') < 0.55; if (ok) { s.wa = (s.wa || 0) + Math.max(1, n1(wageCap(s) * 0.08)); s.tru = cl(s.tru - 4, 1, 100); } return ok ? 1 : 0; }
   // чего просит чужой игрок: сильный для нашего клуба хочет почти рыночную зарплату и никогда не меньше нынешней
   // Имя громче клуба — доплата snubK: в маленький клуб звезда поедет только за огромные деньги
@@ -1400,10 +1406,10 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
   const vet = (r, a) => (a < 29 ? 0 : base(r, 28) * ([0.5, 0.41, 0.31, 0.21, 0.13, 0.08, 0.05][a - 29] || 0.03));
   // форма игрока другого клуба: средняя оценка за последние матчи, меняется раз в три тура; голы в нашей лиге и рост рейтинга её поднимают
   const form9 = (s, p) => cl(6.8 + (rnd(s.seed, s.season, Math.floor(s.step / 3), 'frm', p.k) - 0.5) * 1.5 + trend(s, p) * 0.12 + ((s.ls || {})[p.k] || 0) / (s.step + 2) * 0.8, 5.9, 8.8);
-  const CTK = [0.72, 0.95, 1.12, 1.25]; // сколько сезонов контракта осталось сверх текущего
+  const CTK = [0.72, 0.86, 0.94, 1, 1.04]; // сколько сезонов контракта осталось сверх текущего
   // из чего складывается цена: [ключ, множитель, значение]. Рейтинг и рыночная цена уже в основе, здесь — за что клуб просит больше или меньше
   function whyK(s, p, c) {
-    const a = ageOf(s, p), v = nowR(s, p), top = tops(s, c), kid = a <= 23 && potO(p) >= W.C.get(c).s0 + 5 && !gemLow(s, p), n = cl(ctrOf(s, p.k) - s.season, 0, 3), f = form9(s, p), at = p.r >= (top[2] || 0) ? 0 : p.r >= (top[10] || 0) ? 1 : p.r >= (top[15] || 0) ? 2 : 3;
+    const a = ageOf(s, p), v = nowR(s, p), top = tops(s, c), kid = a <= 23 && potO(p) >= W.C.get(c).s0 + 5 && !gemLow(s, p), n = cl(ctrOf(s, p.k) - s.season, 0, 4), f = form9(s, p), at = p.r >= (top[2] || 0) ? 0 : p.r >= (top[10] || 0) ? 1 : p.r >= (top[15] || 0) ? 2 : 3;
     return [['c', CTK[n], n], ['a', a <= 19 ? 1.3 : a <= 21 ? 1.22 : a <= 23 ? 1.12 : a <= 26 ? 1.05 : a <= 29 ? 1 : 0.95, a], ['f', cl(1 + (f - 6.8) * 0.22, 0.84, 1.35), Math.round(f * 10) / 10], ['r', v >= 88 ? 1.2 : v >= 84 ? 1.06 : 1, v], ['l', clubK(c), c], ['z', posK(p), p.p], ['i', kid ? 1.35 : [1.3, 1.15, 1, 0.9][at], kid && at ? 4 : at]];
   }
   function ask(s, k) { const p = W.P.get(k), c = clubOf(s, k), v = valW(s, p), a = ageOf(s, p), r0 = nowR(s, p), bz = buzz(s, p, potS(s, p)), K = posK(p) * clubK(c), hope = a <= 23 && bz > r0 + 3 ? base(r0, a, bz) * 0.7 * K : 0; /* за талант просят и за будущее */ const vt = vet(r0, a) * K; if (!c) return nice(Math.max(v, vt) * 0.8 + 5); const big0 = Math.max(v, hope, vt) * 1.22 * cl(whyK(s, p, c).reduce((q, x) => (x[0] === 'l' || x[0] === 'z' ? q : q * x[1]), 1), 0.85, 2.1) * sgK(s, k), kid9 = a < 24 && r0 < 76 ? cl(0.5 + (r0 - 70) * 0.06, 0.5, 0.86) : 0, big = kid9 && big0 > 2.5e4 ? 2.5e4 * Math.pow(big0 / 2.5e4, kid9) : big0; /* ещё не заиграл: за одни надежды сотню не просят */ /* клуб и линия уже в рыночной цене; выше сотни растёт медленнее, но звезду дешевле рынка не отдадут, а полузащитника и нападающего мирового класса — дешевле 200 */ return nice(capL(c, big > 1e5 ? Math.max(1e5 * Math.pow(big / 1e5, 0.75), v * 1.15, r0 > 87 && a < 29 && (p.p === 'MF' || p.p === 'FW') ? 2e5 : 0) : big, 9.5e4) * (1 - sk(s, 'ne') * 0.03 - bLv(s, 'sc') * 0.015)); }
@@ -1751,10 +1757,11 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
     const A = s.sg.filter((x) => !x.e); if (A.length > 3 || Object.keys(s.mv).length > MVN + 50) return 0; const L = [], my = lgOf(s), went = new Set((typeof s.mm === 'string' ? s.mm : '').match(/.{3}/g) || []);
     W.P.forEach((p) => { if (p.ln || p.p === 'GK' || (p.pt || 99) < 80) return; const a = ageOf(s, p); if (a > 23 || a < 17) return; const v = nowR(s, p); if (v < 68) return; const pt = potS(s, p); if (pt < 80) return; const c = clubOf(s, p.k); if (!c || c === s.club || held(s, p.k) || went.has(m3(p.k)) || rest9(s).some((q) => q.has(m3(p.k))) || s.sg.some((x) => x.k === p.k || (x.c === c && (!x.e || x.e === 's'))) /* у одного клуба — одна большая история за раз */ || !W.C.has(c) || W.C.get(c).s0 > 79) return; L.push([(pt - 77) * 0.6 + boo(s, p.k) * 1.5 + ((p.na || p.nt) === 'Бразилия' ? 2 : 0) + (W.C.get(c).lg === my ? 4 : 0) + r() * 9, p, c, v, pt]); });
     const x = L.sort((a, b) => b[0] - a[0])[0]; if (!x) return 0; const [, p, c, v, pt] = x, S0 = W.C.get(c).s0, $ = sgA(s, p.k), B = W.A.filter((b) => b !== s.club && b !== c && !noGo(s, p, c, b) && W.C.get(b).s0 >= Math.max(S0 + 4, v) && W.C.get(b).s0 <= pt + 4 && purse(s, b) >= $ * 0.8); if (!B.length) return 0; // берут на вырост: сейчас он слабее их основы
-    const b = B[Math.floor(r() * B.length)], q = { k: p.k, c, b, $: 0, a: nice($ * (0.9 + r() * 0.2)), n: 0, y: s.season }; s.sg.unshift(q); sgSay(s, q, `${b} следит за игроком: ${p.t} (${c}). Сейчас ${v}, может вырасти до ${pt}.`); return 1;
+    const b = B[Math.floor(r() * B.length)], q = { k: p.k, c, b, $: 0, a: nice(sgX(s, p.k, b) > 1.5 ? Math.max($, sgT(s, p.k, b) * 1.05) : $ * (0.9 + r() * 0.2)), n: 0, y: s.season }; s.sg.unshift(q); sgSay(s, q, `${b} следит за игроком: ${p.t} (${c}). Сейчас ${v}, может вырасти до ${pt}.`); return 1;
   }
-  // клубы между собой не переплачивают втрое: потолок — полторы рыночные цены
-  const sgA = (s, k) => Math.min(ask(s, k), valW(s, W.P.get(k)) * 1.35), sgT = (s, k) => valW(s, W.P.get(k)) * 1.5;
+  // Топ-клуб за большой талант (потолок 86+) иногда переплачивает: в каждой второй такой истории вдвое, изредка втрое и больше. За остальных — не дороже полутора рыночных цен
+  const sgX = (s, k, b) => { const u = rnd(s.seed, s.season, 'переплата', k); return W.C.get(b).s0 < 81 || potS(s, W.P.get(k)) < 86 ? 1.5 : u < 0.45 ? 1.5 : u < 0.8 ? 2.2 : u < 0.95 ? 3 : 3.6; };
+  const sgA = (s, k) => Math.min(ask(s, k), valW(s, W.P.get(k)) * 1.35), sgT = (s, k, b) => capL(clubOf(s, k), valW(s, W.P.get(k)) * sgX(s, k, b), 9.5e4);
   const sgSay = (s, x, t) => { const p = W.P.get(x.k); if (!(W.C.get(x.c) && W.C.get(x.c).lg === lgOf(s)) && nowR(s, p) < 78 && !(s.fav || []).includes(x.k)) return; const d = [x.k, x.c, x.b, x.$ || x.a]; if (s.d) note(s, s.d, 'market', t, 0, d); else say(s, 'market', t, 0, d); };
   function sgMove(s, p, from, to, $) { delete s.mv[p.k]; if (p.c !== to) s.mv[p.k] = to; s.mm = (typeof s.mm === 'string' ? s.mm : '') + m3(p.k); (s.tf = s.tf || []).unshift([p.k, from, to, $, s.season]); s.tf.length = Math.min(s.tf.length, 12); log9(s, p, from, to, $, 'b'); paid(s, to, $); if (s.sp[from]) s.sp[from] = Math.max(0, Math.round(s.sp[from] - $)); }
   function sagaRep(s, x, r) { // продали звезду — ищут нового, помоложе и подешевле
@@ -1765,7 +1772,7 @@ const BK = { 4: 'ЛЗ ЦЗ ЦЗ ПЗ', 3: 'ЦЗ ЦЗ ЦЗ', 5: 'ЛЗ ЦЗ ЦЗ �
     if (s.nat) return 0; s.sg = (s.sg || []).filter((x) => x && W.P.has(x.k) && (x.e ? x.y === s.season : clubOf(s, x.k) === x.c && x.b !== s.club && x.c !== s.club)); const op = open(s); let ch = 0;
     s.sg.forEach((x) => {
       if (!op) { if (x.n && !x.e) x.o = 1; return; } if (x.rp) { if (r() < 0.6) { sagaRep(s, x, r); ch = 1; } return; } if (x.e || r() < 0.2) return; ch = 1; if (x.y !== s.season) { x.y = s.season; delete x.h; }
-      const p = W.P.get(x.k), nm = sn(p.t), cap = Math.min(purse(s, x.b), nice(sgT(s, x.k))); x.a = Math.min(x.a, nice(sgT(s, x.k))); if (x.o) { delete x.o; x.a = nice(Math.min(x.a * 1.05, sgA(s, x.k) * 1.1)); } x.n++;
+      const p = W.P.get(x.k), nm = sn(p.t), cap = Math.min(purse(s, x.b), nice(sgT(s, x.k, x.b))); x.a = Math.min(x.a, nice(sgT(s, x.k, x.b) * 1.05)); if (x.o) { delete x.o; x.a = nice(Math.min(x.a * 1.05, Math.max(sgA(s, x.k) * 1.1, sgX(s, x.k, x.b) > 1.5 ? sgT(s, x.k, x.b) : 0))); } x.n++;
       if (!x.$) { x.$ = nice(Math.min(cap, x.a * (0.55 + r() * 0.18))); return sgSay(s, x, `${x.b} предложил ${mon(x.$)}, ${x.c} отказал: ${nm} стоит ${mon(x.a)}.`); }
       if (!x.w && r() < 0.45 && W.C.get(x.b).s0 >= W.C.get(x.c).s0 + 5) { x.w = 1; x.a = nice(x.a * 0.92); return sgSay(s, x, `${nm} хочет в клуб ${x.b} и просит ${x.c} отпустить его.`); }
       if (x.w && !x.h) { // удержать можно только большой зарплатой и большим футболом, и то не всегда
