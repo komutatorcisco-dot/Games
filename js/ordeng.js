@@ -5,7 +5,7 @@
 // приказов по минутам, поэтому у обоих телефонов матч один и тот же.
 'use strict';
 const Ord = (() => {
-  const V = 2, DECK = 8, MAX = 30, MIN = 90, GOLD = 105, LATE = 75; // энергия в третях: 30 — это десять делений
+  const V = 3, DECK = 8, MAX = 30, MIN = 90, GOLD = 105, LATE = 75, FAST = 12, WIN1 = 30; // энергия в третях: 30 — это десять делений
   const COL = ['Давление', 'Скорость', 'Контроль'], BEATS = [2, 0, 1]; // кого сбивает цвет
   // c — цвет, e — цена, d — сколько минут действует, p — опасность за минуту, x — особенность, t — что делает, r — кто на карточке
   const L = [
@@ -28,11 +28,11 @@ const Ord = (() => {
   function create(A, B, seed) {
     const M = M11.create(A, B, seed), r = M11.R9(M, 31); M.duel = []; M.rec = { tac: [], ord: [], pk: [] };
     const hand = [A, B].map((t) => { const d = deck(t.dk); for (let i = DECK - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; });
-    M.O = { e: [15, 15], bar: [20, 20], h: hand.map((d) => d.slice(0, 4)), q: hand.map((d) => d.slice(4)), a: [null, null], n: [0, 0], cut: [0, 0], gold: false }; return M;
+    M.O = { e: [15, 15], bar: [30, 30], h: hand.map((d) => d.slice(0, 4)), q: hand.map((d) => d.slice(4)), a: [null, null], n: [0, 0], cut: [0, 0], gold: false, pre: true }; return M;
   }
   const can = (M, s, id) => M.O.h[s].includes(id) && M.O.e[s] >= L[id].e * 3;
   const hand = (M, s) => M.O.h[s], energy = (M, s) => M.O.e[s] / 3;
-  const rate = (M) => (M.min >= LATE ? 2 : 1);
+  const rate = (M) => (M.min >= LATE || M.min <= FAST ? 2 : 1);
   // момент: шанс одинаков для всех, меняют его только приказы
   function moment(M, s) {
     const O = M.O, r = M11.R9(M, 700 + M.dn), q = M11.make(M, [M.min, s, r() < 0.1 ? 'pen' : 'atk']), a = O.a[s] && L[O.a[s].id].x, b = O.a[1 - s] && L[O.a[1 - s].id].x, k = (a === 'star' ? 0.18 : a === 'aim' ? 0.1 : 0) - (b === 'bus' ? 0.15 : 0);
@@ -40,9 +40,15 @@ const Ord = (() => {
     O.bar[s] = Math.max(0, O.bar[s] - FULL); M.q = q;
   }
   function end(M) { const O = M.O; if (M.q) return; if (O.gold) { if (M.sc[0] !== M.sc[1] || M.min >= GOLD) M.over = true; } else if (M.min >= MIN) { if (M.sc[0] === M.sc[1]) O.gold = true; else M.over = true; } }
+  // старт: оба тайно и бесплатно выбирают первый приказ; выигравший цвет сразу набирает опасность. Кто не выбрал, играет первой карточкой
+  function first(M, c) {
+    const O = M.O, out = []; O.pre = false; c = [0, 1].map((s) => (O.h[s].includes(c[s]) ? c[s] : O.h[s][0])); M.rec.f = c.slice();
+    for (const s of [0, 1]) { const id = c[s]; O.h[s][O.h[s].indexOf(id)] = O.q[s].shift(); O.q[s].push(id); O.a[s] = { id, t: L[id].d }; O.n[s]++; out.push({ k: 'play', s, id }); }
+    for (const s of [0, 1]) if (beats(c[s], c[1 - s])) { O.a[1 - s] = null; O.cut[s]++; O.bar[s] += WIN1; out.push({ k: 'cut', s, id: c[s], by: c[1 - s] }); break; } return out;
+  }
   // минута матча. c — что приказали стороны (номер или −1). Вернёт, что произошло: play, cut (кто кого сбил)
   function step(M, c) {
-    if (M.over || M.q) return []; const O = M.O, out = []; c = [0, 1].map((s) => (c[s] !== undefined && c[s] !== null && c[s] >= 0 && L[c[s] | 0] && can(M, s, c[s] | 0) ? c[s] | 0 : -1)); M.min++; M.rec.ord.push((c[0] + 1) * 13 + c[1] + 1);
+    if (M.over || M.q) return []; if (M.O.pre) return first(M, c); const O = M.O, out = []; c = [0, 1].map((s) => (c[s] !== undefined && c[s] !== null && c[s] >= 0 && L[c[s] | 0] && can(M, s, c[s] | 0) ? c[s] | 0 : -1)); M.min++; M.rec.ord.push((c[0] + 1) * 13 + c[1] + 1);
     for (const s of [0, 1]) { const id = c[s]; if (id < 0) continue; const o = L[id]; O.e[s] -= o.e * 3; O.h[s][O.h[s].indexOf(id)] = O.q[s].shift(); O.q[s].push(id); O.a[s] = { id, t: o.d }; O.n[s]++; out.push({ k: 'play', s, id }); }
     for (const s of [0, 1]) { const id = c[s]; if (id < 0) continue; const x = L[id].x; if (x === 'steal') { O.e[1 - s] = Math.max(0, O.e[1 - s] - 3); O.e[s] = Math.min(MAX, O.e[s] + 3); } else if (x === 'slow') O.bar[1 - s] = Math.max(0, O.bar[1 - s] - 14); }
     // сбивает тот, кто приказал сейчас; одновременно — по цвету
@@ -60,6 +66,6 @@ const Ord = (() => {
     if (me && me.t > 1) return -1; const e = energy(M, s), ok = lv ? can9.filter((id) => !op || !beats(op.id, id)) : can9; if (!ok.length) return -1;
     if (e < [5, 5.5, 7][lv] && r() > [0.25, 0.12, 0.04][lv]) return -1; return lv > 1 ? ok.sort((a, b) => val(b) / L[b].e - val(a) / L[a].e)[Math.floor(r() * Math.min(2, ok.length))] : ok[Math.floor(r() * ok.length)];
   }
-  return { V, L, COL, BEATS, DECK, MIN, GOLD, LATE, FULL, BASE, deck, beats, create, can, hand, energy, step, resolve, bot };
+  return { V, L, COL, BEATS, DECK, MIN, GOLD, LATE, FAST, FULL, BASE, deck, beats, create, can, hand, energy, step, resolve, bot };
 })();
 if (typeof module !== 'undefined') module.exports = Ord;

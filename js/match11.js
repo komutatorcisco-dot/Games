@@ -37,7 +37,7 @@ const Match11 = (() => {
     V = { o, M, T, me: o.me | 0, link: o.link || null, solo: false, nm: T.map((t) => nums(t.form)), or: T.map((t) => order(t.form)), tac: 2, op: 2, sp: online0(o) ? 1 : [1, 2, 4].includes(Store.d.m11sp) ? Store.d.m11sp : 1, queue: [], opk: {}, my: {}, feed: [], q: null, say: [], half: false, hf: M.min >= 45 ? 1 : 0, over: M.over, S: null, t: 0, go: !o.link };
     const lt = M.rec.tac[M.rec.tac.length - 1]; if (lt !== undefined) { const p = [Math.floor(lt / 5), lt % 5]; V.tac = p[V.me]; V.op = p[1 - V.me]; }
     if (o.ord) { V.ord = 1; V.pend = []; V.opQ = []; V.tick = 0; V.lv = { easy: 0, normal: 1, hard: 2 }[o.level] === undefined || o.link ? 1 : { easy: 0, normal: 1, hard: 2 }[o.level]; V.fc = Orders.faces(T[V.me].xi, M.T[V.me].pos).map((i) => photo(T[V.me].xi[i])); V.slot = {}; V.fo = Orders.faces(T[1 - V.me].xi, M.T[1 - V.me].pos).map((i) => photo(T[1 - V.me].xi[i])); } V.shown = [M.sc[V.me], M.sc[1 - V.me]]; V.sh = [M.ch[V.me], M.ch[1 - V.me]]; V.kits = kits(); M.ev.slice(-3).forEach((e) => V.feed.unshift(told(e).slice(0, 2)));
-    root = document.createElement('div'); root.className = 'ck m11 livem'; root.innerHTML = `<div class="ck-m"><div class="ck-lv"><header></header><div class="ck-pitch"><canvas></canvas><h2>ГОЛ!</h2><div class="gl"></div><div class="pg"></div>${o.ord ? `<div class="od-v s0"></div><div class="od-v s1"></div><div class="od-n"></div>${o.coach ? '<div class="od-tip"></div>' : ''}` : ''}</div><div class="ck-feed"></div><div class="ck-cmd"></div></div></div>`;
+    root = document.createElement('div'); root.className = 'ck m11 livem'; root.innerHTML = `<div class="ck-m"><div class="ck-lv"><header></header><div class="ck-pitch"><canvas></canvas><h2>ГОЛ!</h2><div class="gl"></div><div class="pg"></div>${o.ord ? `<div class="od-v s0"></div><div class="od-v s1"></div><div class="od-1"></div><div class="od-n"></div>${o.coach ? '<div class="od-tip"></div>' : ''}` : ''}</div><div class="ck-feed"></div><div class="ck-cmd"></div></div></div>`;
     document.body.appendChild(root); document.body.classList.add('m11-on'); root.addEventListener('click', click);
     const avg = M.T.map((t) => t.rating), K = V;
     V.pitch = CareerPitch(root.querySelector('canvas'), { both: 1, form: () => T[K.me].form, foe: () => T[1 - K.me].form, kits: V.kits, num: (sd, i) => K.nm[sd ? 1 - K.me : K.me][K.or[sd ? 1 - K.me : K.me][i]], name: (sd, i) => { const s = sd ? 1 - K.me : K.me; return nm(s, K.or[s][i]); }, photo: (sd, i) => { const s = sd ? 1 - K.me : K.me, p = T[s].xi[K.or[s][i]]; if (p.u === undefined) p.u = photo(p); return p.u; }, rest: () => K.half,
@@ -57,23 +57,23 @@ const Match11 = (() => {
   // ---------- онлайн: хозяин ведёт часы и шлёт минуты с тактиками, в дуэли каждый шлёт свой выбор ----------
   function wire() {
     const K = V, L = K.link;
-    L.onMsg = (m) => { if (V !== K || !m) return; K.seen = Date.now(); const t3 = (x) => cl(x | 0, 0, 4);
+    L.onMsg = (m) => { if (V === K && m && K.ord && (m.t === 'go' || m.t === 'f1' || (m.t === 'st' && m.f))) { K.seen = Date.now(); if (m.t === 'go') { if (!host()) start(); return; } if (m.t === 'f1') { K.opF = host() ? cl(m.v | 0, 0, 11) : 99; } else if (!host()) { K.f9 = [cl(m.f[0] | 0, -1, 11), cl(m.f[1] | 0, -1, 11)]; start(); } firstUi(); first8(); return; } if (V !== K || !m) return; K.seen = Date.now(); const t3 = (x) => cl(x | 0, 0, 4);
       if (m.t === 'ready') { if (host()) start(); } else if (m.t === 'st' && !host()) { K.queue.push(K.ord ? [cl(m.h | 0, -1, 11), cl(m.g | 0, -1, 11)] : [t3(m.h), t3(m.g)]); start(); } else if (m.t === 'ord' && K.ord && host()) { if (K.opQ.length < 4) K.opQ.push(cl(m.v | 0, 0, 11)); } else if (m.t === 'tac' && host()) K.op = t3(m.v);
       else if (m.t === 'pick') { K.opk[String(m.n).slice(0, 5)] = cl(m.v | 0, 0, 2); settle(); } else if (m.t === 'em') said(1, m.n); else if (m.t === 're') { K.re1 = 1; draw(); again(); } else if (m.t === 'bye') gone('Соперник сдался — доигрываем с компьютером'); };
     L.onClose = () => { if (V === K) gone('Соперник отключился — доигрываем с компьютером'); };
     if (host()) K.rt = setTimeout(start, 9000); else { L.send({ t: 'ready' }); K.rt = setInterval(() => { if (V === K && !K.go) L.send({ t: 'ready' }); else clearInterval(K.rt); }, 3000); }
   }
-  function start() { if (V.go) return; V.go = true; Sound.play('whistle'); draw(); loop(); }
+  function start() { if (V.go) return; V.go = true; if (V.ord && online() && host()) V.link.send({ t: 'go' }); Sound.play('whistle'); draw(); loop(); }
   // фраза над именем того, кто сказал: сам — не чаще раза в 3 секунды
   function said(s, n) { n |= 0; if (s && n >= 20 && Store.d.noEm) return false; const t = n >= 20 ? (Emotes.ok(n - 20) ? Emotes.html(n - 20, 'go') : '') : SAY[n], now = Date.now(); if (!t || (V.say[s] && now - V.say[s].at < (s ? 1200 : 3000))) return false; const K = V, x = V.say[s] = { t, at: now, em: n >= 20 }; if (s) Sound.play('tap'); draw(); setTimeout(() => { if (V === K && K.say[s] === x) { K.say[s] = null; draw(); } }, 3000); return true; }
   // реванш: нажали оба — новый матч по той же связи, номер матча оба считают одинаково
   function again() { const K = V; if (!K || !K.over || !K.re0 || !K.re1 || K.solo || !K.o.rematch) return; const sc = [K.M.sc[K.me], K.M.sc[1 - K.me]], L = K.link, seed = (Math.imul(K.o.seed, 1664525) + 1013904223) >>> 0; K.link = null; L.onMsg = null; L.onClose = null; close(); K.o.rematch({ score: sc, seed, link: L }); }
-  function gone(text) { if (V.solo) return; if (V.over && !V.S) { V.solo = true; if (V.re0) toast('Соперник вышел'); return draw(); } V.solo = true; V.go = true; if (V.ord) V.opQ = []; toast(text); V.o.level = V.o.level || 'normal'; if (V.q && V.my[V.q.key] !== undefined && V.opk[V.q.key] === undefined) V.opk[V.q.key] = botPick(); settle(); draw(); loop(); }
+  function gone(text) { if (V.solo) return; if (V.over && !V.S) { V.solo = true; if (V.re0) toast('Соперник вышел'); return draw(); } V.solo = true; V.go = true; if (V.ord) { V.opQ = []; if (V.M.O.pre && !(V.opF < 12)) V.opF = Ord.hand(V.M, 1 - V.me)[Math.floor(Math.random() * 4)]; first8(); } toast(text); V.o.level = V.o.level || 'normal'; if (V.q && V.my[V.q.key] !== undefined && V.opk[V.q.key] === undefined) V.opk[V.q.key] = botPick(); settle(); draw(); loop(); }
 
   // ---------- ход матча ----------
   function loop() {
     if (!V) return; clearTimeout(V.t); if (!V.go || V.half || V.over || V.q || V.busy || (V.ask && !online())) return; if (document.hidden && !online()) { V.t = setTimeout(loop, 400); return; }
-    const M = V.M, late = online() && !host() && V.queue.length > (V.ord ? 4 : 14); if (!late && !(V.ord && document.hidden) && !V.pitch.ready && (V.w = (V.w | 0) + 1) < 150) { V.t = setTimeout(loop, 100); return; } V.w = 0;
+    const M = V.M, late = online() && !host() && V.queue.length > (V.ord ? 4 : 14); if (V.ord && M.O.pre) { first9(); return; } if (!late && !(V.ord && document.hidden) && !V.pitch.ready && (V.w = (V.w | 0) + 1) < 150) { V.t = setTimeout(loop, 100); return; } V.w = 0;
     if (M.q) { duel(); return; }
     let T; if (online() && !host()) { if (!V.queue.length) { V.t = setTimeout(loop, 120); return; } T = V.queue.shift(); if (!V.ord) V.op = T[0]; } else {
       if (V.queue.length && !host()) T = V.queue.shift(); else if (V.ord) { const a = mineOrd(), b = online() ? foeOrd() : Ord.bot(M, 1 - V.me, V.lv); T = V.me ? [b, a] : [a, b]; if (online()) V.link.send({ t: 'st', h: T[0], g: T[1] }, T[0] < 0 && T[1] < 0); } else { if (!online()) V.op = XD.botTactic(LVL[V.o.level] ? V.o.level : 'normal', { min: M.min, score: M.sc }, 1 - V.me, V.op); T = V.me ? [V.op, V.tac] : [V.tac, V.op]; if (online()) V.link.send({ t: 'st', h: T[0], g: T[1] }, true); } }
@@ -142,8 +142,23 @@ const Match11 = (() => {
   function mineOrd() { const x = V.pend[0]; if (!x || x.at > V.tick) return -1; V.pend.shift(); return Ord.can(V.M, V.me, x.id) ? x.id : -1; }
   function foeOrd() { const s = 1 - V.me; while (V.opQ.length && !Ord.hand(V.M, s).includes(V.opQ[0])) V.opQ.shift(); return V.opQ.length && Ord.can(V.M, s, V.opQ[0]) ? V.opQ.shift() : -1; }
   function playOrd(id, b) {
+    if (V.ord && V.M.O.pre) return pick1(id);
     if (!V.ord || V.over || V.q || V.half || !V.go || !Ord.hand(V.M, V.me).includes(id) || V.pend.some((x) => x.id === id)) return; if (free() < Ord.L[id].e) { haptic('bad'); b.classList.remove('sk'); void b.offsetWidth; b.classList.add('sk'); return; }
     const R9 = b.getBoundingClientRect(); V.slot[id] = { left: R9.left, top: R9.top }; V.pend.push({ id, at: V.tick + (online() && host() ? 3 : 0), t: Date.now() }); haptic('pop'); if (online() && !host()) V.link.send({ t: 'ord', v: id }); ordUi();
+  }
+  // ---------- первый приказ: оба выбирают тайно, потом карточки вскрываются ----------
+  function first9() {
+    if (V.f1) return; const K = V, T1 = 7000; V.f1 = { at: Date.now() }; Sound.play('whistle'); haptic('ok'); if (!online()) setTimeout(() => { if (V === K && K.M.O.pre) { K.opF = Ord.hand(K.M, 1 - K.me)[Math.floor(Math.random() * 4)]; firstUi(); first8(); } }, 900 + Math.random() * 1400);
+    if (!K.o.coach) setTimeout(() => { if (V === K && K.M.O.pre && K.f1.me === undefined) pick1(Ord.hand(K.M, K.me)[Math.floor(Math.random() * 4)]); }, T1); if (online() && host()) setTimeout(() => { if (V === K && K.M.O.pre && K.opF === undefined) { K.opF = -1; first8(); } }, T1 + 9000); firstUi(); ordUi(); first8();
+  }
+  function pick1(id) { if (!V.f1 || V.f1.me !== undefined || !Ord.hand(V.M, V.me).includes(id)) return; V.f1.me = id; Sound.play('tap'); haptic('pop'); if (online()) V.link.send({ t: 'f1', v: host() ? 99 : id }); firstUi(); ordUi(); first8(); }
+  function firstUi() {
+    const n = root && root.querySelector('.od-1'); if (!n || !V.f1) return; if (!V.M.O.pre) { n.className = 'od-1'; return; } const f = V.f1, k = `${f.me}:${V.opF === undefined ? 0 : 1}`; if (n.dataset.k === k) return; n.dataset.k = k;
+    n.innerHTML = `<h3>Первый приказ</h3><p>${f.me === undefined ? 'Выбери тайно, он бесплатный' : V.opF === undefined ? 'Соперник выбирает…' : 'Вскрываемся!'}</p><div>${f.me === undefined ? '<span class="bk me">?</span>' : oCard(0, f.me)}<em>VS</em><span class="bk ${V.opF === undefined ? '' : 'rd'}">?</span></div>${f.me === undefined && !V.o.coach ? '<i class="tm"></i>' : ''}`; n.className = 'od-1 on';
+  }
+  function first8() {
+    const K = V; if (!K || !K.f1 || !K.M.O.pre || K.f1.go) return; let c; if (online() && !host()) { if (!K.f9) return; c = K.f9; } else { if (K.f1.me === undefined || K.opF === undefined) return; c = K.me ? [K.opF, K.f1.me] : [K.f1.me, K.opF]; if (online()) K.link.send({ t: 'st', f: c }); }
+    K.f1.go = 1; K.opF = 1; firstUi(); setTimeout(() => { if (V !== K) return; const ev = Ord.step(K.M, c), P = ev.find((e) => e.k === 'cut'); firstUi(); K.busy = 1; if (P) clash9(!v(P.s), P.id, P.by, 1); else { ev.forEach((e) => fly9(v(e.s), e.id)); note9('<b>Одинаковый цвет</b><small>Оба приказа в силе</small>', 'g', 1300); } ordUi(); clearTimeout(K.t); K.t = setTimeout(() => { if (V !== K) return; K.busy = 0; loop(); }, 1300); }, 500);
   }
   const calm9 = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function note9(h, c, ms = 1700) { const n = root.querySelector('.od-n'), K = V; if (!n) return; n.innerHTML = h; n.className = 'od-n'; void n.offsetWidth; n.className = `od-n on ${c}`; clearTimeout(V.n9); V.n9 = setTimeout(() => { if (V === K) n.className = 'od-n'; }, ms); }
@@ -155,8 +170,8 @@ const Match11 = (() => {
     d.animate([{ transform: a, opacity: i ? 0 : 1, easing: 'cubic-bezier(.2,1.1,.4,1)' }, { transform: `translate(${x}px, ${y}px) scale(1.06)`, opacity: 1, offset: 0.28 }, { transform: `translate(${x}px, ${y}px)`, opacity: 1, offset: 0.76, easing: 'cubic-bezier(.5,0,.9,.5)' }, { transform: z, opacity: 0 }], { duration: i ? 1500 : 1000, fill: 'both' }).onfinish = () => d.remove();
   }
   // столкновение: победившая карточка бьёт, проигравшая отлетает
-  function clash9(me, win, lose) {
-    const h = `<b>${me ? 'Сбито!' : 'Тебя сбили'}</b>`; if (calm9() || document.hidden) return note9(h + `<small>${Ord.L[win].n} против «${Ord.L[lose].n}»</small>`, me ? 'y' : 'n'); const P = root.querySelector('.ck-pitch').getBoundingClientRect(), y = Math.max(104, P.height * 0.3), c = P.width / 2;
+  function clash9(me, win, lose, f) {
+    const h = f ? `<b>${me ? 'Первый удар твой!' : 'Соперник начал лучше'}</b>` : `<b>${me ? 'Сбито!' : 'Тебя сбили'}</b>`; if (calm9() || document.hidden) return note9(h + `<small>${Ord.L[win].n} против «${Ord.L[lose].n}»</small>`, me ? 'y' : 'n'); const P = root.querySelector('.ck-pitch').getBoundingClientRect(), y = Math.max(104, P.height * 0.3), c = P.width / 2;
     [0, 1].forEach((i) => { const w9 = (i === 0) === me, d = put9(i, w9 ? win : lose), w = d.offsetWidth, q = i ? 1 : -1, rest = i ? c + 4 : c - w - 4, T = (x, r = 0, s = 1, dy = 0) => `translate(${x}px, ${y + dy}px) rotate(${r}deg) scale(${s})`; if (w9) d.style.zIndex = 8;
       d.animate(w9 ? [{ transform: T(rest + q * P.width * 0.6), opacity: 0 }, { transform: T(rest + q * 34, q * 7, 1.05), opacity: 1, offset: 0.16, easing: 'cubic-bezier(.6,0,1,.6)' }, { transform: T(rest - q * 14, -q * 5, 1.12), opacity: 1, offset: 0.27, easing: 'cubic-bezier(.2,1.6,.4,1)' }, { transform: T(c - w / 2, 0, 1.16), opacity: 1, offset: 0.42 }, { transform: T(c - w / 2, 0, 1.16), opacity: 1, offset: 0.86 }, { transform: T(c - w / 2, 0, 0.9), opacity: 0 }]
         : [{ transform: T(rest + q * P.width * 0.6), opacity: 0 }, { transform: T(rest, 0, 1), opacity: 1, offset: 0.16 }, { transform: T(rest, 0, 1), opacity: 1, offset: 0.26, easing: 'cubic-bezier(.1,.7,.5,1)' }, { transform: T(rest + q * 90, q * 38, 0.86, 26), opacity: 0.9, offset: 0.44 }, { transform: T(rest + q * 120, q * 70, 0.7, 150), opacity: 0, offset: 0.66 }, { transform: T(rest + q * 120, q * 70, 0.7, 150), opacity: 0 }], { duration: 1750, fill: 'both' }).onfinish = () => d.remove(); });
@@ -174,7 +189,7 @@ const Match11 = (() => {
   function sum9() { const M = V.M, q = (s) => M.ev.filter((e) => e.q && e.s === s).length, A = V.me, B = 1 - V.me; return `<div class="od-r">${[['Моменты', q(A), q(B)], ['Сбил приказов', M.O.cut[A], M.O.cut[B]]].map(([t, a, b]) => `<p><b class="${a > b ? 'w' : ''}">${a}</b><span>${t}</span><b class="${b > a ? 'l' : ''}">${b}</b></p>`).join('')}</div>`; }
   // подсказки в первом учебном матче
   function tip9(F, O) {
-    if (!V.o.coach || V.q || V.busy || V.over) return ''; if (!O.n[V.me]) return 'Нажми на яркую карточку, это твой приказ'; if (F && !O.cut[V.me] && root.querySelector('.od-hd .hit:not(.low)')) return `Соперник приказал «${Ord.L[F.id].n}». Нажми жёлтую карточку и сбей его`;
+    if (!V.o.coach || O.pre || V.q || V.busy || V.over) return ''; if (!O.n[V.me]) return 'Нажми на яркую карточку, это твой приказ'; if (F && !O.cut[V.me] && root.querySelector('.od-hd .hit:not(.low)')) return `Соперник приказал «${Ord.L[F.id].n}». Нажми жёлтую карточку и сбей его`;
     if (!V.M.dn && O.a[V.me]) return 'Зелёная шкала заполнится, и у тебя будет голевой момент'; if (O.e[V.me] >= 27) return 'Энергия почти полная, не держи её'; return '';
   }
   // раз в минуту матча обновляем только то, что изменилось: полоски едут сами, в руке меняется одна карточка
@@ -186,9 +201,9 @@ const Match11 = (() => {
       if (c.dataset.k !== k) { c.dataset.k = k; c.className = `od-a ${a ? 'c' + Ord.L[a.id].c : 'no'}`; c.innerHTML = a ? `${Orders.glyph(Ord.L[a.id].c)}<b>${Ord.L[a.id].n}</b><i><s></s></i>` : `<b>${i ? 'Думает' : 'Отдай приказ'}</b>`; } if (a) sx(c.querySelector('s'), a.t / Ord.L[a.id].d);
       sx(u, x); cls(u && u.parentNode, 'hot', x > 0.75); const g = $9(`.od-v.s${i}`); if (g) { const op = V.over ? 0 : Math.max(0, x - 0.45) * 1.5; if (g.style.opacity !== String(op)) g.style.opacity = op; }
     });
-    const e = $9('[data-en]'), B = $9('.od-hd'); if (e) { const n = String(Math.max(0, Math.floor(f))); if (e.textContent !== n) e.textContent = n; sx($9('.od-e .w'), en / 10); sx($9('.od-e .f'), f / 10); cls(e.parentNode, 'x2', M.min >= Ord.LATE); cls(e.parentNode, 'full', f >= 10); const nx = $9('[data-nx]'), id = O.q[V.me][0]; if (nx.dataset.k !== String(id)) { nx.dataset.k = id; nx.className = `od-nx c${Ord.L[id].c}`; nx.innerHTML = `${Orders.glyph(Ord.L[id].c)}<b>${Ord.L[id].e}</b><small>след.</small>`; } }
+    const e = $9('[data-en]'), B = $9('.od-hd'); if (e) { const n = String(Math.max(0, Math.floor(f))); if (e.textContent !== n) e.textContent = n; sx($9('.od-e .w'), en / 10); sx($9('.od-e .f'), f / 10); cls(e.parentNode, 'x2', M.min >= Ord.LATE || M.min <= Ord.FAST); cls(e.parentNode, 'full', f >= 10); const nx = $9('[data-nx]'), id = O.q[V.me][0]; if (nx.dataset.k !== String(id)) { nx.dataset.k = id; nx.className = `od-nx c${Ord.L[id].c}`; nx.innerHTML = `${Orders.glyph(Ord.L[id].c)}<b>${Ord.L[id].e}</b><small>след.</small>`; } }
     if (B) { const first = !B.children.length; H.forEach((id, n) => { const c = B.children[n]; if (c && +c.dataset.id === id) return; const d = document.createElement('div'); d.innerHTML = Orders.card(id, { a: `data-m="od:${id}"`, u: V.fc[id], c: 'nw' }); const b = d.firstChild; if (first) b.style.animationDelay = n * 50 + 'ms'; if (c) c.replaceWith(b); else B.appendChild(b); });
-      [...B.children].forEach((b) => { const id = +b.dataset.id, w = V.pend.some((x) => x.id === id), h = !w && !!F && Ord.beats(id, F.id); cls(b, 'wt', w); cls(b, 'low', !w && f < Ord.L[id].e); cls(b, 'hit', h); cls(b, 'bad', !w && !!F && Ord.beats(F.id, id)); }); }
+      [...B.children].forEach((b) => { const id = +b.dataset.id, w = V.pend.some((x) => x.id === id), h = !w && !!F && Ord.beats(id, F.id); cls(b, 'wt', w); cls(b, 'low', O.pre ? V.f1 && V.f1.me !== undefined && V.f1.me !== id : !w && f < Ord.L[id].e); cls(b, 'hit', h); cls(b, 'bad', !w && !!F && Ord.beats(F.id, id)); }); }
     const t = $9('.od-tip'); if (t) { const x = tip9(F, O); if (t.textContent !== x) t.textContent = x; cls(t, 'on', x); }
   }
   // соперник пропал: сначала говорим об этом, через 45 секунд доигрываем с компьютером
