@@ -1,0 +1,20 @@
+// Приказы в дивизионах: матч одинаков у обоих телефонов, состав не влияет, решает игра, голов достаточно, лишнего приказать нельзя.
+const fs = require('fs'), vm = require('vm'), assert = require('assert'), ctx = { console }; ctx.globalThis = ctx; vm.createContext(ctx);
+for (const f of ['js/players.js', 'js/data/fcstats.js', 'js/data/fcpos.js', 'js/m11eng.js', 'js/ordeng.js']) vm.runInContext(fs.readFileSync(f, 'utf8').replace(/^const (\w+)/gm, 'var $1'), ctx);
+vm.runInContext(fs.readFileSync('js/xdraft/engine.js', 'utf8'), ctx); const { XD, M11, Ord } = ctx, R = XD.rng(11), L = Ord.L;
+const pool = ctx.PLAYERS.filter((p) => ctx.FC_STATS[p.name] && ctx.FC_POS[p.name]).map((p) => ({ name: p.name, r: ctx.FC_STATS[p.name][0], st: ctx.FC_STATS[p.name].slice(1, 7), pos: ctx.FC_POS[p.name].split(' '), club: p.club, lg: p.lg, nat: p.nat }));
+const rd = () => { const a = [...L.keys()]; for (let i = a.length - 1; i; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, 8); }, mk = (l) => ({ ...XD.botTeam(l, pool, 'new', R), sys: 'new' }), T = { hard: [1, 2, 3].map(() => mk('hard')), easy: [1, 2, 3].map(() => mk('easy')) };
+const snap = (M) => JSON.stringify([M.O, M.sc, M.ev, M.min]);
+function game(A, B, seed, la, lb, log) { const M = Ord.create(A, B, seed); let n = 0; while (!M.over) { assert(++n < 300); if (M.q) { const s = M.q.s, p = [M11.bot(M, 0, R), M11.bot(M, 1, R)]; if (log) log.push([p[s], p[1 - s]]); Ord.resolve(M, p[s], p[1 - s]); } else { const c = [Ord.bot(M, 0, la, R), Ord.bot(M, 1, lb, R)]; if (log) log.push(c); Ord.step(M, c); } } return M; }
+for (let i = 0; i < 60; i++) { // второй телефон получает состав через JSON и повторяет те же шаги
+  const A = { ...T.hard[i % 3], dk: rd() }, B = { ...T.easy[i % 3], dk: rd() }, log = [], M = game(A, B, i * 7919, 1, 2, log), N = Ord.create(JSON.parse(JSON.stringify(A)), JSON.parse(JSON.stringify(B)), i * 7919); log.forEach((c) => (N.q ? Ord.resolve(N, c[0], c[1]) : Ord.step(N, c))); assert.strictEqual(snap(N), snap(M));
+  assert(M.min >= 90 && M.min <= 105); assert(M.min === 90 || M.O.gold);
+}
+const M = Ord.create({ ...T.hard[0], dk: [0, 1, 2, 3, 4, 5, 6, 7] }, { ...T.easy[0], dk: 'мусор' }, 3); assert.strictEqual(M.O.h[1].concat(M.O.q[1]).sort((a, b) => a - b).join(), Ord.BASE.join());
+const no = M.O.q[0][0]; Ord.step(M, [no, 99]); assert.strictEqual(M.O.n.join(), '0,0', 'чужая карточка не сыграна'); M.O.e[0] = 0; Ord.step(M, [M.O.h[0][0], -1]); assert.strictEqual(M.O.n[0], 0, 'без энергии нельзя');
+for (let a = 0; a < 3; a++) { const x = L.findIndex((o) => o.c === a), y = L.findIndex((o) => o.c === Ord.BEATS[a]); assert(Ord.beats(x, y) && !Ord.beats(y, x)); }
+{ const Q = Ord.create({ ...T.hard[0], dk: [0, 1, 2, 3, 4, 5, 6, 7] }, { ...T.easy[0], dk: [0, 1, 2, 3, 4, 5, 6, 7] }, 9); Q.O.h = [[4, 5, 6, 7], [0, 1, 2, 3]]; Q.O.q = [[0, 1, 2, 3], [4, 5, 6, 7]]; Ord.step(Q, [-1, 0]); assert(Q.O.a[1]); const ev = Ord.step(Q, [4, -1]); assert(ev.some((e) => e.k === 'cut' && e.s === 0) && !Q.O.a[1] && Q.O.a[0].id === 4); }
+const st = (la, lb, a, b, n = 1200) => { const o = { w: 0, l: 0, g: 0, m: 0 }; for (let i = 0; i < n; i++) { const X = game({ ...T[a][i % 3], dk: rd() }, { ...T[b][i % 3], dk: rd() }, i * 31 + 7, la, lb), d = X.sc[0] - X.sc[1]; if (d > 0) o.w++; else if (d < 0) o.l++; o.g += X.sc[0] + X.sc[1]; o.m += X.dn; } o.g /= n; o.m /= n; o.r = o.w / (o.w + o.l); return o; };
+const eq = st(1, 1, 'hard', 'easy'), sk = st(2, 0, 'easy', 'hard'); assert(eq.r > 0.45 && eq.r < 0.55, 'состав не решает: ' + eq.r); assert(sk.r > 0.7, 'умение решает: ' + sk.r); assert(eq.g > 3 && eq.g < 5, 'голов ' + eq.g);
+const d = fs.readFileSync('js/division.js', 'utf8'); assert(/ord: 1, note/.test(d) && /Ord\.deck\(d\.dk\)/.test(d)); assert(!/js\/blitz/.test(fs.readFileSync('index.html', 'utf8')));
+console.log(`Приказы: 60 повторов совпали, сильный состав против слабого ${Math.round(eq.r * 100)}%, сильный игрок со слабым составом ${Math.round(sk.r * 100)}%, голов ${eq.g.toFixed(1)}, моментов ${eq.m.toFixed(1)}`);

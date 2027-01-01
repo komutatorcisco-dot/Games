@@ -448,7 +448,7 @@ const App = (() => {
     sbc: () => SBC.open(),
     squad: () => Squad.open(),
     news: () => News.watch(),
-    angry: () => Rewards.openAngry(), waitpacks: () => Rewards.openPacks(), week: () => WeekCh.open(), blitz: () => Blitz.open(),
+    angry: () => Rewards.openAngry(), waitpacks: () => Rewards.openPacks(), week: () => WeekCh.open(),
     'rw-buy': () => Rewards.buyPass(),
     // позвать друга (ссылка всегда ведёт в основную игру, поэтому с проверочной новые награды не обещаем): ссылка с твоим id — кто откроет игры по ней, попадёт к тебе в «Друзья» в таблице
     invite: () => {
@@ -607,7 +607,7 @@ const App = (() => {
       try { if (TG && TG.BackButton) id === 'hub' && !(typeof CMode !== 'undefined' && CMode.isOpen) ? TG.BackButton.hide() : TG.BackButton.show(); } catch (e) { /* не в Telegram */ }
     };
     try {
-      if (TG && TG.BackButton) TG.BackButton.onClick(() => (typeof Social !== 'undefined' && Social.layerOpen && Social.layerOpen() ? Social.closeLayer() : typeof Match11 !== 'undefined' && Match11.back() ? 0 : typeof Blitz !== 'undefined' && Blitz.back() ? 0 : typeof Auction !== 'undefined' && Auction.back() ? 0 : typeof WeekCh !== 'undefined' && WeekCh.back() ? 0 : typeof XModes !== 'undefined' && XModes.back() ? 0 : Screens.current === 'hub' && typeof CMode !== 'undefined' && CMode.back() ? 0 : Screens.current === 'football' ? footballBack() : Screens.current === 'pass-game' ? Pass.openLevels() : home()));
+      if (TG && TG.BackButton) TG.BackButton.onClick(() => (typeof Social !== 'undefined' && Social.layerOpen && Social.layerOpen() ? Social.closeLayer() : typeof Match11 !== 'undefined' && Match11.back() ? 0 : typeof Orders !== 'undefined' && Orders.back() ? 0 : typeof Auction !== 'undefined' && Auction.back() ? 0 : typeof WeekCh !== 'undefined' && WeekCh.back() ? 0 : typeof XModes !== 'undefined' && XModes.back() ? 0 : Screens.current === 'hub' && typeof CMode !== 'undefined' && CMode.back() ? 0 : Screens.current === 'football' ? footballBack() : Screens.current === 'pass-game' ? Pass.openLevels() : home()));
     } catch (e) { /* не в Telegram */ }
     // Ссылка вида ...#pass открывает игру сразу
     let h = location.hash.replace('#', '');

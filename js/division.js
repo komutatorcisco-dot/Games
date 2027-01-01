@@ -39,9 +39,9 @@ const Division = (() => {
   // ---- матч 11 на 11 своим составом (js/match11.js). Соперник — только живой игрок, который тоже нажал «Играть»; ботов нет.
   // Матч с компьютером, начатый в старой версии, можно доиграть с того же места.
   const LV = ['easy', 'normal', 'hard'];
-  // в дивизионах голов больше: в среднем около четырёх за матч вместо трёх. Правила у обоих одни, поэтому старая версия игры с новой не встретится
-  const PLAN = { bg: 1.6, gb: 1.35 }, VER = () => M11.V * 10 + 2;
-  const mine = (me) => ({ form: me.form, sys: me.sys, xi: me.xi, name: (Store.d.user || {}).nick || 'Ты', emo: (Store.d.user || {}).emoji || '⚽' });
+  // 02.01: матч идёт на приказах (js/ordeng.js), сила состава на шансы не влияет. Правила у обоих одни, поэтому старая версия игры с новой не встретится
+  const VER = () => M11.V * 10 + 2 + Ord.V;
+  const mine = (me) => ({ form: me.form, sys: me.sys, xi: me.xi, dk: Orders.deck(), name: (Store.d.user || {}).nick || 'Ты', emo: (Store.d.user || {}).emoji || '⚽' });
   const done = (score, quit) => { result(score, quit); if (typeof FCM !== 'undefined') FCM.open('div'); };
   function match(me, opp, seed, rec) { // начатый раньше матч с компьютером
     const s = S(); s.live = Date.now(); s.lastOpp = opp.uid || 0; s.m11 = { me, opp, seed, rec: rec || null, i: idx() }; Store.save();
@@ -61,14 +61,15 @@ const Division = (() => {
   // «ты против него»: значок дивизиона, имя, рейтинг, серия, три лучших игрока
   function versus(A, B, x) {
     const top = (t) => t.xi.slice().sort((a, b) => b.r - a.r).slice(0, 3).map((p) => { const c = Cards.all().find((k) => k.name === p.name || k.n0 === p.name), id = (c && c.face) || p.face, u = c && c.faceUrl ? c.faceUrl : id && /^[\w-]+$/.test(String(id)) ? faceSrc(id) : ''; return u ? `<img src="${esc(u)}" alt="">` : ''; }).join('');
-    const side = (t, c) => `<div class="v9 ${c}">${medal(t.i, 84)}<span><b>${esc(t.name)}</b><small>${name(t.i)}${t.row > 1 ? `, серия ${t.row}` : ''}</small></span><strong>${t.r}</strong><div>${top(t)}</div></div>`;
+    const side = (t, c) => `<div class="v9 ${c}">${medal(t.i, 84)}<span><b>${esc(t.name)}</b><small>${name(t.i)}${t.row > 1 ? `, серия ${t.row}` : ''}</small></span><div>${top(t)}</div></div>`;
     return `<div class="vs9">${side(A, 'a')}<p><em>VS</em><small>${meets(x)}</small></p>${side(B, 'b')}</div>`;
   }
   // экран поиска: серия, последние матчи
   const info = () => { const s = S(), L = s.f5 || [], T = { w: 'В', d: 'Н', l: 'П' }; return L.length ? `<div class="sr9"><span>${L.map((c) => `<i class="${c}">${T[c]}</i>`).join('')}</span>${s.row > 1 ? `<b>${s.row} ${plural(s.row, 'победа', 'победы', 'побед')} подряд</b>` : ''}</div>` : ''; };
   let vs = null;
   const shut = () => { if (!vs) return; const e = vs; vs = null; clearInterval(e.tm); if (typeof Online !== 'undefined') Online.stop(); e.classList.remove('in'); setTimeout(() => e.remove(), 250); };
-  async function play() {
+  const play = () => { if (vs || Match11.isOpen) return; if (S().m11) return search(); Orders.gate(search); };
+  async function search() {
     if (vs || Match11.isOpen) return; const old = S().m11;
     if (old && old.me && old.opp) { try { await Squad.loadPos(); } catch (e) { /* рейтинги уже в сохранении */ } return match(old.me, old.opp, old.seed, old.rec); }
     const V = vs = document.createElement('div'); V.className = 'dvs';
@@ -80,14 +81,14 @@ const Division = (() => {
     if (typeof Board === 'undefined' || !Board.ready()) { toast('Дивизионы работают в Telegram: открой игру через бота @JacksonGamesbot'); return shut(); }
     Online.open(V, { game: 'div', title: name(idx()), auto: 'rnd', live: true, back: shut, pic: medal(idx(), 78), info: info(),
       vs: (o) => { const d = o.data || {}; return Match11.valid(d) ? versus({ ...T, i: idx(), row: S().row | 0 }, { xi: d.xi, name: o.nick, i: d.i, row: d.row | 0, r: d.r | 0 || '' }, duelOf(String(d.tag || '').slice(0, 12))) : ''; },
-      hello: () => ({ v: VER(), form: me.form, sys: me.sys, xi: me.xi, i: idx(), row: S().row | 0, r: me.r, tag: tag() }),
+      hello: () => ({ v: VER(), form: me.form, sys: me.sys, xi: me.xi, dk: T.dk, i: idx(), row: S().row | 0, r: me.r, tag: tag() }),
       onReady: (L) => { const d = L.op.data || {}; if (d.v !== VER() || !Match11.valid(d)) { L.close(); toast('У соперника старая версия игры. Поищи ещё раз'); return shut(); }
-        const s = S(), op = { form: d.form, sys: d.sys === 'classic' ? 'classic' : 'new', xi: d.xi, name: L.op.nick, emo: L.op.emo, tag: /^[a-z0-9]{6,12}$/.test(d.tag) ? d.tag : '' }; vs = null; V.remove(); game(T, op, L, L.seed, 0); } });
+        const s = S(), op = { form: d.form, sys: d.sys === 'classic' ? 'classic' : 'new', xi: d.xi, dk: Ord.deck(d.dk), name: L.op.nick, emo: L.op.emo, tag: /^[a-z0-9]{6,12}$/.test(d.tag) ? d.tag : '' }; vs = null; V.remove(); game(T, op, L, L.seed, 0); } });
   }
   // матч с живым соперником; k — который это реванш подряд (не больше двух)
   function game(T, op, L, seed, k) {
     const s = S(), fin = (score, quit) => { s.live = s.live || Date.now(); const d = result(score, quit); if (d) meet(op, outcome(score)); Store.save(); }; s.live = Date.now(); Store.save();
-    const ok = Match11.open({ me: L.host ? 0 : 1, T: L.host ? [T, op] : [op, T], seed, level: LV[diff(idx())], link: L, plan: PLAN, note,
+    const ok = Match11.open({ me: L.host ? 0 : 1, T: L.host ? [T, op] : [op, T], seed, level: LV[diff(idx())], link: L, ord: 1, note,
       leave: () => { s.live = Date.now(); fin([0, 3], true); if (typeof FCM !== 'undefined') FCM.open('div'); }, end: (r) => { s.live = Date.now(); fin(r.score); if (typeof FCM !== 'undefined') FCM.open('div'); },
       rematch: k < 2 ? (r) => { s.live = Date.now(); fin(r.score); game(T, op, r.link, r.seed, k + 1); } : null });
     if (!ok) { s.live = 0; L.close(); }

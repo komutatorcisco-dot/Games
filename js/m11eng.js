@@ -67,6 +67,6 @@ const M11 = (() => {
     const [A, B] = S.k, a1 = A.reduce((p, q) => p + q, 0), b1 = B.reduce((p, q) => p + q, 0), la = Math.max(0, 5 - A.length), lb = Math.max(0, 5 - B.length);
     if (A.length <= 5 && B.length <= 5 ? a1 > b1 + lb || b1 > a1 + la : A.length === B.length && a1 !== b1) S.over = true; S.sc = [a1, b1]; return { s, i, a, d, read: read ? 1 : 0, k: ok ? 'goal' : read ? 'save' : 'miss' };
   }
-  return { plan, V, ATK, DEF, NA, ND, val, side, create, step, resolve, bot, replay, shoot, kick };
+  return { R9, make, plan, V, ATK, DEF, NA, ND, val, side, create, step, resolve, bot, replay, shoot, kick };
 })();
 if (typeof module !== 'undefined') module.exports = M11;

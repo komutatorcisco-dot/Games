@@ -20,7 +20,3 @@ for (let i = 0; i < 500; i++) {
 }
 const f = (k) => g[k][1] / g[k][0]; assert(f('miss') > f('read') * 2.5 && f('miss') > 0.35 && f('miss') < 0.65, JSON.stringify(g)); assert(hardW > 340 && easyW < 80 && easyW > 5, `${hardW}/${easyW}`);
 console.log(`Матч 11: 60 повторов совпали, гол после угаданного ${Math.round(f('read') * 100)}%, после неугаданного ${Math.round(f('miss') * 100)}%, сильный выиграл ${hardW} из 500, слабый ${easyW}`);
-
-// дивизионы: голов больше обычного, но не баскетбол; правила берём из самой игры
-{ const src = fs.readFileSync('js/division.js', 'utf8'), P = Function('return ' + src.match(/const PLAN = (\{[^}]*\})/)[1])(), mean = (x) => { let g = 0; for (let i = 0; i < 400; i++) { const M = M11.plan(M11.create(mk('normal'), mk('normal'), i * 31), x); while (!M.over || M.q) { if (M.q) M11.resolve(M, rnd(), rnd()); else M11.step(M, [2, 2]); } g += M.sc[0] + M.sc[1]; } return g / 400; }, a = mean(null), b = mean(P);
-  assert(b > a + 0.8 && b > 3.8 && b < 4.9, `${a} → ${b}`); assert(/plan: PLAN/.test(src)); console.log(`Дивизионы: ${b.toFixed(1)} гола за матч, обычный матч ${a.toFixed(1)}`); }

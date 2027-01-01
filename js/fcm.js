@@ -174,7 +174,7 @@ const FCM = (() => {
         <div class="dz-t">${dvBadge(i, true)}<span><b>${esc(D.name(i))}</b><span class="hm-bar"><i style="width:${pct}%"></i></span><em>${nx ? `${s.pts} / ${nx} очков` : `${s.pts} очков`}</em></span></div>
         ${s.prize ? `<button class="dz-g" data-dv-week><span class="dz-pk">${D.WEEK[s.prize.i][0].map((lv) => pkImg(lv)).join('')}</span><b>Забрать награду прошлой недели</b></button>`
           : `<div class="dz-w"><span><b>Награда недели</b><small>через ${left(wEnd)}</small></span>${prize(s.wbest)}</div>`}
-        <div class="dz-b"><button class="fm-btn" data-dv-team>Состав</button><button class="fm-btn gold" data-dv-play>Играть</button></div>
+        <div class="dz-b"><button class="fm-btn" data-dv-team>Состав</button><button class="fm-btn" data-dv-ord>Приказы</button><button class="fm-btn gold" data-dv-play>Играть</button></div>
         <p>Победа +30 очков, ничья +10, поражение −15.${all ? ` Сыграно ${all}: ${s.w} побед, ${s.dr} ничьих, ${s.l} поражений.` : ''}</p>
         ${D.info()}
       </section>${D.rivals().length ? `<section class="dz-rv"><h3>Твои соперники</h3>${D.rivals().map((x) => `<div><b>${esc(x[0])}</b><small>${x[2] ? `ничьих ${x[2]}` : ''}</small><strong class="${x[1] > x[3] ? 'w' : x[1] < x[3] ? 'l' : ''}">${x[1]}:${x[3]}</strong></div>`).join('')}</section>` : ''}</div>
@@ -215,7 +215,7 @@ const FCM = (() => {
     // лига канала: место недели (последнее известное) и «награда ждёт»
     if (typeof League !== 'undefined') League.load(false, () => { if (tab === 'play') render(); });
     const LD = typeof League !== 'undefined' ? League.data : null, lgP = LD && LD.me ? LD.me.place : 0, lgPrize = !!(LD && LD.prize);
-    // 31.12: одна главная карточка «Блиц» с лучшими игроками, под ней дивизион, ниже «Сегодня»: что нового и сколько сделано. 3D-игрока на главной больше нет
+    // 31.12: одна главная карточка с дивизионом и лучшими игроками, ниже «Сегодня»: что нового и сколько сделано. 3D-игрока на главной больше нет
     const RT = (c) => (typeof Lime !== 'undefined' ? Lime.r(c) : c.r); let best = [], full = 0;
     try { best = Squad.S().xi.map((k) => k && Cards.get(k)).filter(Boolean); full = best.length === 11 ? Math.round(best.reduce((a, c) => a + RT(c), 0) / 11) : 0; best.sort((a, b) => RT(b) - RT(a)); } catch (e) { best = []; }
     const fan = [best[1], best[0] || jg, best[2]].filter(Boolean);
@@ -225,10 +225,9 @@ const FCM = (() => {
     const row = (attr, ic, t, d, st, hot) => `<button class="o1-r" ${attr}><i class="${ic[0]}">${ic[1]}</i><span><b>${t}</b><small>${esc(d)}</small></span><em class="${hot ? 'hot' : ''}">${st}</em></button>`;
     const bigR = P9 && P9.big >= 0 ? Rewards.PASS[P9.big][0] : null;
     return `<div class="o1">
-      <section class="o1-m hmp"><button class="o1-t" data-act="blitz"><span class="o1-em">${Emotes.html(5)}</span><span><b>Блиц</b><em>Твой состав и есть колода</em></span></button>
+      <section class="o1-m hmp"><button class="o1-t" data-fm-tab="div">${dvBadge(D ? D.i : 0, true)}<span><b>${D ? esc(Division.name(D.i)) : 'Дивизионы'}</b>${D ? `<span class="hm-bar"><i style="width:${D.pct}%"></i></span><em>${D.nx ? `${D.s.pts} / ${D.nx} очков` : `${D.s.pts} очков`}</em>` : ''}</span></button>
         <button class="o1-f" data-fm-tab="team" aria-label="Состав">${fan.map((c) => `<i>${Cards.html(c, { w: 96 })}</i>`).join('')}${full ? `<u>${full}</u>` : ''}</button>
-        <button class="fm-btn gold o1-go" data-act="blitz">Играть</button></section>
-      <button class="o1-p dv" data-fm-tab="div">${dvBadge(D ? D.i : 0)}<span><b>${D ? esc(Division.name(D.i)) : 'Дивизионы'}</b>${D ? `<span class="hm-bar"><i style="width:${D.pct}%"></i></span>` : ''}</span>${D && D.s.prize ? '<em>Забрать</em>' : `<small>${D ? (D.nx ? `${D.s.pts} / ${D.nx} очков` : `${D.s.pts} очков`) : 'матчи 11 на 11'}</small>`}</button>
+        <button class="fm-btn gold o1-go" data-dv-play>Играть</button></section>
       ${nextStep(D)}
       ${P9 ? `<button class="o1-p" data-fm-sub="quests:pass"><i>${P9.lv}</i><span><b>Пропуск сезона</b><span class="hm-bar"><i style="width:${P9.pct}%"></i></span></span>${P9.n ? `<em>Забрать ${P9.n}</em>` : bigR ? `<small>на ${P9.big + 1} уровне</small>${bigR.pack !== undefined ? pkImg(bigR.pack) : Cards.get(bigR.key) ? `<span class="o1-pc">${Cards.html(Cards.get(bigR.key), { w: 34 })}</span>` : ''}` : ''}</button>` : ''}
       <section class="o1-d"><h3>Сегодня<small>новое через ${dayL}</small></h3>
@@ -264,7 +263,6 @@ const FCM = (() => {
   // «Играть» как в FC Mobile (3.11): слева крупно — испытание «Джексона» (карьера), справа лента больших плашек режимов;
   // плашка футбола запускает режим, плашка разделов (Угадай, Викторины…) открывает его игры. Назад — снова сюда.
   const PLATES = [
-    { go: 'data-act="blitz"', t: 'Блиц', d: 'Состав вместо колоды, живой соперник', em: [5, 0], c: '#c6ff3d' },
     { go: 'data-act="week"', t: 'Испытание недели', get d() { return typeof WeekCh !== 'undefined' ? WeekCh.sub() : ''; }, fc: ['Мохамед Салах', 'Педри'], c: '#7fb4ff' },
     { go: 'data-xm9="week"', t: 'Викенд-лига', get d() { return XModes.weekSub(); }, fc: ['Джуд Беллингем', 'Родри'], c: '#c6ff3d' },
     { go: 'data-act="auction-bot"', t: 'Аукцион', d: 'Против бота, трёх ботов или друга', fc: ['Эрлинг Холанд', 'Ламин Ямаль'], c: '#ffd23c' },
@@ -280,7 +278,7 @@ const FCM = (() => {
     { go: 'data-fm-sub="modes:pz"', t: 'Головоломки', d: '2048, пятнашки, поп-ит', cat: 'pz', c: '#c59bff' },
   ];
   function plate(x) {
-    const art = x.em ? `<span class="fm-pl-x9">${x.em.map((n) => Emotes.html(n)).join('')}</span>` : x.fc ? `<span class="fm-pl-x9">${x.fc.map((n) => { const c = Cards.all().find((k) => k.name === n); return c && c.face ? `<img src="${FreshFaces.on() ? FreshFaces.url(c.face, 240) : faceSrc(c.face)}" alt="">` : ''; }).join('')}</span>` : x.img ? `<img class="fm-pl-img${/poster-/.test(x.img) ? ' full' : ''}" src="${x.img}" alt="" loading="lazy" style="--z:${x.z || 1}">`
+    const art = x.fc ? `<span class="fm-pl-x9">${x.fc.map((n) => { const c = Cards.all().find((k) => k.name === n); return c && c.face ? `<img src="${FreshFaces.on() ? FreshFaces.url(c.face, 240) : faceSrc(c.face)}" alt="">` : ''; }).join('')}</span>` : x.img ? `<img class="fm-pl-img${/poster-/.test(x.img) ? ' full' : ''}" src="${x.img}" alt="" loading="lazy" style="--z:${x.z || 1}">`
       : `<span class="fm-pl-icons">${shelfGames(x.cat).slice(0, 4).map((g) => { const im = gImg(g.key); return im ? `<img src="${im}" alt="" loading="lazy">` : ''; }).join('')}</span>`;
     const n = x.cat ? shelfGames(x.cat).length : 0;
     return `<button class="fm-plate" ${x.go} style="--pc:${x.c}"><i class="fm-pl-glow"></i>${art}<span class="fm-pl-t"><b>${x.t}</b><small>${x.d}${n ? ` · ${n} игр` : ''}</small></span></button>`;
@@ -979,6 +977,7 @@ const FCM = (() => {
       const m = e.target.closest('[data-fm-mode]'); if (m) { Sound.play('tap'); return startMode(m.dataset.fmMode); }
       { const pb = e.target.closest('[data-dv-play]'); if (pb) { Sound.play('tap'); return kickToPlay(pb); } }
       if (e.target.closest('[data-dv-week]')) { Division.claimWeek(); return setTimeout(render, 60); }
+      if (e.target.closest('[data-dv-ord]')) { Sound.play('tap'); return Orders.open(); }
       if (e.target.closest('[data-dv-team]')) { Sound.play('tap'); tab = 'team'; return render(); }
       const ps = e.target.closest('[data-fm-ps]'); if (ps) { const [line, i] = ps.dataset.fmPs.split(':'); Rewards.claimPass(+i, line); return setTimeout(render, 50); }
       if (e.target.closest('[data-fm-psbuy]')) { Sound.play('tap'); return Rewards.buyPass(); }
