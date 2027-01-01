@@ -468,7 +468,7 @@ const PlayerKit = (() => {
           g.save(); g.translate(cv.width / 2, cv.height / 2); g.scale(1, cv.height / cv.width); g.translate(-cv.width / 2, -cv.height / 2);
           g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.width * 1.6); g.restore();
           const sk = '#' + new THREE.Color(skin[0] / 255, skin[1] / 255, skin[2] / 255).getHexString();
-          ok({ skin: sk, hair: bald ? HAIR[near(HAIR, skin)] : hairOf(top), style, canvas: cv });
+          ok({ skin: sk, hair: bald ? HAIR[near(HAIR, skin)] : hairOf(top), top: bald ? null : top, style, canvas: cv });
         } catch (e) { ok(null); } // чужой сервер без CORS — без лица
       };
       im.onerror = () => ok(null);
