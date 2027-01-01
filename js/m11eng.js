@@ -36,7 +36,7 @@ const M11 = (() => {
       const A = M.T[s], D = M.T[1 - s], sh = A.lines.mid ** 2 / (A.lines.mid ** 2 + D.lines.mid ** 2);
       const p = (M.bg || 1) * CH * C.baseChance * sh * 2 * (A.lines.att / D.lines.def) ** 2 * C.tAtt[t[s]] * C.tExp[t[1 - s]] * Math.exp(C.ratingK * cl(A.rating - D.rating, -12, 12)), x = r(), y = r(), z = r();
       if (x >= p || out.length) continue; const w = who(M, s, r), as = who(M, s, r, WA, w), e = { min: M.min, s, i: w, as, k: 'miss' }; M.ch[s]++;
-      if (y < C.onTarget) { M.on[s]++; if (z < cl(C.goalBase * (A.lines.att / D.lines.gk), 0.15, 0.6)) { e.k = 'goal'; M.sc[s]++; } else e.k = 'save'; }
+      if (y < C.onTarget) { M.on[s]++; if (z < cl(C.goalBase * (A.lines.att / D.lines.gk), 0.15, 0.6) * (M.gb || 1)) { e.k = 'goal'; M.sc[s]++; } else e.k = 'save'; }
       if (r() < 0.16) e.cn = 1; M.ev.push(e); out.push(e);
     }
     if (M.min >= 90) M.over = true; return out;
@@ -57,8 +57,8 @@ const M11 = (() => {
   }
   // компьютер: чаще делает привычное, поэтому его можно прочитать
   const bot = (M, s, r = Math.random, pen = false) => { const q = M.q, h = pen || (q && q.t === 'pen') ? M.hab[s][2] : M.hab[s][q && q.s === s ? 0 : 1]; return r() < HAB ? h : (h + 1 + Math.floor(r() * 2)) % 3; };
-  // особые правила матча: свои моменты (duel) и доля случайных ударов между ними (bg)
-  const plan = (M, x) => { if (x && x.duel) M.duel = x.duel; if (x && x.bg) M.bg = x.bg; return M; };
+  // особые правила матча: свои моменты (duel), доля случайных ударов между ними (bg) и как часто они залетают (gb)
+  const plan = (M, x) => { if (x && x.duel) M.duel = x.duel; if (x && x.bg) M.bg = x.bg; if (x && x.gb) M.gb = x.gb; return M; };
   const replay = (A, B, seed, rec, x) => { const M = plan(create(A, B, seed), x), pk = (rec.pk || []).slice(); (rec.tac || []).forEach((v) => { if (M.q) { if (!pk.length) return; const p = pk.shift(); resolve(M, Math.floor(p / 3), p % 3); } step(M, [Math.floor(v / 5), v % 5]); }); if (M.q && pk.length) { const p = pk.shift(); resolve(M, Math.floor(p / 3), p % 3); } if (rec.sk) M.rec.sk = rec.sk.slice(); return M; };
   // ---------- серия пенальти: по пять, потом до промаха ----------
   function shoot(M) { const by = [0, 1].map((s) => { const t = M.T[s]; return [...Array(11).keys()].slice(1).sort((x, y) => val(t.xi[y], 'pen') - val(t.xi[x], 'pen') || x - y); }); return { by, k: [[], []], s: 0, over: false }; }

@@ -434,7 +434,7 @@ const Duel = (() => {
           if (!alive || !mmOn || conn) return;
           const r = await mm({ act: 'find', code, nick: me().nick, emo: me().emo });
           if (!alive || !mmOn || conn) return;
-          if (r.ok && r.role === 'join') { mmOn = false; toast(`Соперник найден: ${String(r.nick || 'Игрок').slice(0, 16)}`); return join(r.code); }
+          if (r.ok && r.role === 'join') { mmOn = false; return join(r.code, true); }
           const w = $('.du-wait h3', b); if (w) w.textContent = r.ok && r.waiting > 1 ? `Ищем соперника… онлайн ищут: ${r.waiting}` : 'Ищем соперника…';
           if (Date.now() - t0 > 12000) { mmStop(); stopPeer(); // 21.11: 12 секунд, а не две минуты — дальше сразу «Сыграть сейчас»
             b.innerHTML = `<div class="du-intro on-nobody"><div class="du-big-emo">${Ui.get('users')}</div><h3>Сейчас никого нет онлайн</h3>
@@ -471,17 +471,19 @@ const Duel = (() => {
         peer.on('connection', (c) => { if (conn) { c.on('open', () => c.close()); return; } wire(c, true); });
         peer.on('error', (e) => { if (e.type === 'unavailable-id') host(); else if (!conn) fail('Не удалось создать комнату'); });
       }
-      async function join(code) {
+      let miss9 = 0; // соперника нашёл сервер, а он уже ушёл: ищем следующего
+      async function join(code, auto) {
+        const miss = (text) => { if (!alive) return; if (auto && ++miss9 < 6) { stopPeer(); return random(); } fail(text); };
         Online.setActivity('duel');
-        connecting(`Подключаемся к комнате ${code}…`);
+        connecting(auto ? 'Соперник найден' : `Подключаемся к комнате ${code}…`);
         acts = { menu };
         try { await loadPeer(); } catch (e) { return fail(e.message); }
         if (!alive) return;
         stopPeer();
         peer = new Relay.Peer(peerOpts());
         peer.on('open', () => wire(peer.connect(PEER_PREFIX + code, { reliable: true }), false));
-        peer.on('error', (e) => fail(e.type === 'peer-unavailable' ? 'Комната не найдена. Проверь код. Возможно, друг уже закрыл игру' : 'Не удалось подключиться'));
-        T(() => { if (!conn || !conn.open) fail('Не удалось подключиться'); }, 20000);
+        peer.on('error', (e) => miss(e.type === 'peer-unavailable' ? 'Комната не найдена. Проверь код. Возможно, друг уже закрыл игру' : 'Не удалось подключиться'));
+        const P0 = peer; T(() => { if (peer === P0 && (!conn || !conn.open)) miss('Не удалось подключиться'); }, auto ? 9000 : 20000);
       }
       // Протокол: hi {nick, emo} → go {seed} (от хозяина) → a {i, k, ms} на каждый вопрос → re (реванш)
       function wire(c, isHost) {

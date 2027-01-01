@@ -79,7 +79,7 @@
             : myTurn ? '<p class="ng-lead">Твой ход: нажми на характеристику, которой бьёшь</p>'
               : `<p class="ng-lead tr-think">Выбирает ${esc(opName)}<i>.</i><i>.</i><i>.</i></p>`}</div>
           ${!L && phase === 'pick' && round === 1 ? `<button class="btn ghost tc-online" data-a="online">${Ui.get('bolt')} Играть онлайн с человеком</button>` : ''}`;
-        Photos.hydrate(b);
+        Photos.hydrate(b); tick9();
         if (phase === 'shown') {
           $$('.tc-st.hl em', b).forEach((el) => countUp(el, +el.textContent, { from: 40, dur: 500 }));
         }
@@ -120,11 +120,13 @@
           if (pend !== null && !myTurn) { const i = pend; pend = null; play(i, true); }
         }, 420);
       }
-      function finish() {
+      // ход не бесконечный: 20 секунд на выбор, молчащего соперника ждём 45
+      let idle = 0; const tick9 = () => { clearTimeout(idle); if (!L || over || phase !== 'pick') return; const r0 = round; idle = setTimeout(() => { if (over || phase !== 'pick' || round !== r0) return; if (myTurn) { const i = botPick(me[0]); L.send({ t: 'pick', i }); play(i, false); } else { toast(`${opName} не отвечает`); finish(true); } }, myTurn ? 20000 : 45000); };
+      function finish(left) {
         if (over) return;
-        over = true;
+        over = true; clearTimeout(idle);
         // карты, оставшиеся в банке, не считаются никому
-        const won = me.length > bot.length, s = api.st();
+        const won = !!left || me.length > bot.length, s = api.st();
         if (won) { s.wins = (s.wins || 0) + 1; api.save(); Profile.bump('trumps', 12); }
         if (L) setTimeout(() => L.close(), 1500);
         NG.end({ title: won ? 'Победа!' : me.length === bot.length ? 'Ничья' : L ? `${opName} оказался сильнее` : 'Бот оказался сильнее', big: `${me.length}:${bot.length}`,
@@ -133,7 +135,7 @@
       }
       if (L) {
         L.onMsg = (m) => { if (m.t !== 'pick') return; const i = Math.max(0, Math.min(5, m.i | 0)); if (!myTurn && phase === 'pick') play(i, true); else pend = i; };
-        L.onClose = () => { if (!over) { toast(`${opName} отключился`); finish(); } };
+        L.onClose = () => { if (!over) { toast(`${opName} отключился, победа твоя`); finish(true); } };
       }
       b.onclick = (e) => {
         if (over) return;

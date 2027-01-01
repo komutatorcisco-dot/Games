@@ -189,34 +189,69 @@ const Rewards = (() => {
 
   // ---------- задания ----------
   // задания как в Brawl Stars: 4 на день, 4 на неделю и длинные сезонные — дают очки пропуска
+  // 01.01: мини-игр в заданиях нет совсем (просьба пользователя): ни отдельных заданий, ни зачёта в общие
   const DAILY = [
     { id: 'play3', t: 'Сыграй 3 матча', ev: 'end', n: 3, xp: 100 },
     { id: 'play6', t: 'Сыграй 6 матчей', ev: 'end', n: 6, xp: 160 },
-    { id: 'win2', t: 'Выиграй 2 раза', ev: 'win', n: 2, xp: 120 },
-    { id: 'win4', t: 'Выиграй 4 раза', ev: 'win', n: 4, xp: 180 },
-    { id: 'games3', t: 'Сыграй в 3 разные игры', ev: 'dgame', n: 3, xp: 150 },
-    { id: 'dly', t: 'Угадай «Игрока дня»', ev: 'win:act:dly', n: 1, xp: 150 },
+    { id: 'win2', t: 'Выиграй 2 матча', ev: 'win', n: 2, xp: 120 },
+    { id: 'win3', t: 'Выиграй 3 матча', ev: 'win', n: 3, xp: 150 },
+    { id: 'win4', t: 'Выиграй 4 матча', ev: 'win', n: 4, xp: 180 },
+    { id: 'games2', t: 'Сыграй в 2 разных режимах', ev: 'dgame', n: 2, xp: 150 },
     { id: 'pack', t: 'Открой пак', ev: 'pack', n: 1, xp: 80 },
     { id: 'pack3', t: 'Открой 3 пака', ev: 'pack', n: 3, xp: 150 },
+    { id: 'div', t: 'Сыграй матч в дивизионе', ev: 'end:div:match', n: 1, xp: 110 },
+    { id: 'divw', t: 'Выиграй матч в дивизионе', ev: 'win:div:match', n: 1, xp: 130 },
+    { id: 'div2', t: 'Сыграй 2 матча в дивизионе', ev: 'end:div:match', n: 2, xp: 140 },
+    { id: 'draft', t: 'Сыграй матч в «Драфте»', ev: 'end:act:xdraft', n: 1, xp: 150 },
+    { id: 'draftw', t: 'Выиграй матч в «Драфте»', ev: 'win:act:xdraft', n: 1, xp: 200 },
+    { id: 'squad', t: 'Сыграй дружеский матч', ev: 'end:squad', n: 1, xp: 140 },
+    { id: 'sbc', t: 'Сдай состав в «Испытаниях»', ev: 'sbc', n: 1, xp: 140 },
+    { id: 'sbc2', t: 'Сдай два состава в «Испытаниях»', ev: 'sbc', n: 2, xp: 200 },
+    { id: 'wch', t: 'Сыграй матч «Испытания недели»', ev: 'end:xm:wch', n: 1, xp: 140 },
+    { id: 'auction', t: 'Выиграй аукцион', ev: 'win:act:auction-bot', n: 1, xp: 130 },
+    { id: 'pen', t: 'Сыграй серию пенальти', ev: 'end:xm:pen', n: 1, xp: 110 },
+    { id: 'penw', t: 'Выиграй серию пенальти', ev: 'win:xm:pen', n: 1, xp: 130 },
+  ];
+  // четыре задания дня — из четырёх разных групп, и внутри группы по кругу: вчерашнее сегодня не повторяется
+  const DAYSET = [['win2', 'games2', 'play3', 'win3', 'pack', 'win4', 'play6', 'pack3'], ['div', 'divw', 'div2'],
+    ['draft', 'sbc', 'wch', 'squad', 'draftw', 'sbc2'], ['auction', 'pen', 'penw']];
+  function dayPick(d, avail) {
+    const n = Math.floor(Date.parse(d) / 864e5), out = [];
+    DAYSET.forEach((G, g) => { const L = G.filter((id) => avail.some((x) => x.id === id)); if (L.length) out.push(L[(n + g * 2) % L.length]); });
+    return out;
+  }
+  const WEEKLY = [
+    { id: 'w-win15', t: 'Выиграй 15 матчей', ev: 'win', n: 15, xp: 450 },
+    { id: 'w-win25', t: 'Выиграй 25 матчей', ev: 'win', n: 25, xp: 650 },
+    { id: 'w-play30', t: 'Сыграй 30 матчей', ev: 'end', n: 30, xp: 400 },
+    { id: 'w-games4', t: 'Сыграй в 4 разных режимах', ev: 'game', n: 4, xp: 450 },
+    { id: 'w-pack8', t: 'Открой 8 паков', ev: 'pack', n: 8, xp: 450 },
+    { id: 'w-auction5', t: 'Выиграй 5 аукционов', ev: 'win:act:auction-bot', n: 5, xp: 500 },
+    { id: 'w-draft3', t: 'Выиграй 3 матча в «Драфте»', ev: 'win:act:xdraft', n: 3, xp: 550 },
+    { id: 'w-div5', t: 'Сыграй 5 матчей в дивизионе', ev: 'end:div:match', n: 5, xp: 500 },
+    { id: 'w-div3', t: 'Выиграй 3 матча в дивизионе', ev: 'win:div:match', n: 3, xp: 500 },
+  ];
+  const SEASONAL = [
+    { id: 's-win60', t: 'Выиграй 60 раз за сезон', ev: 'win', n: 60, xp: 500 },
+    { id: 's-play120', t: 'Сыграй 120 матчей за сезон', ev: 'end', n: 120, xp: 400 },
+    { id: 's-div25', t: 'Сыграй 25 матчей в дивизионе', ev: 'end:div:match', n: 25, xp: 500 },
+    { id: 's-pack25', t: 'Открой 25 паков', ev: 'pack', n: 25, xp: 400 },
+    { id: 's-draft10', t: 'Выиграй 10 матчей в «Драфте»', ev: 'win:act:xdraft', n: 10, xp: 600 },
+  ];
+  // убранные задания: новых таких нет, но выполненное до обновления можно забрать
+  const GONE = [
+    { id: 'games3', t: 'Сыграй в 3 разные игры', ev: 'dgame', n: 3, xp: 150 },
+    { id: 'dly', t: 'Угадай «Игрока дня»', ev: 'win:act:dly', n: 1, xp: 150 },
     { id: 'duel', t: 'Сыграй «Футбольную дуэль»', ev: 'end:ng:duel', n: 1, xp: 120 },
     { id: 'wordle', t: 'Сыграй в Wordle', ev: 'end:ng:wordle', n: 1, xp: 100 },
     { id: 'wordlew', t: 'Отгадай слово в Wordle', ev: 'win:ng:wordle', n: 1, xp: 140 },
-    { id: 'auction', t: 'Выиграй аукцион', ev: 'win:act:auction-bot', n: 1, xp: 130 },
     { id: 'nation', t: 'Сыграй «Угадай сборную»', ev: 'end:act:nation', n: 1, xp: 100 },
     { id: 'nationw', t: 'Угадай сборную', ev: 'win:act:nation', n: 1, xp: 130 },
     { id: 'pick', t: 'Обыграй бота в «Этого или того»', ev: 'win:act:pick-bot', n: 1, xp: 130 },
     { id: 'ttt', t: 'Сыграй в «Тики-таку»', ev: 'end:act:ttt', n: 1, xp: 110 },
     { id: 'trumps', t: 'Выиграй в «Козыри»', ev: 'win:ng:trumps', n: 1, xp: 140 },
     { id: 'career', t: 'Угадай игрока по карьере', ev: 'win:act:guess-career', n: 1, xp: 130 },
-    { id: 'draft', t: 'Сыграй матч в «Драфте»', ev: 'end:act:xdraft', n: 1, xp: 150 },
-    { id: 'draftw', t: 'Выиграй матч в «Драфте»', ev: 'win:act:xdraft', n: 1, xp: 200 },
-    { id: 'squad', t: 'Сыграй матч «Моим составом»', ev: 'end:squad', n: 1, xp: 140 },
-    // 31.12: больше разных
-    { id: 'win3', t: 'Выиграй 3 раза', ev: 'win', n: 3, xp: 150 },
     { id: 'games4', t: 'Сыграй в 4 разные игры', ev: 'dgame', n: 4, xp: 180 },
-    { id: 'sbc', t: 'Сдай состав в «Испытаниях»', ev: 'sbc', n: 1, xp: 140 },
-    { id: 'sbc2', t: 'Сдай два состава в «Испытаниях»', ev: 'sbc', n: 2, xp: 200 },
-    { id: 'wch', t: 'Сыграй матч «Испытания недели»', ev: 'end:xm:wch', n: 1, xp: 140 },
     { id: 'club', t: 'Угадай клуб', ev: 'win:act:club', n: 1, xp: 130 },
     { id: 'hl', t: 'Сыграй в «Дороже или дешевле»', ev: 'end:act:hl', n: 1, xp: 100 },
     { id: 'transfer', t: 'Угадай, куда ушёл игрок', ev: 'win:act:transfer', n: 1, xp: 130 },
@@ -224,33 +259,13 @@ const Rewards = (() => {
     { id: 'top10', t: 'Сыграй в «Топ-10»', ev: 'end:ng:top10', n: 1, xp: 110 },
     { id: 'connect', t: 'Сыграй в «Связи»', ev: 'end:ng:connect', n: 1, xp: 110 },
     { id: 'lineup', t: 'Угадай состав', ev: 'win:ng:lineup', n: 1, xp: 140 },
-  ];
-  // четыре задания дня — из четырёх разных групп, и внутри группы по кругу: вчерашнее сегодня не повторяется
-  const DAYSET = [['win2', 'games3', 'play3', 'win3', 'pack', 'games4', 'win4', 'play6', 'pack3'], ['wordle', 'nationw', 'career', 'club', 'whoami', 'wordlew', 'transfer', 'lineup', 'nation', 'dly'],
-    ['draft', 'sbc', 'wch', 'squad', 'draftw', 'sbc2'], ['auction', 'ttt', 'hl', 'trumps', 'connect', 'pick', 'top10', 'duel']];
-  function dayPick(d, avail) {
-    const n = Math.floor(Date.parse(d) / 864e5), out = [];
-    DAYSET.forEach((G, g) => { const L = G.filter((id) => avail.some((x) => x.id === id)); if (L.length) out.push(L[(n + g * 2) % L.length]); });
-    return out;
-  }
-  const WEEKLY = [
-    { id: 'w-win15', t: 'Выиграй 15 раз', ev: 'win', n: 15, xp: 450 },
-    { id: 'w-win25', t: 'Выиграй 25 раз', ev: 'win', n: 25, xp: 650 },
-    { id: 'w-play30', t: 'Сыграй 30 матчей', ev: 'end', n: 30, xp: 400 },
     { id: 'w-dly4', t: 'Угадай «Игрока дня» 4 раза', ev: 'win:act:dly', n: 4, xp: 500 },
     { id: 'w-games5', t: 'Сыграй в 5 разных игр', ev: 'game', n: 5, xp: 450 },
-    { id: 'w-pack8', t: 'Открой 8 паков', ev: 'pack', n: 8, xp: 450 },
-    { id: 'w-auction5', t: 'Выиграй 5 аукционов', ev: 'win:act:auction-bot', n: 5, xp: 500 },
-    { id: 'w-draft3', t: 'Выиграй 3 матча в «Драфте»', ev: 'win:act:xdraft', n: 3, xp: 550 },
     { id: 'w-wordle5', t: 'Отгадай 5 слов в Wordle', ev: 'win:ng:wordle', n: 5, xp: 500 },
-  ];
-  const SEASONAL = [
-    { id: 's-win60', t: 'Выиграй 60 раз за сезон', ev: 'win', n: 60, xp: 500 },
-    { id: 's-play120', t: 'Сыграй 120 матчей за сезон', ev: 'end', n: 120, xp: 400 },
     { id: 's-dly15', t: 'Угадай «Игрока дня» 15 раз', ev: 'win:act:dly', n: 15, xp: 500 },
-    { id: 's-pack25', t: 'Открой 25 паков', ev: 'pack', n: 25, xp: 400 },
-    { id: 's-draft10', t: 'Выиграй 10 матчей в «Драфте»', ev: 'win:act:xdraft', n: 10, xp: 600 },
   ];
+  // режимы, которые идут в задания; всё остальное (угадайки, викторины, головоломки) мимо
+  const MAIN = /^(div:match|act:xdraft|act:auction-bot|squad|xm:\w+|sbc|pack)$/;
   // выбор заданий детерминирован по дню, чтобы при перезапуске не менялись
   function pick(pool, k, seed) {
     let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -265,9 +280,12 @@ const Rewards = (() => {
     if (q.week !== w) { q.week = w; q.wlist = pick(WEEKLY, 4, w).map((x) => ({ id: x.id, p: 0, done: false, got: false })); S().games = { week: w, ids: [] }; }
     if (q.season !== season()) { q.season = season(); q.slist = SEASONAL.map((x) => ({ id: x.id, p: 0, done: false, got: false })); }
     if (q.dgday !== d) { q.dgday = d; q.dg = []; }
+    // 01.01: невыполненные задания про мини-игры меняются на обычные сразу, не дожидаясь нового дня
+    const swap = (L, pool) => (L || []).forEach((x, i) => { if (x.done || !GONE.some((g) => g.id === x.id)) return; const n = pool.find((id) => !L.some((y) => y.id === id)); if (n) L[i] = { id: n, p: 0, done: false, got: false }; });
+    swap(q.list, [...dayPick(d, avail), ...avail.map((x) => x.id)]); swap(q.wlist, WEEKLY.map((x) => x.id).reverse()); swap(q.slist, SEASONAL.map((x) => x.id));
     return q;
   }
-  const qdef = (id) => DAILY.find((x) => x.id === id) || WEEKLY.find((x) => x.id === id) || SEASONAL.find((x) => x.id === id);
+  const qdef = (id) => DAILY.find((x) => x.id === id) || WEEKLY.find((x) => x.id === id) || SEASONAL.find((x) => x.id === id) || GONE.find((x) => x.id === id);
   function quest(ev, game = '') {
     const q = questSync();
     const hit = (def) => def.ev === ev || (game && def.ev === `${ev}:${game}`);
@@ -289,15 +307,15 @@ const Rewards = (() => {
   // win — победа, game — ключ игры ('ng:wordle', 'act:dly'…). Возвращает подпись для экрана итога.
   // 5.11: трофеи — только из дивизионов (js/division.js передаёт tro); мини-игры дают очки пропуска и задания (мяч-дропы убраны 25.12)
   function onEnd(win, game = '', tro = 0) {
-    const s = S();
-    quest('end', game);
+    const s = S(), main = MAIN.test(game);
+    if (main) quest('end', game);
     const g = s.games; if (g.week !== weekKey()) { g.week = weekKey(); g.ids = []; }
-    if (game && !g.ids.includes(game)) { g.ids.push(game); quest('game'); }
-    const q = questSync(); if (game && !q.dg.includes(game)) { q.dg.push(game); quest('dgame'); }
+    if (main && !g.ids.includes(game)) { g.ids.push(game); quest('game'); }
+    const q = questSync(); if (main && !q.dg.includes(game)) { q.dg.push(game); quest('dgame'); }
     addPassXp(win ? 20 : 5);
     if (tro > 0) addTrophies(tro);
     if (!win) { Store.save(); refresh(); safe('board', () => Board.submit()); return tro > 0 ? `<div class="rw-earn"><span>${Ui.get('trophy')} +${tro}</span></div>` : ''; }
-    quest('win', game);
+    if (main) quest('win', game);
     if (game) { const gw = Store.d.gw || (Store.d.gw = {}); gw[game] = (gw[game] || 0) + 1; } // победы по играм — для таблицы
     safe('board', () => Board.submit());
     let note = tro > 0 ? `<span>${Ui.get('trophy')} +${tro}</span>` : '';

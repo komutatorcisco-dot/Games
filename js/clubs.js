@@ -207,11 +207,9 @@ const Clubs = (() => {
       const timer = setInterval(() => Board.post('/club', { act:'battlePulse', game, code }).catch(() => {}), 15000);
       return () => { clearInterval(timer); Board.post('/club', { act:'battleClose', game, code }).catch(() => {}); };
     };
-    const opts = [{ label: 'Футбольная дуэль · вопросы', onClick: () => { Modal.close(); NG.open('duel', { mode: 'host', onCode: post('duel') }); } }];
-    opts.push({ label:'Мой состав · против соклубника', onClick: () => { Modal.close(); Promise.resolve(Squad.open()).then(() => XMatch.online(Squad.CTX, undefined, post('squad'))); } });
+    const opts = []; opts.push({ label:'Мой состав · против соклубника', onClick: () => { Modal.close(); Promise.resolve(Squad.open()).then(() => XMatch.online(Squad.CTX, undefined, post('squad'))); } });
     if (typeof Release === 'undefined' || Release.isOut('act:xdraft')) opts.push({ label: 'Драфт · матч составами', onClick: () => {
       Modal.close(); Promise.resolve(XDraft.open()).then(() => { if (XDraft.xiOf().every(Boolean)) XMatch.online(XMatch.DRAFT, undefined, post('xdraft')); else toast('Сначала собери драфт до конца'); }); } });
-    if (typeof Release === 'undefined' || Release.isOut('ng:trumps')) opts.push({ label: 'Козыри · карточки', onClick: () => { Modal.close(); NG.open('trumps', { online: true, onCode: post('trumps') }); } });
     opts.push({ label: 'Отмена', cls: 'ghost' });
     Modal.open('<h3 class="sk-h">Товарищеский матч</h3><p class="sk-p">Вызов появится в чате клуба. Оставайся на экране ожидания, пока соклубник принимает его. Выход или отмена закрывают комнату.</p>', opts);
   }

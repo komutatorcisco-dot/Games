@@ -72,3 +72,25 @@
   .lg-rw { display: grid; gap: 3px; justify-items: center; } .lg-rw i { display: flex; align-items: center; gap: 4px; font: 800 12px "Inter Tight", sans-serif; font-style: normal; }
   .lg-rw img { width: 18px; height: 18px; } .lg-rw i > i { flex: none; width: 14px !important; height: 14px !important; }
 }
+
+/* Плитки режимов: у всех одна полоса с названием в одну строку, картинка стоит ровно на ней */
+.mt .fm-plates .fm-plate { grid-template-rows: minmax(0, 1fr) 38px !important; }
+.mt .fm-plates .fm-pl-t { grid-row: 2; display: flex !important; align-items: center; height: 38px; padding: 0 12px !important; background: rgba(4,8,18,.82) !important; box-shadow: inset 0 2px 0 var(--pc) !important; }
+.mt .fm-plates .fm-pl-t b { font: 800 clamp(13.5px, 4vw, 16px)/1 "Inter Tight", sans-serif !important; text-transform: none !important; letter-spacing: 0 !important; white-space: nowrap; }
+.mt .fm-plates .fm-pl-x9 { inset: 7px 0 38px; gap: 6px; } .mt .fm-plates .fm-pl-x9 img { flex: none; height: 100%; width: auto; aspect-ratio: 1; object-fit: contain; object-position: 50% 100%; margin: 0 !important; }
+.mt .fm-plates .fm-pl-img { grid-row: 1; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 8px 10px 6px !important; object-position: 50% 50% !important; }
+@media (min-width: 700px) { .mt .fm-plates .fm-pl-t b { font-size: 17px !important; } }
+/* «События» без вкладок: путь занимает весь экран */
+body.fcm-on .fm-evw { grid-template-rows: minmax(0, 1fr); }
+
+/* состав стоя: карточки не налезают, панель в одну строку */
+@media (orientation: portrait) {
+  .fm-slot3 > em { font: 800 13px/1.4 "Inter Tight", sans-serif !important; } .fm-slot3 { transform-origin: 50% 50%; } .fm-slot3.on > em { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 0 6px; font-size: 11px !important; color: #ffd23c; box-shadow: none; background: #0f1a36; }
+  .fm-slot3:not(.on) > i { width: 52px; height: 52px; border-radius: 14px; box-shadow: none; background: rgba(6,24,18,.55); }
+  .fm-team.is3d .fm-tside { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) !important; gap: 8px 10px !important; padding: 10px 12px !important; border: 0 !important; box-shadow: none !important; background: #16244a !important; }
+  .fm-team.is3d .fm-tside .fm-club.ov3w { grid-column: 1 !important; padding: 0 !important; background: none !important; box-shadow: none !important; min-height: 0; } .fm-team.is3d .fm-tside .ov3 { width: 54px; transform: none !important; animation: none; } .fm-team.is3d .fm-tside .ov3-in { inset: 5px; } .fm-team.is3d .fm-tside .ov3-in b { font: 900 22px/1 "Inter Tight", sans-serif; } .fm-team.is3d .fm-tside .ov3-in small, .fm-team.is3d .fm-tside .ov3-sh { display: none; }
+  .fm-team.is3d .fm-tside .fm-stats { grid-column: 2 / 4 !important; } .fm-team.is3d .fm-tside .fm-stats span { padding: 0 !important; background: none !important; box-shadow: none !important; } .fm-team.is3d .fm-tside .fm-stats small { font: 600 13px/1.2 "Inter Tight", sans-serif; text-transform: none; letter-spacing: 0; color: #b9c8e2; } .fm-team.is3d .fm-tside .fm-stats b { font: 800 18px/1.2 "Inter Tight", sans-serif; }
+  .fm-team.is3d .fm-tside > .fm-btn { grid-column: auto !important; height: 38px; font-size: 14px !important; } .fm-team.is3d .fm-tside > .fm-btn.gold { grid-column: 1 / 3 !important; }
+}
+
+.on-nk { border: 0; padding: 0; background: none; color: inherit; font: 800 15px/1.3 "Inter Tight", sans-serif; }

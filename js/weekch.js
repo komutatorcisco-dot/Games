@@ -21,7 +21,7 @@ const WeekCh = (() => {
   function back() { if (!el || el.hidden) return false; if (view === 'home' || view === 'load') close(); else go(view === 'pick' ? 'team' : 'home'); return true; }
   function go(v, a = null) { view = v; arg = a; q = ''; draw(); if (el) el.querySelector('main').scrollTop = 0; }
   function frame(t, s, main, foot = '') { const o = el.querySelector('main'), y = o ? o.scrollTop : 0; el.innerHTML = `<header><button data-wc="back" aria-label="Назад">←</button><div><h2>${t}</h2>${s ? `<small>${s}</small>` : ''}</div></header><main>${main}</main>${foot ? `<footer>${foot}</footer>` : ''}`; el.querySelector('main').scrollTop = y; }
-  const draw = () => { if (el) ({ home, team, pick, over, load: () => {} })[view](); };
+  const draw = () => { if (el) el.classList.toggle('tm9', view === 'team'); if (el) ({ home, team, pick, over, load: () => {} })[view](); };
   // ---------- таблица ----------
   function load() {
     if (typeof Board === 'undefined' || !Board.ready()) return; const w = wk(), p = new Date(Date.parse(w) - 7 * 864e5).toISOString().slice(0, 10), ask = (k) => Board.post('/top', { scope: 'game', game: 'wch:' + k }).then((r) => (r && r.ok ? r : null)).catch(() => null);
@@ -45,12 +45,16 @@ const WeekCh = (() => {
   }
   let fc = null; const foes = () => { if (!fc || fc.w !== wk()) fc = { w: wk(), L: W().foes(T(), XDraft.pool(), XMatch.clubTeam) }; return fc.L; };
   // ---------- состав ----------
+  const nm9 = (p) => { const s = sur(p); if (!/^(Жуниор|Младший|Джуниор)$/.test(s)) return s; return String(typeof ruName === 'function' ? ruName(p.name) : p.name).split(' ')[0]; };
+  const PT9 = '<svg class="wc-ln" viewBox="0 0 100 130" preserveAspectRatio="none" aria-hidden="true"><path d="M4 4H96V126H4ZM4 65H96M25 4V23H75V4M25 126V107H75V126M38 4V11H62V4M38 126V119H62V126" /></svg><i class="wc-ci"></i>';
   function team() {
-    const s = S(), t = T(), X = xi(), bad = W().check(t, X), c = W().cost(X), n = X.filter(Boolean).length;
-    frame('Твой состав', esc(t.d), `<div class="wc-m ${c > t.money ? 'bad' : ''}"><span><small>Осталось</small><b>${t.money - c} млн</b></span><span><small>Рейтинг</small><b>${n ? XD.teamRating(X.filter(Boolean)) : '—'}</b></span><span><small>Химия</small><b>${n === 11 ? XD.chem('new', s.form, X).total : '—'}</b></span></div>
+    const s = S(), t = T(), X = xi(), bad = W().check(t, X), c = W().cost(X), n = X.filter(Boolean).length, rest = t.money - c;
+    const Y = XD.FORMATIONS[s.form].slots.map((z) => z.y), y0 = Math.min(...Y), y1 = Math.max(...Y), yy = (y) => (11 + (y - y0) / (y1 - y0 || 1) * 79).toFixed(1); // линии растянуты на всё поле, чтобы плашки не налезали
+    frame('Твой состав', esc(t.d), `<div class="wc-m ${rest < 0 ? 'bad' : ''}"><span><small>${rest < 0 ? 'Перебор' : 'Осталось'}</small><b>${Math.abs(rest)} млн</b></span><i><u style="width:${Math.min(100, Math.round(100 * c / t.money))}%"></u></i><span><small>Рейтинг</small><b>${n ? XD.teamRating(X.filter(Boolean)) : '—'}</b></span>${n === 11 ? `<span><small>Химия</small><b>${XD.chem('new', s.form, X).total}</b></span>` : ''}</div>
       <div class="wc-fm">${Object.keys(XD.FORMATIONS).map((f) => `<button class="${f === s.form ? 'on' : ''}" data-wc="form:${f}">${f}</button>`).join('')}</div>
-      <div class="x9-pt wc-pt">${XD.FORMATIONS[s.form].slots.map((z, i) => { const p = X[i]; return `<button data-wc="slot:${i}" class="${p ? 'p' : 'e'}" style="left:${8 + z.x * 0.84}%;top:${8 + z.y * 0.85}%">${p ? `<span>${XModes.kit.faceOf(p)}<b>${p.r}</b></span><em>${esc(sur(p))}</em><u>${W().price(p)} млн</u>` : `<span>${XD.RU[z.pos]}</span>`}</button>`; }).join('')}</div>
-      ${n && bad.length ? `<p class="x9-p c">${bad[0]}</p>` : ''}`, `${b('auto', n === 11 ? 'Собрать заново' : 'Собрать быстро', 'dim')}${b('start', 'Начать пять матчей', bad.length ? 'go off' : 'go')}`);
+      <div class="wc-pt">${PT9}${XD.FORMATIONS[s.form].slots.map((z, i) => { const p = X[i]; return `<button data-wc="slot:${i}" class="${p ? 'p' : 'e'}" style="left:${Math.max(12, Math.min(88, z.x))}%;top:${yy(z.y)}%">${p ? `${XModes.kit.faceOf(p) || '<i></i>'}<span><em>${esc(nm9(p))}</em><b>${p.r}</b><u>${W().price(p)} млн</u></span>` : `<i>+</i><span><em>${XD.RU[z.pos]}</em></span>`}</button>`; }).join('')}</div>
+      ${n === 11 && bad.length ? `<p class="x9-p c">${bad[0]}</p>` : ''}`, `${b('auto', n === 11 ? 'Заново' : 'Собрать быстро', 'dim')}${b('start', n < 11 ? `Ещё ${pl(11 - n, 'игрок', 'игрока', 'игроков')}` : 'Начать', bad.length ? 'go off' : 'go')}`);
+    const f9 = el.querySelector('.wc-fm .on'); if (f9) f9.parentNode.scrollLeft = f9.offsetLeft - f9.parentNode.clientWidth / 2 + f9.clientWidth / 2;
   }
   function list() { const s = S(), n = normName(q); return W().choices(T(), XDraft.pool(), s.form, xi(), +arg).filter((x) => !n || normName(x.p.name).includes(n) || normName(typeof ruName === 'function' ? ruName(x.p.name) : '').includes(n) || normName(x.p.club).includes(n)).sort((x, y) => y.ok - x.ok); }
   const rows = () => { const L = list().slice(0, 60); return L.length ? L.map((x) => `<button data-wc="take:${esc(x.p.name)}" class="${x.ok ? '' : 'no'}">${XModes.kit.faceOf(x.p) || '<i></i>'}<b>${esc(sur(x.p))}<small>${x.p.flag || ''} ${esc(x.p.club)}</small></b><strong>${x.p.r}</strong><em>${x.c} млн</em></button>`).join('') : '<p class="x9-p c">Никого не нашли</p>'; };

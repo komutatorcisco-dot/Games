@@ -115,3 +115,13 @@
 .cc.v2.up .cc-r b, .cc.v2.up .cc-r i, .cc.v2.up .cc-n b, .cc.v2.up .cc-st, .cc.v2.up .cc-st b, .cc.v2.up .cc-st span { color: #e9ffb0 !important; }
 .cc.v2.up .cc-r b { color: #d8ff6a !important; text-shadow: 0 0 .35em rgba(198,255,61,.55); }
 .cc.v2.up .cc-up { z-index: 4; }
+
+/* Прокачка на телефоне: карточка сверху, цена и кнопка под ней (раньше второй столбец уезжал за край) */
+@media (max-width: 640px) {
+  .lm { grid-template-columns: minmax(0, 1fr); gap: 6px; width: min(400px, calc(100vw - 28px)); padding: 14px 18px 18px; max-height: calc(100dvh - 24px); overflow: hidden auto; background: radial-gradient(90% 46% at 50% 24%, rgba(198,255,61,.2), transparent 70%), linear-gradient(180deg, #10180a, #05070b); }
+  .lm-stage { padding: 12px 0 20px; } .lm-rays { width: 300px; }
+  .lm-info { gap: 12px; justify-items: stretch; text-align: center; } .lm-info > b { font-size: 24px; line-height: 1.1; overflow-wrap: anywhere; } .lm-r { justify-content: center; gap: 14px; }
+  .lm-cost { gap: 8px; } .lm-cost span { min-width: 0; grid-template-columns: auto auto; justify-content: center; padding: 11px 8px; border-radius: 12px; } .lm-cost b { font-size: 19px; white-space: nowrap; }
+  body.fcm-on .lm-go { height: auto !important; min-height: 54px; padding: 10px 12px !important; font-size: 18px !important; line-height: 1.15 !important; white-space: normal; }
+  .lm-x { width: 44px; height: 44px; top: 8px; right: 8px; z-index: 3; }
+}

@@ -1692,3 +1692,9 @@ pen-view { position: absolute; inset: 0; display: block; overflow: hidden; backg
 .ck .ck-sh .fg30.flq31 { margin-right: 0; padding-right: 0; width: 100%; max-width: none; } .ck .fg30.flq31 > div { width: 100%; } .ck .ck-sh .fg30 + .fg30 button { letter-spacing: -.01em; font-size: 14px; }
 .ck .ck-sh .flq31 + .fg30 > div { grid-template-columns: repeat(5, auto); gap: 4px; } .ck .ck-sh .flq31 + .fg30 button { padding: 0 5px; }
 @media (max-width: 370px) { .ck .ck-sh .fg30 + .fg30 button { font-size: 13px; } }
+
+/* тренировка тактики: пять планов в ряд и полоса знания */
+.ck-pln > div { grid-template-columns: repeat(5, minmax(0, 1fr)); } .ck .ck-pln button { padding-inline: 0; min-width: 0; } .ck .ck-pln b { font-size: clamp(12.5px, 3.6vw, 14px); }
+.tw52 { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,.065); } .tw52 svg.tk29 { width: 46px; height: 46px; flex: none; } .tw52 > span { flex: 1; min-width: 0; display: grid; gap: 7px; } .tw52 b { font-size: 17px; } .tw52 small { font-size: 13.5px; color: #aab4c8; } .tw52 strong { font-size: 24px; }
+.tw52 i { height: 7px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.12); } .tw52 i u { display: block; width: calc(var(--v) * 1%); height: 100%; border-radius: 4px; background: var(--lime); }
+.ck .kn52 { text-decoration: none; font-size: 13px; line-height: 1.25; color: #c6cfe2; }

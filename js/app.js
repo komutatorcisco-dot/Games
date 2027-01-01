@@ -545,7 +545,6 @@ const App = (() => {
   function init() {
     Store.load(); if (OFFAPP) JGApp.prep();
     safe('Eco', () => Eco.hook()); // превью: монеты и карточки — на проверочном сервере (js/eco.js)
-    safe('ClubPath', () => ClubPath.hook()); // «Карьера»: задания глав считаются по событиям игры (js/clubpath.js)
     safe('Online presence', () => Online.startPresence());
     safe('Online seekers', () => Online.watch((g) => launchOnlineGame(g, true))); // плашка «Игрок ищет соперника»
     safe('Skins', () => Skins.apply());

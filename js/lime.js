@@ -70,7 +70,7 @@ const Lime = (() => {
     const c = Cards.get(key); if (!c) return close(true);
     const rr = r(c), u = up(key), max = rr >= ECON.lime.max, k = max ? null : cost(rr);
     const okP = k && n() >= k.pts, okC = k && (Store.d.coins || 0) >= k.coins;
-    const big = Math.min(200, Math.floor((innerHeight - 110) / 1.45));
+    const big = innerWidth <= 640 ? Math.max(130, Math.min(200, Math.floor((innerHeight - 400) / 1.45))) : Math.min(200, Math.floor((innerHeight - 110) / 1.45));
     const next = [1, 2, 3].map((i) => rr + i + 1 <= ECON.lime.max ? `<span><b>${rr + i}→${rr + i + 1}</b>${ico()}${F(cost(rr + i).pts)}</span>` : '').join('');
     el.innerHTML = `<div class="lm">
       <div class="lm-stage"><i class="lm-rays"></i><i class="lm-ring"></i><i class="lm-ring r2"></i><div class="lm-card">${Cards.html(c, { w: big })}</div><i class="lm-floor"></i></div>
@@ -78,7 +78,7 @@ const Lime = (() => {
         <small>Прокачка карточки</small><b>${esc(c.name)}</b>
         <div class="lm-r"><span class="lm-big">${rr}</span>${max ? '<em>максимум</em>' : `<i>→</i><span class="lm-big nx">${rr + 1}</span>`}${u ? `<u>+${u} прокачано</u>` : ''}</div>
         ${max ? '<p class="lm-note">Карточка прокачана до предела.</p>' : `<div class="lm-cost"><span class="${okP ? '' : 'no'}">${ico('big')}<b>${F(k.pts)}</b><small>у тебя ${F(n())}</small></span><span class="${okC ? '' : 'no'}"><i class="coin"></i><b>${F(k.coins)}</b><small>у тебя ${F(Store.d.coins || 0)}</small></span></div>
-        <button class="fm-btn gold lm-go" data-lm-up ${okP && okC ? '' : 'disabled'}>${okP && okC ? 'Прокачать +1' : okP ? 'Не хватает монет' : 'Не хватает лаймовых очков'}</button>
+        <button class="fm-btn gold lm-go" data-lm-up ${okP && okC ? '' : 'disabled'}>${okP && okC ? 'Прокачать +1' : okP ? 'Не хватает монет' : 'Не хватает лаймов'}</button>
         <div class="lm-next"><small>Дальше дороже</small>${next}</div>`}
         <p class="lm-note">Каждый уровень +1 к рейтингу и характеристикам. Прокачанную карточку нельзя продать. Лаймовые очки — из злых мячей, пропуска и пути трофеев.</p>
       </div><button class="lm-x" aria-label="Закрыть">✕</button></div>`;

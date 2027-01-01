@@ -110,11 +110,11 @@ const Online = (() => {
     function wait(text, code) {
       clearInterval(c.clock); const t0 = Date.now();
       c.clock = setInterval(() => { const el = cur === c && $('.on-clock', box); if (!el) return clearInterval(c.clock); const sec = Math.floor((Date.now() - t0) / 1000); el.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }, 1000);
-      box.innerHTML = `<div class="on-wrap on-wait"><div class="du-radar"><i></i><i></i><i></i><span>${esc(me().emo)}</span></div><h3>${text}</h3><span class="on-clock">0:00</span>
+      box.innerHTML = `<div class="on-wrap on-wait"><div class="du-radar"><i></i><i></i><i></i><span>${o.pic || esc(me().emo)}</span></div><h3>${text}</h3><span class="on-clock">0:00</span>
         ${code ? `<div class="du-code">${code.split('').map((ch, k) => `<b style="--i:${k}">${ch}</b>`).join('')}</div>
         <button class="btn gold" data-on="invite">${Ui.get('send')} Отправить приглашение</button><button class="btn ghost" data-on="copy">Скопировать код</button>` : ''}
         ${code && o.onCode ? '<p>Вызов в чате клуба. Оставайся здесь до подключения соперника. Отмена закроет вызов.</p>' : ''}
-        ${o.live ? '<p class="on-tip"></p>' : ''}<button class="btn ghost" data-on="menu">Отмена</button></div>`;
+        ${o.live ? `<p class="on-tip"></p>${o.info || ''}` : ''}<button class="btn ghost" data-on="menu">Отмена</button></div>`;
       acts = { menu: () => { mmStop(); if (o.live) leave(); else menu(); } };
     }
     function fail(msg) {
@@ -128,9 +128,9 @@ const Online = (() => {
     function killPeer() { clearInvite(); try { c.conn && c.conn.close(); } catch (e) { /* */ } try { c.peer && c.peer.destroy(); } catch (e) { /* */ } c.conn = null; c.peer = null; }
     const mmStop = () => { if (c.mm) { c.mm = false; mm({ act: 'cancel', game: o.game }); } };
 
-    async function random() {
+    async function random(again) {
       if (!Board.ready()) { toast('Онлайн работает в Telegram через бота @JacksonGamesbot'); if (o.live) leave(); return; }
-      wait('Ищем соперника…');
+      wait('Ищем соперника…'); if (again === true) { const tip = $('.on-tip', box); if (tip) tip.textContent = 'Тот игрок уже вышел. Ищем следующего.'; }
       try { await loadPeer(); } catch (e) { return fail(e.message); }
       if (cur !== c) return;
       const code = code5(), t0 = Date.now();
@@ -142,7 +142,7 @@ const Online = (() => {
         if (cur !== c || !c.mm || c.conn) return;
         const r = await mm({ act: 'find', game: o.game, code, nick: me().nick, emo: me().emo });
         if (cur !== c || !c.mm || c.conn) return;
-        if (r.ok && r.role === 'join') { c.mm = false; toast(`Соперник найден: ${String(r.nick || 'Игрок').slice(0, 16)}`); return join(r.code); }
+        if (r.ok && r.role === 'join') { c.mm = false; return join(r.code, true); }
         const h = $('.on-wait h3', box); if (h) h.textContent = r.ok && r.waiting > 1 ? `Ищем соперника… ищут: ${r.waiting}` : 'Ищем соперника…';
         const ms = Date.now() - t0;
         if (o.live && ms < 300000) { // дивизионы: только живой соперник, ищем до пяти минут; после первой минуты спрашиваем сервер реже
@@ -187,15 +187,17 @@ const Online = (() => {
       c.peer.on('connection', (x) => { if (c.conn) { x.on('open', () => x.close()); return; } wire(x, true); });
       c.peer.on('error', (e) => { if (e.type === 'unavailable-id') host(); else if (!c.conn) fail('Не удалось создать комнату'); });
     }
-    async function join(code) {
-      wait(`Подключаемся к ${code}…`);
+    // auto — соперника нашёл сервер: если он успел уйти, не ругаемся, а ищем следующего
+    async function join(code, auto) {
+      const miss = (text) => { if (cur !== c) return; if (auto && (c.again = (c.again | 0) + 1) < 6) { killPeer(); return random(true); } fail(text); };
+      wait(auto ? 'Соперник найден' : `Подключаемся к ${code}…`);
       try { await loadPeer(); } catch (e) { return fail(e.message); }
       if (cur !== c) return;
       killPeer();
       c.peer = new Relay.Peer(opts());
       c.peer.on('open', () => wire(c.peer.connect(PRE + code, { reliable: true }), false));
-      c.peer.on('error', (e) => fail(e.type === 'peer-unavailable' ? 'Комната не найдена — проверь код' : e.type === 'room-full' ? 'В комнате уже двое' : 'Не удалось подключиться'));
-      T(() => { if (!c.conn || !c.conn.open) fail('Не удалось подключиться'); }, 20000);
+      c.peer.on('error', (e) => miss(e.type === 'peer-unavailable' ? 'Комната не найдена — проверь код' : e.type === 'room-full' ? 'В комнате уже двое' : 'Не удалось подключиться'));
+      const P0 = c.peer; T(() => { if (c.peer === P0 && (!c.conn || !c.conn.open)) miss('Не удалось подключиться'); }, auto ? 9000 : 20000);
     }
     // рукопожатие: оба шлют hi {nick, emo, data}; хозяин отвечает go {seed}; дальше — сообщения режима
     function wire(x, isHost) {
@@ -211,12 +213,12 @@ const Online = (() => {
         const buf = []; link.onMsg = (m) => buf.push(m); // сообщения за время заставки не теряем
         Sound.play('whistle'); haptic('ok');
         const m = me();
-        box.innerHTML = `<div class="on-wrap on-found"><small>Соперник найден</small><div class="on-vs"><span><i>${esc(m.emo)}</i><b>${esc(m.nick)}</b></span><em>VS</em><span><i>${esc(op.emo)}</i><button class="btn ghost" data-social-room="${esc(x.peer)}">${esc(op.nick)}</button></span></div></div>`;
+        if (o.vs) box.innerHTML = o.vs(op); else box.innerHTML = `<div class="on-wrap on-found"><small>Соперник найден</small><div class="on-vs"><span><i>${esc(m.emo)}</i><b>${esc(m.nick)}</b></span><em>VS</em><span><i>${esc(op.emo)}</i><button class="on-nk" data-social-room="${esc(x.peer)}">${esc(op.nick)}</button></span></div></div>`;
         setTimeout(() => {
           if (cur !== c || !c.conn) return;
           link.onMsg = null; o.onReady(link);
           if (link.onMsg) buf.forEach((x) => link.onMsg(x));
-        }, 1300);
+        }, o.vs ? 3200 : 1300);
       };
       x.on('data', (m) => {
         if (!m || typeof m !== 'object') return;
@@ -242,16 +244,18 @@ const Online = (() => {
   // Плашка «Игрок ищет соперника»: пока ты в меню, раз в 20 с спрашиваем сервер, ищет ли кто-то матч прямо сейчас.
   // Нажал «Играть» — сразу встаёшь в поиск этого режима и попадаешь к нему. Отказался — этот режим молчит 3 минуты.
   const SEEK_TITLE = { duel: 'Футбольная дуэль', trumps: 'Козыри', xdraft: 'Драфт', div: 'Дивизионы' };
-  let seekTimer = null, seekMuted = {}, seekBar = null;
-  function seekHide() { if (seekBar) { seekBar.remove(); seekBar = null; } }
+  let seekTimer = null, seekMuted = {}, seekBar = null, seekFast = 0;
+  function seekHide() { clearTimeout(seekFast); if (seekBar) { seekBar.remove(); seekBar = null; } }
+  // пока плашка на экране, проверяем чаще: ушёл соперник — плашка исчезает, а не висит впустую
+  const seekKeep = (onPlay) => { clearTimeout(seekFast); seekFast = setTimeout(() => seekTick(onPlay), 9000); };
   async function seekTick(onPlay) {
     const idle = ['hub', 'profile', 'shop', 'rewards', 'board'].includes(Screens.current) && !document.hidden && !cur && !Modal.isOpen;
     if (!Board.ready() || !idle) return seekHide();
     const r = await mm({ act: 'peek' });
-    if (!r || !r.ok) return;
-    const now = Date.now(), game = ['div', 'duel', 'trumps', 'xdraft'].find((g) => r.waiting && r.waiting[g] > 0 && !(seekMuted[g] > now));
+    if (!r || !r.ok) return seekHide();
+    const now = Date.now(), game = ['div', 'xdraft'].find((g) => r.waiting && r.waiting[g] > 0 && !(seekMuted[g] > now));
     if (!game) return seekHide();
-    if (seekBar && seekBar.dataset.game === game) return;
+    if (seekBar && seekBar.dataset.game === game) return seekKeep(onPlay);
     seekHide();
     seekBar = document.createElement('div'); seekBar.className = 'seek-bar'; seekBar.dataset.game = game;
     seekBar.innerHTML = `<span class="seek-dot"></span><span><b>Игрок ищет соперника</b><small>${SEEK_TITLE[game]} · онлайн</small></span><button class="btn gold" data-seek="go">Играть</button><button class="seek-x" data-seek="x" aria-label="Скрыть">✕</button>`;
@@ -260,7 +264,7 @@ const Online = (() => {
       seekMuted[game] = Date.now() + (b.dataset.seek === 'x' ? 180000 : 30000); seekHide();
       if (b.dataset.seek === 'go') { Sound.play('tap'); onPlay(game); }
     });
-    document.body.appendChild(seekBar);
+    document.body.appendChild(seekBar); seekKeep(onPlay);
     haptic('pop');
   }
   function watch(onPlay) { if (seekTimer) return; seekTimer = setInterval(() => seekTick(onPlay), 60000); setTimeout(() => seekTick(onPlay), 6000); }

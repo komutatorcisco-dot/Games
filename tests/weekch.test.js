@@ -23,7 +23,9 @@ for (const x of ['2027-01-05T08:59:00Z', '2027-03-28T05:00:00Z', '2027-07-05T12:
 
 // задания: четыре разных, вчерашние сегодня не повторяются, за месяц видно почти все
 vm.runInContext(`var document={addEventListener(){}},window={},Eco=undefined;${fs.readFileSync('js/rewards.js', 'utf8').replace('const Rewards', 'var Rewards')}`, ctx);
-{ const Rw = ctx.Rewards, seen = new Set(); let y = []; for (let k = 0; k < 40; k++) { const d = new Date(D('2027-01-01') + k * 864e5).toISOString().slice(0, 10), L = Rw.dayPick(d, Rw.DAILY); assert.equal(new Set(L).size, 4, d); L.forEach((id) => { assert(Rw.qdef(id), id); assert(!y.includes(id), `${id} два дня подряд`); seen.add(id); }); y = L; } assert(seen.size >= 30, `разных заданий ${seen.size}`); }
+{ const Rw = ctx.Rewards, seen = new Set(); let y = []; for (let k = 0; k < 40; k++) { const d = new Date(D('2027-01-01') + k * 864e5).toISOString().slice(0, 10), L = Rw.dayPick(d, Rw.DAILY); assert.equal(new Set(L).size, 4, d); L.forEach((id) => { assert(Rw.qdef(id), id); assert(!y.includes(id), `${id} два дня подряд`); seen.add(id); }); y = L; } assert(seen.size >= 18, `разных заданий ${seen.size}`);
+  // мини-игр в заданиях нет ни в дне, ни в неделе, ни в сезоне
+  const src = fs.readFileSync('js/rewards.js', 'utf8'), live = src.slice(src.indexOf('const DAILY'), src.indexOf('const GONE')); assert(!/Wordle|Козыр|Игрок[ао]? дня|дуэл|ng:|act:dly/i.test(live), 'мини-игра в заданиях'); }
 // паки за дивизионы: чем выше, тем дороже
 vm.runInContext(fs.readFileSync('js/economy.js', 'utf8').replace(/^const (\w+)/gm, 'var $1'), ctx); { const v = (L) => L.reduce((a, lv) => a + ctx.ECON.packs[lv].price, 0), src = fs.readFileSync('js/division.js', 'utf8'), WEEK = JSON.parse(/const WEEK = (\[.*\]);/.exec(src)[1]), P = WEEK.map((x) => v(x[0])); assert(P.every((x, i) => !i || x > P[i - 1]), String(P)); const L = ctx.ECON.league.places.map((x) => v(x[2].packs || [])); assert(L.every((x, i) => !i || x < L[i - 1]), String(L)); console.log('дивизионы', P.join(' '), '· лига', L.join(' ')); }
 console.log('weekch ok');
