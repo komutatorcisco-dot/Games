@@ -1686,3 +1686,9 @@ pen-view { position: absolute; inset: 0; display: block; overflow: hidden; backg
 .ck .hr28 .tx .tg i.g { color: #a9dc7c; } .ck .hr28 .tx .tg i.r { color: #ff9d9d; } .ck .hr28 .tx .tg :is(i.o, i.y) { color: #ffc48a; }
 .ck .ht9 { grid-template-columns: repeat(3, 1fr); width: max-content; } .ck .ht9 i { width: auto; min-width: 15px; }
 .n9tk header:has(> span:first-child) { grid-template-columns: minmax(0, 1fr) auto; }
+/* фильтры: кнопка со словом, крупные переключатели */
+.ck .ck-find button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; min-width: 0; padding: 0 13px; white-space: nowrap; } .ck-find button span { font-size: 15px; font-weight: 700; } .ck .ck-find { grid-template-columns: minmax(0, 1fr) auto; }
+.ck .fg30.fx9 button { min-height: 50px; font-size: 16px; } .ck .fg30.fx9 .on { background: #b9e36a; color: #16210a; } .ck .qk30 { flex-wrap: nowrap; } .ck .qk30 button { flex: 1 1 auto; }
+.ck .ck-sh .fg30.fx9 { margin-right: 0; padding-right: 0; width: 100%; max-width: none; } .ck .fg30.fx9 > div { width: 100%; } .ck .ck-sh .fg30 + .fg30 button { letter-spacing: -.01em; font-size: 14px; }
+.ck .ck-sh .fx9 + .fg30 > div { grid-template-columns: repeat(5, auto); gap: 4px; } .ck .ck-sh .fx9 + .fg30 button { padding: 0 5px; }
+@media (max-width: 370px) { .ck .ck-sh .fg30 + .fg30 button { font-size: 13px; } }
