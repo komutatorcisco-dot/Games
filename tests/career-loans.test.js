@@ -23,7 +23,7 @@ const play = (s) => { const m = E.next(s), o = E.opp(s, m), L = E.live(s, m, o);
 { // имена читаются по-человечески
   const T = [...E.W.P.values()].map((q) => q.t); assert.ok(!T.some((t) => /Книгхт|Уригхт|Мицхал |Патрицк/.test(t))); }
 { // свой в аренде: статистика, строка за сезон, туры сходятся с таблицей
-  const s = E.create('Динамо Киев'); s.nf = 1; const p = s.sq.find((q) => E.canLend(s, q)); assert.ok(p); E.lend(s, p.i); while (E.next(s)) play(s); const x = p.lx; assert.ok(x.t > 10 && x.gm <= x.t && x.st <= x.gm && x.mn <= x.gm * 90 && x.l.length <= 6); x.l.forEach((m) => assert.ok(m[5] + m[6] <= m[2]));
+  const s = E.create('Динамо Киев'); s.nf = 1; const p = s.sq.find((q) => E.canLend(s, q)); assert.ok(p); p.c = s.season + 2; /* контракт дольше сезона, иначе он уйдёт летом */ E.lend(s, p.i); while (E.next(s)) play(s); const x = p.lx; assert.ok(x.t > 10 && x.gm <= x.t && x.st <= x.gm && x.mn <= x.gm * 90 && x.l.length <= 6); x.l.forEach((m) => assert.ok(m[5] + m[6] <= m[2]));
   const R = E.rounds(s, 'ukr', 1), g = {}; assert.strictEqual(R.length, E.tours(s)); R.forEach(([, m]) => m.forEach(([a, b, u, v]) => { g[a] = (g[a] || 0) + u; g[b] = (g[b] || 0) + v; })); Object.keys(g).forEach((c) => assert.strictEqual(g[c], s.tbl[c][4], c));
   assert.ok(E.moveOf(s, p).length === 1); E.nextSeason(s); if (x.gm) assert.ok(p.sh.some((q) => q[6] && q[0] === 1 && q[2] === x.gm)); assert.ok(!p.lx && !p.lo); E.W.L.ukr.forEach((c) => assert.ok(E.strength(s, c) > 45 && E.strength(s, c) < 95)); }
 { // перерыв: ведём — никто не просит отыграться, проигрываем — никто не хвалит план
