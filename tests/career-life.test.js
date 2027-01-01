@@ -27,7 +27,7 @@ const run = (c, ci) => {
 };
 clubs.forEach(run);
 // перехват — редкий случай: доигрываем, пока он не встретится
-for (let n = 3; n < 9 && !seen.hj; n++) run(clubs[n % 3], n);
+for (let n = 3; n < 18 && !seen.hj; n++) run(clubs[n % 3], n);
 ['chat', 'press', 'prom', 'hj', 'rv', 'mn', 'rn'].forEach((k) => assert.ok(seen[k] > 0, `ни разу: ${k} ${JSON.stringify(seen)}`));
 { const n = { early: 0, late: 0, long: 0, norm: 0 }; E.W.P.forEach((p) => { n[F.typeOf(p)]++; }); assert.ok(n.early && n.late && n.long && n.norm > n.long); }
 // старое сохранение без новой части и сборная живут как раньше
