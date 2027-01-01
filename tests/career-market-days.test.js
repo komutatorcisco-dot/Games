@@ -20,3 +20,5 @@ assert.deepStrictEqual(E.worldY(c).filter((n) => n < 5), [4, 3, 2, 1]);
 // где игрок сейчас, там история и заканчивается
 { let bad = 0, all = 0; W.P.forEach((p) => { const m = E.moveOf(c, p), x = m[0]; if (!x || E.ageOf(c, p) > 36 || x[6] === 'l' || x[7]) return; all++; if ((E.clubOf(c, p.k) || '') !== x[3]) bad++; }); assert.ok(bad < all * 0.03, `история расходится с клубом: ${bad} из ${all}`); }
 console.log('career-market-days ok', N, T, H.filter((x, i) => i % 6 === 0).map((x) => x[1]).join(' '));
+{ // деньги под намеченные сделки отложены: покупатель не тратит их дважды
+  const s = E.create('ЛНЗ'), Q = s.qm, all = [...E.W.C.keys()], was = all.map((c) => E.purse(s, c)); delete s.qm; const now = all.map((c) => E.purse(s, c)); s.qm = Q; assert.ok(all.every((c, i) => was[i] <= now[i] + 1e-6)); assert.ok(all.filter((c, i) => was[i] < now[i] - 1).length > 5, 'у покупателей отложены деньги'); }
