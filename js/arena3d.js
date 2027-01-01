@@ -12,10 +12,11 @@ const Arena3D = (() => {
     if (!loading) loading = addScript('vendor/three.min.js').catch(() => addScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'));
     return loading;
   }
-  let glOk = null;
+  let glOk = null, glT = -9999;
   function supported() {
     if (window.__lite && !window.__started) return false; // лёгкий запуск: 3D только после того, как игра открылась
-    if (glOk !== null) return glOk;
+    if (glOk) return true; // «нет» не запоминаем навсегда: графика могла быть занята
+    if (performance.now() - glT < 3000) return false; glT = performance.now();
     try { const c = document.createElement('canvas'), g = window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')); glOk = !!g; const x = g && g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); /* пробный холст сразу отпускаем */ } catch (e) { glOk = false; }
     return glOk;
   }
