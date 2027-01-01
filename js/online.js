@@ -6,7 +6,7 @@
 
 const Online = (() => {
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PRE = 'jacksongames-';
-  const SHORT = { xdraft: 'xd', trumps: 'tr' }, LONG = { xd: 'xdraft', tr: 'trumps' };
+  const SHORT = { xdraft: 'xd', trumps: 'tr', blitz: 'bz' }, LONG = { xd: 'xdraft', tr: 'trumps', bz: 'blitz' };
   const code5 = () => Array.from({ length: 5 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
   const me = () => ({ nick: String(Store.d.user.nick || 'Игрок').slice(0, 16), emo: Store.d.user.emoji || '⚽' });
   const opts = () => Object.assign({ debug: 0 }, window.DUEL_PEER || {});
@@ -43,7 +43,7 @@ const Online = (() => {
   }
   function setActivity(game) {
     // остальные режимы (карьера, мини-игры) уходят со следующим обычным пингом: лишних запросов нет
-    const next = /^[a-z0-9:-]{2,40}$/.test(game || '') ? game : 'hub', L = ['duel', 'xdraft', 'trumps', 'div'], was = activity;
+    const next = /^[a-z0-9:-]{2,40}$/.test(game || '') ? game : 'hub', L = ['duel', 'xdraft', 'trumps', 'div', 'blitz'], was = activity;
     if (next === activity) return;
     activity = next;
     if (next === 'hub' || L.includes(next) || L.includes(was)) refreshPresence();
@@ -238,12 +238,13 @@ const Online = (() => {
     const m = /^o_([a-z]+)_([A-Z0-9]{5})$/.exec(param || ''); if (!m) return false;
     const game = LONG[m[1]] || m[1];
     if (game === 'xdraft' && typeof XMatch !== 'undefined') { Promise.resolve(XDraft.open()).then(() => XMatch.online(XMatch.DRAFT, m[2])); return true; }
+    if (game === 'blitz') { Blitz.join(m[2]); return true; }
     if (game === 'trumps') { NG.open('trumps', { online: m[2] }); return true; }
     return false;
   }
   // Плашка «Игрок ищет соперника»: пока ты в меню, раз в 20 с спрашиваем сервер, ищет ли кто-то матч прямо сейчас.
   // Нажал «Играть» — сразу встаёшь в поиск этого режима и попадаешь к нему. Отказался — этот режим молчит 3 минуты.
-  const SEEK_TITLE = { duel: 'Футбольная дуэль', trumps: 'Козыри', xdraft: 'Драфт', div: 'Дивизионы' };
+  const SEEK_TITLE = { duel: 'Футбольная дуэль', trumps: 'Козыри', xdraft: 'Драфт', div: 'Дивизионы', blitz: 'Блиц' };
   let seekTimer = null, seekMuted = {}, seekBar = null, seekFast = 0;
   function seekHide() { clearTimeout(seekFast); if (seekBar) { seekBar.remove(); seekBar = null; } }
   // пока плашка на экране, проверяем чаще: ушёл соперник — плашка исчезает, а не висит впустую
@@ -253,7 +254,7 @@ const Online = (() => {
     if (!Board.ready() || !idle) return seekHide();
     const r = await mm({ act: 'peek' });
     if (!r || !r.ok) return seekHide();
-    const now = Date.now(), game = ['div', 'xdraft'].find((g) => r.waiting && r.waiting[g] > 0 && !(seekMuted[g] > now));
+    const now = Date.now(), game = ['div', 'blitz', 'xdraft'].find((g) => r.waiting && r.waiting[g] > 0 && !(seekMuted[g] > now));
     if (!game) return seekHide();
     if (seekBar && seekBar.dataset.game === game) return seekKeep(onPlay);
     seekHide();
