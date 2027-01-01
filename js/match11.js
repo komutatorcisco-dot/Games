@@ -128,7 +128,7 @@ const Match11 = (() => {
   function flash(e, q) {
     const m = q ? q.mine : v(e.s) === 0, goal = e.k === 'goal', ok = m ? goal : !goal; if (q && q.raw.kick) V.shown9 = 1;
     V.flash = goal ? (m ? 'goal' : 'bad') : ok ? 'ok' : 'no'; const x = !q ? (goal && e.as >= 0 ? `пас: ${nm(e.s, e.as)}` : '') : e.read ? (m ? 'соперник угадал' : 'ты угадал!') : m ? 'соперник ждал другого' : 'ты ждал другого';
-    V.gl = [e.s, e.i, goal || !q ? x : `${e.k === 'lost' ? 'мяч отобрали' : e.k === 'save' ? 'вратарь отбил' : 'мимо'}, ${x}`]; Sound.play(goal ? (m ? 'goal' : 'bad') : ok ? 'good' : 'bad'); if (ok) haptic('ok'); draw();
+    V.gl = [e.s, e.i, goal || !q ? x : `${e.k === 'lost' ? 'мяч отобрали' : e.k === 'save' ? 'вратарь отбил' : 'мимо'}, ${x}`]; Sound.play(goal ? (m ? 'goal' : 'bad') : ok ? 'good' : 'bad'); if (ok) haptic('ok'); draw(); if (goal) fx9('goal', m);
   }
   function reveal(ev, q) { ev.forEach((e) => { V.feed.unshift(told(e)); if (e.k !== 'lost') V.sh[v(e.s)]++; if (e.k === 'goal') V.shown[v(e.s)]++; if (e.k === 'goal' || q) flash(e, q); }); V.feed.length = Math.min(V.feed.length, 12); draw(); }
 
@@ -158,14 +158,16 @@ const Match11 = (() => {
   }
   function first8() {
     const K = V; if (!K || !K.f1 || !K.M.O.pre || K.f1.go) return; let c; if (online() && !host()) { if (!K.f9) return; c = K.f9; } else { if (K.f1.me === undefined || K.opF === undefined) return; c = K.me ? [K.opF, K.f1.me] : [K.f1.me, K.opF]; if (online()) K.link.send({ t: 'st', f: c }); }
-    K.f1.go = 1; K.opF = 1; firstUi(); setTimeout(() => { if (V !== K) return; const ev = Ord.step(K.M, c), P = ev.find((e) => e.k === 'cut'); firstUi(); K.busy = 1; if (P) clash9(!v(P.s), P.id, P.by, 1); else { ev.forEach((e) => fly9(v(e.s), e.id)); note9('<b>Одинаковый цвет</b><small>Оба приказа в силе</small>', 'g', 1300); } ordUi(); clearTimeout(K.t); K.t = setTimeout(() => { if (V !== K) return; K.busy = 0; loop(); }, 1300); }, 500);
+    K.f1.go = 1; K.opF = 1; firstUi(); setTimeout(() => { if (V !== K) return; const ev = Ord.step(K.M, c), P = ev.find((e) => e.k === 'cut'); firstUi(); K.busy = 1; if (P) clash9(!v(P.s), P.id, P.by, 1); else { ev.forEach((e) => fly9(v(e.s), e.id)); note9('<b>Одинаковый цвет</b><small>Оба приказа в силе</small>', 'g lo', 1300); } ordUi(); clearTimeout(K.t); K.t = setTimeout(() => { if (V !== K) return; K.busy = 0; loop(); }, 1300); }, 500);
   }
+  const fx9 = (k, ...a) => { const b = root && root.querySelector('.ck-pitch'); if (b && V && V.ord) OrdFx[k](b, ...a); }, big9 = (t, c) => note9(`<b>${t}</b>`, `${c} big`, 1250); // OrdFx — искры и волны, big9 — надпись лентой через всё поле
   const calm9 = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function note9(h, c, ms = 1700) { const n = root.querySelector('.od-n'), K = V; if (!n) return; n.innerHTML = h; n.className = 'od-n'; void n.offsetWidth; n.className = `od-n on ${c}`; clearTimeout(V.n9); V.n9 = setTimeout(() => { if (V === K) n.className = 'od-n'; }, ms); }
   // карточка на поле: своя вылетает из руки, чужая сверху; обе уходят в строку «что сейчас действует»
   const oCard = (i, id) => Orders.card(id, { u: (i ? V.fo : V.fc)[id], c: 'fly' });
   function put9(i, id) { const P = root.querySelector('.ck-pitch'), d = document.createElement('div'); d.className = 'od-fl'; d.innerHTML = oCard(i, id); P.appendChild(d); return d; }
   function fly9(i, id) {
+    setTimeout(() => fx9('order', Ord.L[id].c, !i), i ? 250 : 120);
     if (calm9() || document.hidden) return; const P = root.querySelector('.ck-pitch').getBoundingClientRect(), d = put9(i, id), w = d.offsetWidth, h = d.offsetHeight, x = i ? P.width - w - 12 : 12, y = i ? Math.max(104, P.height * 0.2) : P.height - h - 16, r = !i && V.slot && V.slot[id], a = r ? `translate(${r.left - P.left}px, ${r.top - P.top}px)` : i ? `translate(${x}px, ${-h}px)` : `translate(${x}px, ${P.height}px)`, z = `translate(${i ? P.width * 0.75 - w / 2 : P.width * 0.25 - w / 2}px, ${P.height - h * 0.5}px) scale(.35)`;
     d.animate([{ transform: a, opacity: i ? 0 : 1, easing: 'cubic-bezier(.2,1.1,.4,1)' }, { transform: `translate(${x}px, ${y}px) scale(1.06)`, opacity: 1, offset: 0.28 }, { transform: `translate(${x}px, ${y}px)`, opacity: 1, offset: 0.76, easing: 'cubic-bezier(.5,0,.9,.5)' }, { transform: z, opacity: 0 }], { duration: i ? 1500 : 1000, fill: 'both' }).onfinish = () => d.remove();
   }
@@ -175,13 +177,13 @@ const Match11 = (() => {
     [0, 1].forEach((i) => { const w9 = (i === 0) === me, d = put9(i, w9 ? win : lose), w = d.offsetWidth, q = i ? 1 : -1, rest = i ? c + 4 : c - w - 4, T = (x, r = 0, s = 1, dy = 0) => `translate(${x}px, ${y + dy}px) rotate(${r}deg) scale(${s})`; if (w9) d.style.zIndex = 8;
       d.animate(w9 ? [{ transform: T(rest + q * P.width * 0.6), opacity: 0 }, { transform: T(rest + q * 34, q * 7, 1.05), opacity: 1, offset: 0.16, easing: 'cubic-bezier(.6,0,1,.6)' }, { transform: T(rest - q * 14, -q * 5, 1.12), opacity: 1, offset: 0.27, easing: 'cubic-bezier(.2,1.6,.4,1)' }, { transform: T(c - w / 2, 0, 1.16), opacity: 1, offset: 0.42 }, { transform: T(c - w / 2, 0, 1.16), opacity: 1, offset: 0.86 }, { transform: T(c - w / 2, 0, 0.9), opacity: 0 }]
         : [{ transform: T(rest + q * P.width * 0.6), opacity: 0 }, { transform: T(rest, 0, 1), opacity: 1, offset: 0.16 }, { transform: T(rest, 0, 1), opacity: 1, offset: 0.26, easing: 'cubic-bezier(.1,.7,.5,1)' }, { transform: T(rest + q * 90, q * 38, 0.86, 26), opacity: 0.9, offset: 0.44 }, { transform: T(rest + q * 120, q * 70, 0.7, 150), opacity: 0, offset: 0.66 }, { transform: T(rest + q * 120, q * 70, 0.7, 150), opacity: 0 }], { duration: 1750, fill: 'both' }).onfinish = () => d.remove(); });
-    const K = V; setTimeout(() => { if (V !== K || !root) return; note9(h, `${me ? 'y' : 'n'} lo`, 1150); Sound.play(me ? 'good' : 'bad'); haptic(me ? 'ok' : 'bad'); }, 440);
+    const K = V; setTimeout(() => { if (V !== K || !root) return; fx9('hit', Ord.L[win].c, c, y + 52); const B9 = root.querySelector('.ck-pitch'); B9.classList.remove('od-sh'); void B9.offsetWidth; B9.classList.add('od-sh'); note9(h, `${me ? 'y' : 'n'} lo`, 1150); Sound.play(me ? 'good' : 'bad'); haptic(me ? 'ok' : 'bad'); }, 440);
   }
   // что случилось за минуту: кто что приказал и кто кого сбил
   function told9(ev, T) {
     const M = V.M; V.pend = V.pend.filter((x) => x.id !== T[V.me] && Ord.hand(M, V.me).includes(x.id)); const cut = ev.find((e) => e.k === 'cut'), K = V; if (V.queue.length > 4) return; // догоняем соперника: без показа
     if (cut) clash9(!v(cut.s), cut.id, cut.by); else ev.filter((e) => e.k === 'play').forEach((e) => { fly9(v(e.s), e.id); if (v(e.s)) Sound.play('tap'); });
-    if (M.q) { const mine = !v(M.q.s), pen = M.q.t === 'pen'; setTimeout(() => { if (V === K && root && K.M.q) note9(`<b>${pen ? 'Пенальти!' : mine ? 'Твой момент!' : 'Опасно!'}</b>`, mine ? 'y' : 'n', 1100); }, cut ? 1700 : 0); } else if (M.O.gold && !V.gd) { V.gd = 1; note9('<b>Золотой гол</b><small>Кто забьёт первым, тот и выиграл</small>', 'g', 2600); Sound.play('whistle'); } else if (M.min === Ord.LATE) note9('<b>Энергия ×2</b><small>Последние 15 минут</small>', 'g');
+    if (M.q) { const mine = !v(M.q.s), pen = M.q.t === 'pen'; setTimeout(() => { if (V === K && root && K.M.q) { big9(pen ? 'Пенальти!' : mine ? 'Твой момент!' : 'Опасно!', mine ? 'y' : 'n'); fx9('rush', mine); } }, cut ? 1700 : 0); } else if (M.O.gold && !V.gd) { V.gd = 1; note9('<b>Золотой гол</b><small>Кто забьёт первым, тот и выиграл</small>', 'g', 2600); Sound.play('whistle'); } else if (M.min === Ord.LATE) note9('<b>Энергия ×2</b><small>Последние 15 минут</small>', 'g');
   }
   const ordBars = () => `<div class="od-b">${[0, 1].map((i) => `<div class="${i ? 'op' : 'me'}"><div class="od-a no" data-o="${i}"></div><div class="od-m"><u data-b="${i}"></u><span>${i ? 'Его опасность' : 'Твоя опасность'}</span></div></div>`).join('')}</div>`;
   const ordHand = () => `<div class="od-e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 2 5 13.500h5L8.500 22 19 9.500h-5.500z"/></svg><b data-en></b><span><u class="w"></u><u class="f"></u></span><div class="od-nx" data-nx></div>${online() ? `<button class="sb9" data-m="sy" aria-label="Сказать">${CMode.icon('chat')}</button>` : ''}</div><div class="od-hd"></div>`;
