@@ -189,7 +189,9 @@ const Store = {
   },
   save(local) {
     this.d.ts = Date.now();
-    try { localStorage.setItem(this.KEY, JSON.stringify(this.d)); } catch (e) { /* приватный режим */ }
+    const j = JSON.stringify(this.d); try { localStorage.setItem(this.KEY, j); } catch (e) { // места нет: выбрасываем кеш картинок и пробуем ещё раз
+      try { Object.keys(localStorage).filter((k) => /^shot\./.test(k)).forEach((k) => localStorage.removeItem(k)); localStorage.setItem(this.KEY, j); } catch (x) { if (!this.full) { this.full = 1; if (typeof toast === 'function') toast('В телефоне нет места для сохранения. Не закрывай игру сразу, копия уходит в облако'); } }
+    }
     if (!local) Cloud.schedule();
   },
 };
@@ -256,7 +258,7 @@ const Cloud = (() => {
   // сервер оставил у себя копию с бо́льшим числом трофеев: сводим их вместе и отправляем ещё раз, но не чаще раза в минуту
   let ag9 = 0; function again9() { if (Date.now() - ag9 < 60000) return; ag9 = Date.now(); srvLast = ''; pull(); }
   // после хода в карьере копия уходит на сервер через 12 секунд, а не через две минуты
-  let carT = null; function career(now) { if (typeof OFFAPP !== 'undefined' && OFFAPP) { if (typeof JGApp !== 'undefined') JGApp.touch(); return; } if (!ready) return; if (now) { push(); pushSrv(); return; } clearTimeout(timer); timer = setTimeout(() => { timer = null; push(); }, 800); if (srvOn() && !carT) carT = setTimeout(() => { carT = null; pushSrv(); }, 12000); }
+  let carT = null; function career(now) { if (typeof OFFAPP !== 'undefined' && OFFAPP) { if (typeof JGApp !== 'undefined') JGApp.touch(); return; } if (!ready) return; if (now) { push(); pushSrv(); return; } clearTimeout(timer); timer = setTimeout(() => { timer = null; push(); }, 4000); /* сохранение в сотню кусков: не после каждого нажатия */ if (srvOn() && !carT) carT = setTimeout(() => { carT = null; pushSrv(); }, 12000); }
   // на другом устройстве сыграли дальше? Сначала читаем одну короткую отметку, всё сохранение — только если она новее
   let ck9 = 0; async function check(force) {
     if (!ready || busy || (!force && Date.now() - ck9 < 8000)) return false; ck9 = Date.now(); let d = null;
@@ -291,7 +293,7 @@ const Cloud = (() => {
   }
   async function readTg(p = pfx()) {
     if (!cs()) return null;
-    if (p && !(await call('getItems', [p + 'sn']) || {})[p + 'sn']) return readTg(''); // первый запуск превью — копия настоящего сохранения
+    if (p) { const m = await call('getItems', [p + 'sn']); if (!m) return null; /* облако не ответило: это не «первый запуск», чужую копию не берём */ if (!m[p + 'sn']) return Store.loadedTs ? null : readTg(''); } // первый запуск превью — копия настоящего сохранения
     const meta = await call('getItems', [p + 'sn', p + 'st']);
     if (!meta || !+meta[p + 'sn']) return null;
     const keys = Array.from({ length: +meta[p + 'sn'] }, (_, i) => p + 's' + i);

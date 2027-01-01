@@ -75,8 +75,12 @@ const Career3D = (() => {
   const SPOT = { st: [0, -5.2, 13.5], ac: [-10.6, 9.2, 5], ba: [0.4, 11.4, 5.6], me: [11.2, 8.4, 4.6], sc: [16.2, -3.4, 4.4], fa: [-16, -2.4, 4.4] };
 
   // ---------- сцена ----------
+  // телефон может отобрать графику (свернули Telegram, мало памяти): мёртвый холст выбрасываем, сцену просим собрать заново
+  const dead = () => !!R && R.getContext().isContextLost(); let tL = 0;
+  function lost(say = 1) { const x = R; if (!x) return; stop(); R = null; try { x.dispose(); } catch (e) { /* уже мёртв */ } if (say && performance.now() - tL > 4000) { tL = performance.now(); setTimeout(() => dispatchEvent(new Event('c3lost')), 500); } }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && dead()) lost(); });
   function rend() {
-    if (R) return R; R = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power', preserveDrawingBuffer: false }); R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.domElement.addEventListener('webglcontextlost', () => { stop(); R = null; }); return R;
+    if (dead()) lost(0); if (R) return R; R = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power', preserveDrawingBuffer: false }); R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; const own = R; R.domElement.addEventListener('webglcontextlost', () => { if (R === own) lost(); }); return R;
   }
   function light(sc, night, size) { sc.add(new THREE.HemisphereLight(night ? 0x9cc4ff : 0xd8efff, night ? 0x24402f : 0x7fae7a, night ? 0.6 : 0.5)); const d = new THREE.DirectionalLight(night ? 0xe6f1ff : 0xfff0d6, night ? 1.35 : 1.75); d.position.set(size * 0.8, size * 1.25, size * 0.75); d.castShadow = true; d.shadow.mapSize.set(1024, 1024); Object.assign(d.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 1, far: size * 4 }); d.shadow.bias = -0.0006; d.shadow.normalBias = 0.05; sc.add(d); return d; }
   function free(o) { o.traverse((n) => { if (n.geometry) n.geometry.dispose(); if (n.material) [].concat(n.material).forEach((m) => { if (m.map) m.map.dispose(); if (m.alphaMap) m.alphaMap.dispose(); m.dispose(); }); }); }

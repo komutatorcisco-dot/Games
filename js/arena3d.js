@@ -14,8 +14,9 @@ const Arena3D = (() => {
   }
   let glOk = null;
   function supported() {
+    if (window.__lite && !window.__started) return false; // лёгкий запуск: 3D только после того, как игра открылась
     if (glOk !== null) return glOk;
-    try { const c = document.createElement('canvas'); glOk = !window.__lite && !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { glOk = false; }
+    try { const c = document.createElement('canvas'), g = window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')); glOk = !!g; const x = g && g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); /* пробный холст сразу отпускаем */ } catch (e) { glOk = false; }
     return glOk;
   }
   const W = 105, H = 68;

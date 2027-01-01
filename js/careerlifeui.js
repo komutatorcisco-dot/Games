@@ -62,7 +62,7 @@ const CareerLifeUI = (C) => {
   }
 
   // ---------- промотка дней: город клуба живёт, солнце ходит по небу, события всплывают карточками ----------
-  const WD = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'], KI = { match: 'play', pre: 'sc', rec: 'cross', off: 'smile', hol: 'smile', tr: 'bolt' }; let V = null;
+  const WD = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'], KI = { match: 'play', pre: 'sc', rec: 'cross', off: 'home', hol: 'home', tr: 'bolt' }; let V = null;
   const spd = () => (Store.d.ccds === 2 ? 2 : 1), len = () => (spd() === 2 ? 620 : 1250);
   function open() {
     const s = S(), root = C.root(); if (V || !s || !s.d) return; const m = E.next(s), n0 = E.day(s), N = E.daysLeft(s), h = document.createElement('div'); h.className = 'lf-dv'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Идут дни');
@@ -106,5 +106,5 @@ const CareerLifeUI = (C) => {
     C.save(); C.paint(); return true;
   }
   const typeV = (p) => { const k = F.typeOf(p), [t, d] = F.TYPE[k], a = E.ageOf(S(), p); return t && (k === 'long' || a <= (k === 'early' ? 21 : 26)) ? `<section class="lf-ty"><i>${I('up')}</i><span><b>${t}</b><small>${d}</small></span></section>` : ''; };
-  return { row, staffPage, SH, relV, relDot, renV, planV, campV, askV, endV, typeV, act, sync, close, get on() { return !!V; } };
+  return { row, staffPage, SH, relV, relDot, renV, planV, campV, askV, endV, typeV, act, sync, close, back3: () => { if (V) city(S()); }, get on() { return !!V; } };
 };

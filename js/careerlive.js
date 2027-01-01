@@ -8,7 +8,7 @@
 const CLive = (() => {
   // камера кадра: [откуда], [куда], вертикальный угол, ширина/высота кадра
   const CAM = { lock: [[0, 1.62, 0], [0, 1.64, -3.82], 46.4, 900 / 1260], walk: [[0, 1.5, 3], [0, 1.36, -3], 78.58, 900 / 1260], bye: [[0, 1.5, 3.5], [0, 1.36, -3], 51.1, 1200 / 860] };
-  let R = null, cur = null, seq = 0;
+  let R = null, cur = null, seq = 0, offT = 0;
   const ok = () => typeof PlayerKit !== 'undefined' && typeof Arena3D !== 'undefined' && Arena3D.supported(), RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const add = (src) => new Promise((y, n) => { const s = document.createElement('script'); s.src = src; s.onload = y; s.onerror = n; document.head.appendChild(s); });
   let ld = null; const load = () => ld || (ld = Arena3D.three().then(() => THREE.GLTFLoader || add('vendor/three-ext/GLTFLoader.js')).then(() => THREE.DRACOLoader || add('vendor/three-ext/DRACOLoader.js')).then(() => THREE.SkeletonUtils || add('vendor/three-ext/SkeletonUtils.js')).then(() => {
@@ -16,13 +16,13 @@ const CLive = (() => {
   }).catch((e) => { ld = null; throw e; }));
   const ez = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); }, wait = (ms) => new Promise((f) => setTimeout(f, ms));
   function rend() {
-    if (R) return R; R = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' }); R.debug.checkShaderErrors = false;
+    clearTimeout(offT); if (R && R.getContext().isContextLost()) { stop(); R = null; } if (R) return R; R = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' }); R.debug.checkShaderErrors = false;
     R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.86; R.domElement.className = 'l27';
-    R.domElement.addEventListener('webglcontextlost', () => { stop(); R = null; }); return R;
+    const own = R; R.domElement.addEventListener('webglcontextlost', () => { if (R === own) { stop(); R = null; } }); return R;
   }
   function stop() {
     const m = cur; seq++; if (!m) return; cur = null; cancelAnimationFrame(m.raf); if (m.end) m.end(false); m.men.forEach(drop); m.own.forEach((o) => { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); });
-    if (R && R.domElement.parentNode) R.domElement.remove();
+    if (R && R.domElement.parentNode) R.domElement.remove(); clearTimeout(offT); offT = setTimeout(() => { if (cur || !R) return; const x = R; R = null; x.dispose(); x.forceContextLoss(); }, 15000); // вторую графику без дела не держим: у телефона мало памяти
   }
   // оттенок кожи по портрету: шесть готовых тонов модели, от светлого к тёмному
   const tone = (h) => { const n = parseInt(h.slice(1), 16), l = (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11; return l > 163 ? 0 : l > 146 ? 1 : l > 128 ? 2 : l > 106 ? 3 : l > 80 ? 4 : 5; };
