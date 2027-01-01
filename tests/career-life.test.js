@@ -15,7 +15,7 @@ const run = (c, ci) => {
   for (let y = 0; y < 3; y++) {
     while (E.next(s)) {
       let g = 0; while (s.d && g++ < 90) {
-        s.bud = Math.max(s.bud, 8000); /* покупаем часто, иначе перехват не встретить */ if (E.open(s) && Math.random() < 0.12 && E.spots(s) > 0) { const x = E.scout(s)[0]; if (x) E.sign9(s, x.p.k, () => E.buy(s, x.p.k)); }
+        s.bud = Math.max(s.bud, 8000); /* покупаем часто, иначе перехват не встретить */ if (E.open(s) && Math.random() < 0.3 && E.spots(s) > 0) { const x = E.scout(s)[0]; if (x) E.sign9(s, x.p.k, () => E.buy(s, x.p.k)); }
         E.dayOn(s); const q = F.pend(s); if (q && !q.r && Math.random() < 0.8) { one(q.k); const n = s.sq.length, b = s.bud, w = E.wbud(s), tg = (s.tg || []).find((x) => x.p && x.p.i === q.i), pay = tg && tg.$, i = Math.floor(Math.random() * (q.k === 'press' || q.k === 'hj' ? 3 : 2)), r = F.reply(s, i); if (r) { assert.ok(r.t); assert.strictEqual(F.reply(s, 0), null, 'дважды не отвечаем'); if (q.k === 'hj') { if (r.ok) assert.strictEqual(s.bud, i ? b : b - q.$); else { one('lost'); assert.strictEqual(s.bud, b + pay); assert.ok(E.wbud(s) >= w, 'место в зарплатном бюджете вернулось'); assert.ok(!(s.tg || []).includes(tg)); assert.strictEqual(E.clubOf(s, tg.p.k), q.c); } } assert.strictEqual(s.sq.length, n); } }
         s.ev = null; s.pv = null; same(s);
       }
