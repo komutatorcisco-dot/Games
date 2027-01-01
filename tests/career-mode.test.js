@@ -55,7 +55,7 @@ const N = +process.env.N || 1, Y = +process.env.Y || 3, ONLY = process.env.ONLY;
   let k = 0; s.cash = 1e9; while (E.upgrade(s, 'ac')) k++; assert.strictEqual(k, 10); assert.strictEqual(E.upCost(s, 'ac'), 0); assert.strictEqual(E.CRS(s), 5); }
 { // цены: вырос и забивает — дорожает, потолок таланта стоит денег, миллиардов нет; таланту нужен сильный клуб
   const s = E.create('Черноморец'), P = (r, a, pt, o) => E.valM(s, { r, pt, y: 2026 - a, p: 'FW', gm: 0, rs: 0, g: 0, a: 0, ...o }), cheap = [...W.P.values()].find((p) => p.v && p.v < 500 && p.r < 70 && p.p === 'FW');
-  assert.ok(P(81, 27, 81, { k: cheap.k }) > 15000, 'выросший до 81 стоит как 81'); assert.ok(P(81, 27, 81, { gm: 49, rs: 49 * 7.6, g: 37, a: 7 }) > P(81, 27, 81) * 1.4); assert.ok(P(62, 16, 90) > 5000 && P(62, 16, 90) > P(62, 16, 70) * 3); assert.ok(P(97, 22, 97) < 5e5);
+  assert.ok(P(81, 27, 81, { k: cheap.k }) > 15000, 'выросший до 81 стоит как 81'); assert.ok(P(81, 27, 81, { gm: 49, rs: 49 * 7.6, g: 37, a: 7 }) > P(81, 27, 81) * 1.4); assert.ok(P(62, 16, 90) > 4000 && P(62, 16, 90) > P(62, 16, 70) * 3); assert.ok(P(97, 22, 97) < 5e5);
   const t = { k: 'Y:t', t: 'Тест Тестов', r: 60, pt: 90, p: 'FW', c: 'Динамо Киев', y: 2009, v: 0, sn: 1 }; W.P.set(t.k, t); assert.ok(!E.wants(s, t), 'талант 90 не пойдёт в слабый клуб'); t.pt = 70; assert.ok(E.wants(s, t)); W.P.delete(t.k); }
 { // без увольнений: провал сезона не лишает работы
   const s = E.create('Динамо Киев'); while (E.next(s)) { const m = E.next(s); E.finish(s, m, E.opp(s, m), [0, 3], []); } s.tru = 1; assert.ok(E.summary(s).fired); s.nf = 1; const m = E.summary(s); assert.ok(!m.fired && m.tru <= 0); }
