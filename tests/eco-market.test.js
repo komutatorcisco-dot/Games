@@ -132,6 +132,7 @@ const total = () => sql.prepare('SELECT SUM(coins) AS s FROM eco_wallet').get().
   // ---- заработок с потолком дня, стартовый пак один раз ----
   const e1 = await call(60, { act: 'earn', src: 'login', n: 900, op: op() }), e2 = await call(60, { act: 'earn', src: 'login', n: 900, op: op() });
   assert.ok(e1.got === 900 && e2.got === T.ECON.earn.cap.login - 900 && e2.capped, 'потолок дня по источнику');
+  for (let i = 0; i < 25; i++) { const m = await call(61, { act: 'earn', src: 'match', n: T.ECON.earn.match.win, op: op() }); assert.ok(m.got === T.ECON.earn.match.win && !m.capped, `победа в дивизионе ${i + 1} за день оплачена`); }
   const sp = await call(60, { act: 'starter', nat: 'Франция', op: op() });
   assert.ok(sp.ok && sp.keys.length >= 15, 'стартовый пак собран сервером');
   const rar = sp.keys.map((k) => sql.prepare('SELECT rar FROM eco_cat WHERE key = ?').get(k).rar);

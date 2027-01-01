@@ -92,11 +92,10 @@ const Division = (() => {
       rematch: k < 2 ? (r) => { s.live = Date.now(); fin(r.score); game(T, op, r.link, r.seed, k + 1); } : null });
     if (!ok) { s.live = 0; L.close(); }
   }
-  // монеты за матч (25.12): победа, ничья, поражение — в ECON.earn.match; первые perDay матчей в день, за сдачу онлайн — ничего
-  const today = () => { const s = S(), d = Day.key(); if (!s.cn || s.cn.d !== d) s.cn = { d, n: 0 }; return s.cn; };
+  // монеты за матч (25.12): победа, ничья, поражение — в ECON.earn.match, за каждый матч (01.01: лимита в день нет), за сдачу онлайн — ничего
   const outcome = (score) => (score[0] > score[1] ? 'win' : score[0] === score[1] ? 'draw' : 'loss');
-  const pay = (score) => (today().n < ECON.earn.match.perDay ? ECON.earn.match[outcome(score)] / ECON.earn.k * Eco.K() : 0);
-  const note = (score) => { const c = pay(score), M = ECON.earn.match.perDay; return c ? `${PTS[outcome(score)] > 0 ? '+' : '−'}${Math.abs(PTS[outcome(score)])} очков · +${Eco.fmt(c)} монет · матч ${today().n + 1} из ${M} сегодня` : `Монеты за ${M} матчей сегодня уже получены`; };
+  const pay = (score) => ECON.earn.match[outcome(score)] / ECON.earn.k * Eco.K();
+  const note = (score) => { return `${PTS[outcome(score)] > 0 ? '+' : '−'}${Math.abs(PTS[outcome(score)])} очков · +${Eco.fmt(pay(score))} монет`; };
   // результат матча дивизиона
   function result(score, quit) {
     const s = S(); if (!s.live || Date.now() - s.live > 30 * 60e3) { s.live = 0; return false; }
@@ -107,7 +106,7 @@ const Division = (() => {
     if (res === 'win') s.w++; else if (res === 'draw') s.dr++; else s.l++;
     const i1 = idx(); s.best = Math.max(s.best, i1); week(); s.wbest = Math.max(s.wbest, i1);
     const t = tro(res, i0);
-    if (got) { today().n++; Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(Math.round(got / Eco.K()), 'match'); }
+    if (got) { Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(Math.round(got / Eco.K()), 'match'); }
     s.last = { res, score, coins: got, dp: s.pts - p0, tro: t, up: i1 > i0, i: i1, at: Date.now() };
     if (i1 > i0 && typeof Notify !== 'undefined') setTimeout(() => Notify.division(name(i1)), 1500);
     Store.save();
