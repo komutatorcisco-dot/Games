@@ -5,7 +5,7 @@
 // приказов по минутам, поэтому у обоих телефонов матч один и тот же.
 'use strict';
 const Ord = (() => {
-  const V = 1, DECK = 8, MAX = 30, MIN = 90, GOLD = 105, LATE = 75; // энергия в третях: 30 — это десять делений
+  const V = 2, DECK = 8, MAX = 30, MIN = 90, GOLD = 105, LATE = 75; // энергия в третях: 30 — это десять делений
   const COL = ['Давление', 'Скорость', 'Контроль'], BEATS = [2, 0, 1]; // кого сбивает цвет
   // c — цвет, e — цена, d — сколько минут действует, p — опасность за минуту, x — особенность, t — что делает, r — кто на карточке
   const L = [
@@ -47,7 +47,7 @@ const Ord = (() => {
     for (const s of [0, 1]) { const id = c[s]; if (id < 0) continue; const x = L[id].x; if (x === 'steal') { O.e[1 - s] = Math.max(0, O.e[1 - s] - 3); O.e[s] = Math.min(MAX, O.e[s] + 3); } else if (x === 'slow') O.bar[1 - s] = Math.max(0, O.bar[1 - s] - 14); }
     // сбивает тот, кто приказал сейчас; одновременно — по цвету
     const A = O.a.map((x) => x && x.id);
-    for (const s of [0, 1]) { const o = 1 - s; if (A[s] === null || A[o] === null || !beats(A[s], A[o])) continue; if (c[s] < 0 && c[o] < 0) continue; out.push({ k: 'cut', s, id: A[s], by: A[o] }); O.a[o] = null; O.cut[s]++; O.bar[s] += L[A[o]].x === 'risk' ? HIT * 2 : HIT; }
+    for (const s of [0, 1]) { const o = 1 - s; if (A[s] === null || A[o] === null || !beats(A[s], A[o])) continue; if (c[s] < 0 && c[o] < 0) continue; out.push({ k: 'cut', s, id: A[s], by: A[o] }); const h = HIT * (0.5 + O.a[o].t / L[A[o]].d * 0.6); O.a[o] = null; O.cut[s]++; O.bar[s] += L[A[o]].x === 'risk' ? h * 2 : h; /* сбить свежий приказ выгоднее, чем тот, что и так заканчивается */ }
     for (const s of [0, 1]) { const a = O.a[s], b = O.a[1 - s]; O.bar[s] += (SELF + (a ? L[a.id].p : 0)) * (b && L[b.id].x === 'bus' ? 0.5 : 1); O.e[s] = Math.min(MAX, O.e[s] + rate(M)); }
     for (const s of [0, 1]) { const a = O.a[s]; if (a && --a.t <= 0) O.a[s] = null; }
     const f = O.bar[0] >= FULL && (O.bar[1] < O.bar[0] || (O.bar[1] === O.bar[0] && M.dn % 2)) ? 0 : O.bar[1] >= FULL ? 1 : O.bar[0] >= FULL ? 0 : -1; if (f >= 0) moment(M, f); end(M); return out;
