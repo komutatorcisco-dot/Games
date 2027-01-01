@@ -20,8 +20,10 @@ const CareerChat = ((E) => {
   const quest = (k, r) => ({ k, r });
   // два последних ответа иногда меняются на запасные: одна и та же тема звучит по-разному
   function mixR(x, r) { const L = x.r.slice(); (x.m || []).forEach((o, i) => { if (r() > 0.5) L[2 + i] = o; }); return L; }
+  // на эту фразу есть свои ответы — берём их на место общих с тем же тоном
+  function ownR(T, k, q0, r) { const O = (T.OWN || {})[q0]; if (!O) return mixR(T.T[k], r); const B = T.T[k].r, L = B.map((o) => O.find((x) => x[0] === o[0]) || o); O.filter((x) => !B.some((o) => o[0] === x[0])).forEach((x) => { for (let i = L.length - 1; i >= 0; i--) if (!O.includes(L[i]) && !(L[i][4] && L[i][4].vow)) { L[i] = x; return; } }); return L; }
   function tell(s, p, t) { const c = put(s, box(s, p.i), 0, t); c.u = 1; return c; }
-  function start(s, p, k, r = R) { const T = C(); if (!T || !T.T[k] || !by(s, p.i)) return null; const c = box(s, p.i); if (c.q) return null; put(s, c, 0, any(T.HI, r)); put(s, c, 1, any(T.ME, r)); put(s, c, 0, fill(s, p, any(T.T[k].say, r))); c.u = 1; c.a = 0; c.q = quest(k, mixR(T.T[k], r)); p.cq = st(s).n; return c; }
+  function start(s, p, k, r = R) { const T = C(); if (!T || !T.T[k] || !by(s, p.i)) return null; const c = box(s, p.i); if (c.q) return null; put(s, c, 0, any(T.HI, r)); put(s, c, 1, any(T.ME, r)); const q0 = any(T.T[k].say, r); put(s, c, 0, fill(s, p, q0)); c.u = 1; c.a = 0; c.q = quest(k, ownR(T, k, q0, r)); p.cq = st(s).n; return c; }
 
   const TONE = { promise: 0.92, honest: 0.62, help: 0.8, push: 0.55, praise: 0.8, calm: 0.72, joke: 0.62 }, FX = { promise: [[10, 0], [2, 0]], honest: [[3, 1], [-8, 1]], help: [[7, 0], [-3, 0]], push: [[3, 1], [-9, 0]], praise: [[9, 0], [-2, 0]], calm: [[7, 0], [-4, 0]], joke: [[8, 1], [-6, 0]] };
   function likes(p, tone) { const T = E.TALK(), q = T && T.MOOD[E.traitOf(p)]; return (q && q[1][tone]) || 0; }
