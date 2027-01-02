@@ -86,6 +86,7 @@ const XMatch = (() => {
       save: (rec) => { m.rec = rec; Store.save(true); },
       leave: (on) => { C = ctx; if (on) { S().match = null; Store.save(); C.back(); } else { Store.save(); App.home(); } }, // свой матч сохранён: откроешь режим — продолжится
       end: (r) => { C = ctx; m.score = r.score; m.pens = r.pens && { a: r.pens.a.map(Boolean), b: r.pens.b.map(Boolean) }; m.st = [r.M.ch, r.M.on].map((x) => [x[r.me], x[1 - r.me]]);
+        if (C.screen === 'squad') CStat.add(r, { k: 'Товарищеский', n: (r.M.T[1 - r.me] || {}).name });
         m.goals = r.M.ev.filter((e) => e.k === 'goal').map((e) => [e.min, e.s === r.me ? 0 : 1, r.M.T[e.s].xi[e.i].name]); m.rec = null; end(); } });
     if (m.online) link = null; if (!ok) { S().match = null; Store.save(); C.back(); }
   }

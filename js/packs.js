@@ -16,6 +16,7 @@ const PackOpen = (() => {
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const anim = (el, k, o) => (el && el.animate && !reduce ? el.animate(k, o) : null);
   const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 60) : ms));
+  const PCOL = (lv) => (typeof PackFoil !== 'undefined' ? PackFoil.COL[lv] : LV[lv].css); // цвет обложки пака
   const rollLevel = () => { let x = Math.random() * LV.reduce((s, l) => s + l.w, 0), i = 0; while ((x -= LV[i].w) > 0 && i < LV.length - 1) i++; return i; };
 
   // модель пака: лицо с голограммой и обжимом, торец, задник; cap — верхняя полоска, которую срывают
@@ -52,6 +53,8 @@ const PackOpen = (() => {
     const list = best(res);
     if (!list.length) { onDone && onDone(); return; }
     const stage = $('.po-stage', el), top = list[0];
+    const F3 = typeof PackFoil !== 'undefined' ? (el._f3 || await foil(el, null, RCOL[top.c.rar])) : null;   // 02.01: сцена вскрытия (js/packfoil.js)
+    if (F3) F3.tear();
     // 1) лучшая карточка выходит крупно
     el.dataset.phase = 'walk';
     setCol(el, RCOL[top.c.rar]);
@@ -60,14 +63,22 @@ const PackOpen = (() => {
     $('.po-steps', el).innerHTML = '';
     const big = innerHeight > innerWidth ? Math.min(270, Math.floor(innerWidth * 0.68)) : Math.min(240, Math.floor(innerWidth * 0.4), Math.floor((innerHeight - 70) / 1.55)); // 19.12: стоя — крупно // лёжа карточка влезает по высоте
     stage.innerHTML = `<div class="po-walk"><div class="po-flip" style="--w:${big}px"><div class="po-back ${top.c.rar}"><b>ДЖ</b></div><div class="po-front">${Cards.html(top.c, { w: big })}</div></div>
-      <div class="po-tag ${top.isNew ? 'new' : ''}">${top.isNew ? 'NEW' : `+${top.coins} <i class="coin"></i>`}</div></div>`;
+      <div class="po-tag ${top.isNew ? 'new' : ''}">${top.isNew ? 'Новая' : `+${top.coins} <i class="coin"></i>`}</div></div>`;
+    if (F3) { const w3 = Math.round(Math.min(innerWidth * 0.74, innerHeight * 0.36)); el.style.setProperty('--w3', w3 + 'px'); $('.po-walk', stage).innerHTML = `<div class="po-c3" style="opacity:0">${Cards.html(top.c, { w: w3 })}</div>${$('.po-tag', stage).outerHTML}`; }
     if (typeof Photos !== 'undefined' && Photos.hydrate) Photos.hydrate(stage);
     const face = $('.cc-face', stage);
     if (face) {
       face.loading = 'eager'; face.decoding = 'async';
       if (face.decode) await Promise.race([face.decode().catch(() => {}), wait(250)]);
     }
-    const flip = $('.po-flip', stage), special = top.c.rar === 'legend' || top.c.rar === 'jack' || top.c.rar === 'future' || top.c.rar === 'forgotten';
+    const special = top.c.rar === 'legend' || top.c.rar === 'jack' || top.c.rar === 'future' || top.c.rar === 'forgotten';
+    if (F3) {
+      const hero = ORDER.indexOf(top.c.rar) >= ORDER.indexOf('gold'), c3 = $('.po-c3', stage), sk = () => F3.skip(); el.addEventListener('pointerdown', sk);
+      await F3.reveal({ flag: top.c.flag, nat: top.c.nat, pos: top.c.pos, r: top.c.r, club: top.c.club || top.c.series || '', crest: Cards.crestOf ? Cards.crestOf(top.c) : '' }, { intro: hero, color: el._f3 ? '' : RCOL[top.c.rar],
+        card: () => { c3.style.opacity = 1; anim(c3, [{ transform: 'perspective(900px) translateY(70px) rotateY(89deg) rotateZ(-6deg) scale(.68)', opacity: 0.2 }, { transform: 'perspective(900px) translateY(0) rotateY(-8deg) scale(1.06)', opacity: 1, offset: 0.72 }, { transform: 'perspective(900px) none', opacity: 1 }], { duration: 820, easing: 'cubic-bezier(.25,.75,.3,1)' }); } });
+      el.removeEventListener('pointerdown', sk);
+    } else {
+    const flip = $('.po-flip', stage);
     // выход как в FC: золото и выше — сначала страна, позиция, клуб, потом карточка
     if (ORDER.indexOf(top.c.rar) >= ORDER.indexOf('gold') || ['jg', 'ps', 'psp'].includes(top.c.rar)) { await walkIntro(el, top.c, special); } // 20.12: 3D-игрок из выхода убран по решению пользователя — простое лицо модели выглядело странно
     // подъём и прозрачность — у обёртки, поворот — у самой карточки: так 3D не сплющивается
@@ -80,42 +91,57 @@ const PackOpen = (() => {
     flash(el, special); haptic(special ? 'ok' : 'pop');
     Sound.play(special ? 'goal' : top.c.rar === 'gold' ? 'coin' : 'token');
     // Вспышка и звук отмечают редкость без десятков дополнительных частиц.
+    }
     $('.po-tag', stage).classList.add('on');
     const hint = $('.po-hint', el); hint.textContent = list.length > 1 ? `Нажми, чтобы увидеть все ${list.length}` : 'Нажми, чтобы продолжить';
     await tapOnce(el);
     hint.textContent = '';
     if (list.length === 1) return finish(el, list, { onDone, take, coins });
-    // 2) все карточки сеткой
-    el.dataset.phase = 'grid';
-    setCol(el, RCOL[top.c.rar]);
-    const n = list.length, land = innerWidth > innerHeight; // лёжа — шире ряд, карточки по высоте экрана
-    const cols = land ? (n <= 8 ? n : Math.ceil(n / 2)) : n <= 2 ? n : n === 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5; // 19.12: стоя — крупнее, по 3 в ряд // 23.11: лёжа до 8 карт — одним рядом
-    const W = Math.min(land ? 1100 : 480, innerWidth - (land ? 120 : 0)) - 32;
-    let w = Math.floor((W - (cols - 1) * 8) / cols);
-    // лёжа: по высоте свободного места между заголовком и кнопкой (не всего экрана) — иначе карточки обрезаются
-    // сверху и снизу; 1.5 — высота карточки к ширине, +22 — метка NEW/+монеты под карточкой
-    { const free = Math.max(120, innerHeight - (land ? 120 : 190)), rows = Math.ceil(n / cols); w = Math.max(56, Math.min(w, 190, Math.floor((free - (rows - 1) * 10) / rows / 1.5) - 18)); } // 23.11: место — весь экран минус кнопка внизу, карточки не уходят под неё
-    const nNew = list.filter((x) => x.isNew).length;
-    $('.po-k', el).textContent = `${n} ${plural(n, 'карточка', 'карточки', 'карточек')}`;
-    nm.textContent = nNew ? `НОВЫХ: ${nNew}` : 'НОВЫХ НЕТ'; nm.classList.remove('long'); slam(nm);
-    hint.textContent = n > 8 ? 'Листай список, чтобы увидеть все карточки' : '';
-    stage.innerHTML = `<div class="po-grid" style="--cols:${cols};--cw:${w}px">${list.map((x, i) => `<div class="po-cell ${x.c.rar}" style="--i:${i}">
-        ${Cards.html(x.c, { w })}
-        ${x.isNew ? '<i class="po-new">NEW</i>' : `<i class="po-dup">+${x.coins}</i>`}</div>`).join('')}</div>`;
-    if (typeof Photos !== 'undefined' && Photos.hydrate) Photos.hydrate(stage);
-    // 20.12: карточки раздаются по одной — вылетают из центра, разворачиваются лицом и садятся на место (нажатие — сразу все)
-    const cells = [...stage.querySelectorAll('.po-cell')], sr = stage.getBoundingClientRect(), cx = sr.left + sr.width / 2, cy = sr.top + sr.height / 2;
-    const step = Math.max(35, Math.min(110, 1100 / Math.max(1, cells.length)));
-    const anims = reduce ? [] : cells.map((c, k) => { const r = c.getBoundingClientRect(), dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
-      return anim(c, [{ transform: `translate(${dx}px, ${dy}px) rotateY(100deg) scale(.4)`, opacity: 0 },
-        { transform: 'translate(0, -8px) rotateY(-12deg) scale(1.06)', opacity: 1, offset: 0.7 },
-        { transform: 'none', opacity: 1 }], { duration: 520, delay: k * step, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' }); }).filter(Boolean);
-    cells.forEach((c, k) => setTimeout(() => { if (k % 2 === 0) Sound.play('tap'); }, k * step + 200));
-    const skip = () => anims.forEach((a) => a.finish());
-    el.addEventListener('pointerdown', skip, { once: true });
-    if (anims.length) await Promise.all(anims.map((a) => a.finished.catch(() => {})));
-    el.removeEventListener('pointerdown', skip);
+    // 2) все карточки: 9 на странице, дальше стрелки или свайп; нажатие на карточку — крупно (02.01)
+    const from = ($('.po-c3', stage) || $('.po-front', stage) || stage).getBoundingClientRect();
+    if (F3) F3.calm();
+    el.dataset.phase = 'grid'; setCol(el, el._f3 ? el.style.getPropertyValue('--rc') : RCOL[top.c.rar]);
+    const n = list.length, PER = 9, pages = Math.ceil(n / PER), nNew = list.filter((x) => x.isNew).length, dup = list.reduce((a, x) => a + (x.isNew ? 0 : x.coins), 0);
+    const head = document.createElement('div'); head.className = 'po-gh';
+    head.innerHTML = `<small>${n} ${plural(n, 'карточка', 'карточки', 'карточек')}</small><b>${nNew ? `Новых: ${nNew}` : 'Новых нет'}</b>${dup || coins ? `<em>${[dup ? `За повторы +${dup}` : '', coins ? `${dup ? 'в' : 'В'} паке +${coins}` : ''].filter(Boolean).join(', ')} <i class="coin"></i></em>` : ''}`;
+    $('.po-top', el).after(head);
+    const pgr = document.createElement('div'); pgr.className = 'po-pgr'; if (pages > 1) { pgr.innerHTML = '<button aria-label="Назад">‹</button><span></span><button aria-label="Вперёд">›</button>'; $('.po-foot', el).prepend(pgr); }
+    let pg = 0, busy = false, done = () => {}, lock = 0;
+    async function page(k, dir) {
+      if (busy || k < 0 || k >= pages) return; busy = true; pg = k;
+      const part = list.slice(k * PER, k * PER + PER), m = part.length, land = innerWidth > innerHeight, cols = land ? (m <= 5 ? m : Math.ceil(m / 2)) : m <= 2 ? m : m === 4 ? 2 : 3, rows = Math.ceil(m / cols);
+      const W = Math.min(innerWidth, land ? 1000 : 520) * 0.95 - 12, free = innerHeight - head.offsetHeight - (pages > 1 ? 142 : 100) - 8 * (rows - 1);
+      const w = Math.floor(Math.min((W - 7 * (cols - 1)) / cols, (free / rows - 22) / 1.46, 190));
+      if (pages > 1) { const [a, b] = pgr.querySelectorAll('button'); $('span', pgr).textContent = `${k + 1} / ${pages}`; a.disabled = !k; b.disabled = k === pages - 1; }
+      stage.innerHTML = `<div class="po-grid po-pg9" style="--cw:${w}px"><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px 7px;width:${w * cols + 7 * (cols - 1) + 1}px">${part.map((x, i) => `<button class="po-cell ${x.c.rar}" data-i="${k * PER + i}" aria-label="${esc(x.c.name)}">${Cards.html(x.c, { w })}${x.isNew ? '<em>Новая</em>' : `<em class="dup"><i class="coin"></i> +${x.coins}</em>`}</button>`).join('')}</div></div>`;
+      if (typeof Photos !== 'undefined' && Photos.hydrate) Photos.hydrate(stage);
+      const cells = [...stage.querySelectorAll('.po-cell')], step = dir ? 35 : 80;
+      const an = cells.map((c, j) => {
+        if (!j && !dir) { const r = c.firstElementChild.getBoundingClientRect(), s0 = from.width / r.width; c.style.zIndex = 2; return anim(c, [{ transform: `translate(${from.left + from.width / 2 - r.left - r.width / 2}px, ${from.top + from.height / 2 - r.top - r.height / 2}px) scale(${s0})` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.25,1)' }); }
+        return anim(c, [{ transform: `perspective(600px) translate(${dir * innerWidth * 0.3}px, ${dir ? 0 : 48}px) rotateY(70deg) scale(.74)`, opacity: 0 }, { transform: 'perspective(600px) none', opacity: 1 }], { duration: 430, delay: (dir ? 0 : 120) + j * step, easing: 'cubic-bezier(.2,.8,.25,1.02)', fill: 'backwards' }); }).filter(Boolean);
+      if (!reduce) cells.forEach((c, j) => setTimeout(() => { if (an.length && an[j] && an[j].playState !== 'finished') (typeof PackFoil !== 'undefined' ? PackFoil.play('deal') : 0); }, (dir ? 60 : 200) + j * step));
+      const skip = () => { lock = performance.now() + 360; an.forEach((a) => a.finish()); }; stage.addEventListener('pointerdown', skip, { once: true });
+      if (an.length) await Promise.all(an.map((a) => a.finished.catch(() => {})));
+      stage.removeEventListener('pointerdown', skip); busy = false; done();
+    }
+    let x0 = 0, y0 = 0;
+    stage.addEventListener('pointerdown', (e) => { x0 = e.clientX; y0 = e.clientY; });
+    stage.addEventListener('pointerup', (e) => { const d = x0 - e.clientX; if (Math.abs(d) > 45 && Math.abs(d) > Math.abs(y0 - e.clientY)) { lock = performance.now() + 360; page(pg + Math.sign(d), Math.sign(d)); } });
+    stage.addEventListener('click', (e) => {
+      const c = e.target.closest('.po-cell'); if (!c || busy || performance.now() < lock) return; const x = list[+c.dataset.i], z = document.createElement('div'); z.className = 'po-zoom';
+      z.innerHTML = `${Cards.html(x.c, { w: Math.round(Math.min(innerWidth * 0.78, innerHeight * 0.42)) })}<b>${esc(x.c.name)}</b>`; el.appendChild(z); if (typeof Photos !== 'undefined' && Photos.hydrate) Photos.hydrate(z);
+      anim(z, [{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); z.onclick = () => z.remove();
+    });
+    pgr.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) page(pg + (b === pgr.lastElementChild ? 1 : -1), b === pgr.lastElementChild ? 1 : -1); });
+    await page(0, 0);
     return finish(el, list, { onDone, take, coins });
+  }
+  // сцена вскрытия на слое: cover — номер обложки; пока грузится, плоский пак не показываем, не вышло — он вернётся
+  async function foil(el, cover, color) {
+    if (typeof PackFoil === 'undefined' || reduce || !PackFoil.can()) return null;
+    if (cover !== null) el.classList.add('s3w');
+    const f = await PackFoil.mount(el, { cover: cover === null ? null : pimg(cover, 'xxl'), color, wait: cover === null ? 900 : 2200 }).catch(() => null);
+    el.classList.remove('s3w'); if (f) el.classList.add('s3'); return f;
   }
   // три удара перед карточкой: флаг, позиция, эмблема клуба (нажатие пропускает)
   async function walkIntro(el, c, special) {
@@ -210,14 +236,16 @@ const PackOpen = (() => {
   // купленный пак: сначала сам пак крупно, нажатие — тряска и разрыв, потом карточки
   async function packIntro(el, lv, name, look = lv) {
     const stage = $('.po-stage', el);
-    el.dataset.phase = 'pack'; setCol(el, LV[lv].css);
+    el.dataset.phase = 'pack'; setCol(el, PCOL(lv));
     $('.po-k', el).textContent = 'Твой пак'; const nm = $('.po-name', el); nm.textContent = name || LV[lv].name; nm.classList.toggle('long', nm.textContent.length > 13); slam(nm);
     stage.innerHTML = `<div class="po-pack" data-lv="${lv}">${art(look, 'xxl')}</div>`;
     const packEl = $('.po-pack', stage), hint = $('.po-hint', el);
     anim(packEl, [{ transform: 'translateY(50vh) rotateX(40deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,1,.3,1)' });
     hint.textContent = 'Нажми на пак, чтобы открыть';
+    const f3 = foil(el, look, PCOL(lv));
     await tapOnce(el);
     hint.textContent = '';
+    if ((el._f3 = await f3)) { el._f3.tear(); return; }
     await crack(el, packEl);
     await wait(320);
   }
@@ -300,7 +328,7 @@ const PackOpen = (() => {
   }
   const slam = (nm) => { nm.classList.remove('slam'); void nm.offsetWidth; nm.classList.add('slam'); const el = nm.closest('.po'), g = el && $('.po-ghost', el); if (g) { g.textContent = nm.textContent; g.style.setProperty('--n', Math.max(6, nm.textContent.length)); g.classList.remove('slam'); void g.offsetWidth; g.classList.add('slam'); } };
   const tapOnce = (el) => new Promise((r) => { const f = (e) => { if (e.target.closest('.po-x')) return; el.removeEventListener('pointerup', f); r(); }; setTimeout(() => el.addEventListener('pointerup', f), 250); });
-  function close(el) { if (el.classList.contains('out')) return; Cover.off(); el.classList.add('out'); setTimeout(() => el.remove(), 320); }
+  function close(el) { if (el.classList.contains('out')) return; Cover.off(); el.classList.add('out'); if (el._f3) el._f3.stop(); setTimeout(() => el.remove(), 320); }
 
   // ---------- сам пак ----------
   // contents(level) → { coins, cards:[keys] }; commit(got) записывает награду и возвращает [{c,isNew,coins}]
@@ -310,15 +338,15 @@ const PackOpen = (() => {
     const got = contents ? contents(final) : { coins: 0, cards: [] };
     const el = layer('pack');
     let level = minLevel, started = false, busy = false, opened = false;
-    setCol(el, LV[level].css);
+    setCol(el, PCOL(level));
     el.dataset.phase = 'pack';
     $('.po-k', el).textContent = title || (gift ? 'Подарок · пак дня' : 'Пак дня');
     $('.po-name', el).textContent = LV[level].name; $('.po-ghost', el).textContent = LV[level].name; el.classList.add('meter');
-    $('.po-steps', el).innerHTML = LV.map((l, i) => `<i style="--c:${l.css}" class="${i <= level ? 'on' : ''}"></i>`).join('');
+    $('.po-steps', el).innerHTML = LV.map((l, i) => `<i style="--c:${PCOL(i)}" class="${i <= level ? 'on' : ''}"></i>`).join('');
     const stage = $('.po-stage', el);
     stage.innerHTML = `<div class="po-pack" data-lv="${level}">${art(level, 'xxl', false, !!angry)}</div>`;
     const hint = $('.po-hint', el); hint.textContent = 'Жми на пак — редкость может вырасти';
-    const packEl = $('.po-pack', stage);
+    const packEl = $('.po-pack', stage), f3 = angry ? Promise.resolve(null) : foil(el, level, PCOL(level)).then((f) => (el._f3 = f));
     const AIMG = 'img/packs/angry-360.webp?v=a2';
     if (angry) { el.classList.add('angry'); const im = $('.fpk-img', packEl); im.src = AIMG; im.parentNode.style.webkitMaskImage = im.parentNode.style.maskImage = `url(${AIMG})`; }
     anim(packEl, [{ transform: 'translateY(50vh) rotateX(40deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,1,.3,1)' });
@@ -326,7 +354,7 @@ const PackOpen = (() => {
 
     function setLevel(lv) {
       level = lv;
-      setCol(el, LV[lv].css);
+      setCol(el, PCOL(lv));
       const f = $('.fpk', packEl); f.className = f.className.replace(/\bp\d\b/, 'p' + lv); $('.fpk-f em', packEl).textContent = LV[lv].short; const im = $('.fpk-img', packEl); if (im && !angry) { im.src = pimg(lv, 'xxl'); im.parentNode.style.webkitMaskImage = im.parentNode.style.maskImage = `url(${pimg(lv, 'xxl')})`; }
       const nm = $('.po-name', el); nm.textContent = LV[lv].name; slam(nm);
       $$('.po-steps i', el).forEach((s, i) => s.classList.toggle('on', i <= lv));
@@ -335,13 +363,16 @@ const PackOpen = (() => {
     async function tap() {
       if (busy || opened) return;
       busy = true;
+      const F = await f3;
       if (!started) { started = true; $('.po-x', el).hidden = true; onStart && onStart(); }
+      if (level === final && F) { opened = true; hint.textContent = ''; F.tear(); return showCards(el, commit ? commit(got) : [], { coins: got.coins, take: 'Забрать', onDone: () => { onTake && onTake(got); onDone && onDone(got); } }); }
       Sound.play('kick'); haptic('tap');
       if (level < final) {
-        if (!angry) anim($('.fpk-b', packEl), [{ transform: 'none' }, { transform: 'translateY(-26px) rotateY(180deg) scale(1.06)', offset: 0.5 }, { transform: 'rotateY(360deg)' }], { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' });
+        if (F) F.level(pimg(level + 1, 'xxl'), PCOL(level + 1));
+        else if (!angry) anim($('.fpk-b', packEl), [{ transform: 'none' }, { transform: 'translateY(-26px) rotateY(180deg) scale(1.06)', offset: 0.5 }, { transform: 'rotateY(360deg)' }], { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' });
         else anim($('.fpk-b', packEl), [{ transform: 'none' }, { transform: 'translateY(-34px) rotate(-200deg) scale(.9)', offset: 0.45 }, { transform: 'translateY(4px) rotate(-360deg) scale(1.08, .9)', offset: 0.8 }, { transform: 'rotate(-360deg)' }], { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' });
         await wait(300);
-        setLevel(level + 1); flash(el, level >= 3);
+        setLevel(level + 1); if (!F) flash(el, level >= 3);
         Sound.play(level === 4 ? 'whistle' : level >= 3 ? 'goal' : 'coin'); haptic(level >= 3 ? 'ok' : 'pop');
         if (level === 4 && typeof confetti === 'function') confetti();
         await wait(380);

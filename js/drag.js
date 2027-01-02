@@ -6,13 +6,14 @@ const Drag = (() => {
   document.addEventListener('click', (e) => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
   // root — контейнер, sel — селектор перетаскиваемых элементов, ok(el) — можно ли тянуть, drop(from, to) — что сделать
-  function swap(root, sel, { ok = () => true, drop }) {
+  function swap(root, sel, { ok = () => true, drop, start, end, near = 0, now = false }) {
     let st = null;
     const clear = () => {
       if (!st) return;
       clearTimeout(st.t);
       if (st.el) { st.el.classList.remove('dg-src'); st.el.style.translate = ''; if (st.el.parentElement) st.el.parentElement.classList.remove('dg-par'); }
       if (st.over) st.over.classList.remove('dg-over');
+      if (st.on && end) end();
       document.body.classList.remove('dg-on');
       st = null;
     };
@@ -20,11 +21,13 @@ const Drag = (() => {
       // тянем саму карточку (через translate — не ломает её собственный transform и стили)
       st.on = true; st.el.classList.add('dg-src'); if (st.el.parentElement !== root) st.el.parentElement.classList.add('dg-par'); document.body.classList.add('dg-on');
       if (typeof haptic === 'function') haptic('pop');
+      if (start) start(st.el);
     };
     const move = (x, y) => {
       st.el.style.translate = `${x - st.x}px ${y - st.y}px`;
       const t = document.elementFromPoint(x, y), to = t && t.closest(sel);
-      const over = to && to !== st.el && root.contains(to) ? to : null;
+      let over = to && to !== st.el && root.contains(to) ? to : null;
+      if (!over && near) { let d0 = near; root.querySelectorAll(sel).forEach((q) => { if (q === st.el) return; const r = q.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y); if (d < d0) { d0 = d; over = q; } }); } // чуть промахнулся — берём ближайшего
       if (over !== st.over) { if (st.over) st.over.classList.remove('dg-over'); if (over) over.classList.add('dg-over'); st.over = over; }
     };
     root.addEventListener('pointerdown', (e) => {
@@ -38,13 +41,13 @@ const Drag = (() => {
       if (!st || e.pointerId !== st.id) return;
       if (!st.on) {
         // мышью — начинаем сразу при сдвиге; пальцем — только после короткого удержания (иначе это прокрутка)
-        if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8) { if (e.pointerType === 'mouse') begin(); else return clear(); } else return;
+        if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8) { if (now || e.pointerType === 'mouse') begin(); else return clear(); } else return;
       }
       move(e.clientX, e.clientY);
     });
     const up = (e) => {
       if (!st || e.pointerId !== st.id) return;
-      if (st.on) { swallow = true; setTimeout(() => { swallow = false; }, 400); const a = st.el, b = st.over; clear(); if (b) drop(a, b); return; }
+      if (st.on) { swallow = true; setTimeout(() => { swallow = false; }, 400); const a = st.el, b = st.over, at = [e.clientX - st.x, e.clientY - st.y]; clear(); if (b) drop(a, b, at); else if (at && a.animate) a.animate([{ translate: `${at[0]}px ${at[1]}px` }, { translate: '0px 0px' }], { duration: 220, easing: 'ease-out' }); return; }
       clear();
     };
     window.addEventListener('pointerup', up);

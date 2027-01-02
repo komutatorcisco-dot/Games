@@ -57,7 +57,7 @@ const Division = (() => {
     const K = Object.keys(H); if (K.length > 30) delete H[K.sort((a, b) => H[a][4] - H[b][4])[0]];
   }
   const meets = (x) => { if (!x) return 'Первая встреча'; const n = x[1] + x[2] + x[3]; return `Личные встречи ${x[1]}:${x[3]}${x[2] ? `, ничьих ${x[2]}` : ''}${n >= 3 && x[1] < x[3] ? '. Пора отомстить' : ''}`; };
-  const medal = (i, w) => `<img src="img/div/d${Math.max(0, Math.min(9, i | 0))}-192.webp?v=4" alt="" style="width:${w}px;height:${w}px">`;
+  const medal = (i, w) => `<img src="img/div/d${Math.max(0, Math.min(9, i | 0))}-192.webp?v=5" alt="" style="width:${w}px;height:${w}px">`;
   // «ты против него»: значок дивизиона, имя, рейтинг, серия, три лучших игрока
   function versus(A, B, x) {
     const top = (t) => t.xi.slice().sort((a, b) => b.r - a.r).slice(0, 3).map((p) => { const c = Cards.all().find((k) => k.name === p.name || k.n0 === p.name), id = (c && c.face) || p.face, u = c && c.faceUrl ? c.faceUrl : id && /^[\w-]+$/.test(String(id)) ? faceSrc(id) : ''; return u ? `<img src="${esc(u)}" alt="">` : ''; }).join('');
@@ -87,10 +87,10 @@ const Division = (() => {
   }
   // матч с живым соперником; k — который это реванш подряд (не больше двух)
   function game(T, op, L, seed, k) {
-    const s = S(), fin = (score, quit) => { s.live = s.live || Date.now(); const d = result(score, quit); if (d) meet(op, outcome(score)); Store.save(); }; s.live = Date.now(); Store.save();
+    const s = S(), stat = (r) => CStat.add(r, { k: 'Дивизионы', n: op.name }), fin = (score, quit) => { s.live = s.live || Date.now(); const d = result(score, quit); if (d) meet(op, outcome(score)); Store.save(); }; s.live = Date.now(); Store.save();
     const ok = Match11.open({ me: L.host ? 0 : 1, T: L.host ? [T, op] : [op, T], seed, level: LV[diff(idx())], link: L, ord: 1, note,
-      leave: () => { s.live = Date.now(); fin([0, 3], true); if (typeof FCM !== 'undefined') FCM.open('div'); }, end: (r) => { s.live = Date.now(); fin(r.score); if (typeof FCM !== 'undefined') FCM.open('div'); },
-      rematch: k < 2 ? (r) => { s.live = Date.now(); fin(r.score); game(T, op, r.link, r.seed, k + 1); } : null });
+      leave: () => { s.live = Date.now(); fin([0, 3], true); CStat.quit({ k: 'Дивизионы', n: op.name }); if (typeof FCM !== 'undefined') FCM.open('div'); }, end: (r) => { s.live = Date.now(); CStat.S(); fin(r.score); stat(r); if (typeof FCM !== 'undefined') FCM.open('div'); },
+      rematch: k < 2 ? (r) => { s.live = Date.now(); CStat.S(); fin(r.score); stat(r); game(T, op, r.link, r.seed, k + 1); } : null });
     if (!ok) { s.live = 0; L.close(); }
   }
   // монеты за матч (25.12): победа, ничья, поражение — в ECON.earn.match, за каждый матч (01.01: лимита в день нет), за сдачу онлайн — ничего

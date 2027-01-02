@@ -188,6 +188,7 @@ const Squad = (() => {
     return mine().filter((c) => !names.has(c.name)).map((c) => ({ c, fit: fits({ pos: c.positions || PlayerPositions.get(c.name, c.pos) }, pos) }))
       .sort((a, b) => (b.fit - a.fit) || b.c.r - a.c.r);
   }
+  const fit = (k, pos) => { const c = Cards.get(k); return !!c && fits({ pos: c.positions || PlayerPositions.get(c.name, c.pos) }, pos); };
   function put(i, k) { const s = S(); s.xi = s.xi.map((x) => (x === k ? null : x)); s.xi[i] = k; Store.save(); }
   function info() { const s = S(), list = xi(), c = XD.chem(s.sys === 'classic' ? 'classic' : 'new', s.form, list); return { r: XD.teamRating(list), chem: c.total, max: s.sys === 'classic' ? 100 : 33 }; }
   // новый вид: «Менеджер» и задания карьеры — сразу матч (выбор соперника), без старого экрана сборки состава
@@ -206,5 +207,5 @@ const Squad = (() => {
     const list = xi().map((p, i) => p || { name: CUBS[i], r: 60, st: Array(6).fill(60), pos: [F.slots[i].pos], club: '', lg: '', nat: 'cub' + i });
     return { form: s.form, sys: CTX.sys(), xi: Match11.pack(list), r: XD.teamRating(list), cubs: s.xi.filter((k) => !k).length };
   }
-  return { open, play, team, obj, loadPos, bind, render, S, CTX, auto, candidates, put, info };
+  return { open, play, team, obj, loadPos, bind, render, S, CTX, auto, candidates, put, fit, info };
 })();

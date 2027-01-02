@@ -27,23 +27,25 @@ const {chromium}=require('playwright');
       // Reload so the module captures the selected motion preference.
       await page.reload();await page.waitForFunction(()=>!document.querySelector('#boot'));
       await page.evaluate(()=>{
-        window.packDone=0;
+        document.head.insertAdjacentHTML('beforeend','<style>.ob{display:none!important}</style>');window.packDone=0;
         const cards=Cards.all().filter(c=>c.rar==='legend').slice(0,30);
         PackOpen.reveal(cards.map(c=>({c,isNew:true,coins:0})),()=>window.packDone++);
       });
       await page.waitForFunction(()=>document.querySelector('.po-hint')?.textContent.includes('увидеть все'));
+      if(!reduced){ assert.equal(await page.locator('.pf3').count(),1,'сцена вскрытия'); assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.po-c3')).opacity),'1'); }
+      else {
       // Лучи за карточкой: крупные (не узкое кольцо), яркие, под карточкой и текстом; вращаются, если движение не отключено.
       const rays=await page.evaluate(()=>{ const r=document.querySelector('.po-rays'),st=getComputedStyle(r),bg=getComputedStyle(document.querySelector('.po-bg'));
         return {w:r.getBoundingClientRect().width,op:+st.opacity,anim:st.animationName,z:+bg.zIndex}; });
       assert.ok(rays.w>=844*0.95,`rays cover the screen height (${rays.w}px)`);
       assert.ok(rays.op>=0.6,`rays are bright on the walkout (${rays.op})`);
       assert.equal(rays.z,-1,'rays stay behind the card and text');
-      assert.equal(rays.anim,reduced?'none':'poSpin');
+      assert.equal(rays.anim,'none'); }
       // tapOnce deliberately arms its listener after 250 ms.
       await page.waitForTimeout(300);
       await page.locator('.po-stage').click();
       await page.waitForFunction(()=>document.querySelector('.po')?.dataset.phase==='done');
-      assert.equal(await page.locator('.po-grid .cc').count(),30);
+      assert.equal(await page.locator('.po-grid .cc').count(),9);assert.equal((await page.locator('.po-pgr span').textContent()).trim(),'1 / 4');
       assert.equal(await page.locator('.po-grid .po-flip').count(),0,'no per-card 3D layers');
       const effects=await page.evaluate(()=>({
         animations:document.querySelector('.po-grid').getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===Infinity).length,
