@@ -1156,8 +1156,8 @@ const plSeg = (T, L, nx) => `<div class="ck-tb27 ${nx ? 'nx' : ''}">${nx ? `<but
     CLive.mount(h, { k: k === 'crowd' ? 'bye' : k, crowd: k === 'crowd', dir: d, men }).then((y) => { if (!y && h.isConnected && !CLive.cur && k !== 'lock') flat27(h); }).catch(() => flat27(h));
   }
   // табло стартового состава: лица и фамилии наши, по схеме
-// лицо тренера клуба: фото, а если его нет — первые буквы имени
-  const coF = (n, w) => { const f = typeof COACH_FACES !== 'undefined' && COACH_FACES[n]; return f ? `<span class="co66" style="width:${w}px;height:${w}px"><img src="img/career/c/${f}.webp?v=1" alt=""></span>` : ''; };
+// фото тренера клуба: [номер файла, автор и лицензия снимка]
+  const coF = (n, w) => { const f = typeof COACH_FACES !== 'undefined' && COACH_FACES[n]; return f ? `<span class="co66" style="width:${w}px;height:${w}px"><img src="img/career/c/${f[0]}.webp?v=1" alt=""></span>` : ''; };
   // представление команды перед матчем: поле с ролями и рейтингами, тренер, сила линий против соперника
   function intro(s, m, o, me) {
     const c = me ? s.club : o.t, f = me ? s.fm : E.fmOf(s, c), X = E.foeXI(s, o.t, o.r), CD = E.codesF(f), C9 = E.codes(s);
@@ -1641,7 +1641,7 @@ const plSeg = (T, L, nx) => `<div class="ck-tb27 ${nx ? 'nx' : ''}">${nx ? `<but
   const RP = CareerRecapUI({ S, esc, sur, pl, money, face, ph28, crest, crUrl: srcOf, btn, I, cupI, cols: (c) => { const k = cols(c); return [tn9(k), k[1]]; }, toast, comp: (k) => ({ lg: 'чемпионат', eu: 'еврокубок', cu: 'кубок', lc: 'кубок лиги', sc: 'суперкубок', su: 'суперкубок' }[k] || 'матч'), go: RPgo });
   Object.assign(SH, CU.SH, ST9.SH, DR9.SH, { hunt: () => HN.view(sheet), recap: (v) => RP.view(v) });
   // архив сезонов: победители, «Золотой мяч», рекорды лиг, кто закончил (js/careerhist.js)
-  const CB9 = CareerClubUI({ S, esc, sur, pl, face, shirt, crest, I, h3, money, rep, flag: (l) => flag9(l), pos: (p) => E.det(p).join(', '), teamV, movesC, cols, fansT, lgN, rt9, bestRo, $S, sheet: () => sheet || {} });
+  const CB9 = CareerClubUI({ S, esc, sur, pl, face, shirt, crest, I, h3, money, rep, flag: (l) => flag9(l), pos: (p) => E.det(p).join(', '), teamV, movesC, cols, fansT, lgN, rt9, bestRo, coF, $S, sheet: () => sheet || {} });
   const HU = CareerHistUI({ esc, sur, pl, face, shirt, crest, btn, I, h3, flag: (l) => flag9(l), cupI, champs });
   const AZ = CareerArcUI({ S, esc, sur, pl, money, crest, face, ph28, btn, I, haptic, cols: (c) => { const k = cols(c); return [tn9(k), k[1]]; }, sheet: () => sheet || {} }); SH.arc = (k) => AZ.view(k);
   const EX = CareerExUI({ esc, sur, pl, money, face, shirt, crest, h3, bn28, btn });

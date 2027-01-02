@@ -1731,3 +1731,6 @@ pen-view { position: absolute; inset: 0; display: block; overflow: hidden; backg
 @media (prefers-reduced-motion: reduce) { .in66, .in66 .pq, .in66 .ft66 { animation: none !important; } }
 .ck .in66 .ck-field { flex: 0 1 620px; align-content: space-evenly; } .in66 .hd66 .cm-cr { flex: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
 @media (max-width: 345px) { .in66 .ft66 { gap: 8px; } .in66 .co67 { gap: 7px; } .in66 .co67 > span:first-child:not(:only-child) { width: 46px !important; height: 46px !important; } }
+.co68 { display: flex; align-items: center; gap: 12px; } .co68 > span:last-child { min-width: 0; } .ck .co68 small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: #97a1b5; overflow-wrap: anywhere; }
+.ck .in66 .ck-field.f5 .k9 { --k: 46px; } .ck .in66 .ck-field.f5 .k9 > .kn { left: calc(50% + var(--k) * .32); font-size: 15px; letter-spacing: -.3px; }
+.ck .co68 > span:last-child { font-size: 17px; font-weight: 700; color: #fff; } .ck .co68 { min-height: 72px; } .ck div:has(> b > .co68), .ck div:has(> span > .co68) { align-items: center; }
