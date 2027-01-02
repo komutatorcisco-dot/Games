@@ -14,12 +14,14 @@ const Squad = (() => {
     if (!XD.FORMATIONS[s.form]) s.form = '4-3-3';
     if (!Array.isArray(s.xi) || s.xi.length !== 11) s.xi = Array(11).fill(null);
     if (s.match === undefined) s.match = null;
+    if (!s.lk9) { s.lk9 = 1; s.sys = 'classic'; } // 02.01: сыгранность по связям с соседями — для всех, один раз (потом можно выбрать другую)
     return s;
   };
 
   // карточка → игрок для движка драфта (у легенд нет статистики FC — берём рейтинг и позицию с карточки)
   function obj(key) {
     const o = obj0(key), u = o && typeof Lime !== 'undefined' ? Lime.up(key) : 0; // прокачка (js/lime.js): +1 к рейтингу и характеристикам за уровень
+    if (o && o.rar === 'ny') o.ev = 'ny'; // новогодние связаны между собой, хотя все из разных клубов
     return u ? { ...o, r: Math.min(99, o.r + u), st: o.st.map((v) => Math.min(99, v + u)) } : o;
   }
   function obj0(key) {
@@ -138,6 +140,15 @@ const Squad = (() => {
     const used = new Set(), xi = Array(11).fill(null);
     F.slots.forEach((sl, i) => { const x = pool.find((q) => !used.has(q.c.name) && fits(q.p, sl.pos)); if (x) { xi[i] = x.c.key; used.add(x.c.name); } });
     F.slots.forEach((sl, i) => { if (xi[i]) return; const x = pool.find((q) => !used.has(q.c.name) && (sl.pos === 'GK') === q.p.pos.includes('GK')); if (x) { xi[i] = x.c.key; used.add(x.c.name); } });
+    if (sysOf() === 'classic' && xi.every(Boolean)) { // рейтинг важнее, но из равных берём тех, кто связан с соседями
+      const O = new Map(pool.map((q) => [q.c.key, q])), cost = (X) => X.reduce((v, k) => v + O.get(k).p.r, 0) * 2 + XD.chem('classic', s.form, X.map((k) => O.get(k).p)).total;
+      let v0 = cost(xi);
+      for (let n = 0; n < 4; n++) { let moved = false;
+        F.slots.forEach((sl, a) => {
+          F.slots.forEach((z, b) => { if (b <= a || !fits(O.get(xi[a]).p, z.pos) || !fits(O.get(xi[b]).p, sl.pos)) return; const X = xi.slice(); [X[a], X[b]] = [X[b], X[a]]; const v = cost(X); if (v > v0) { v0 = v; xi.splice(0, 11, ...X); moved = true; } });
+          const r0 = O.get(xi[a]).p.r; pool.filter((q) => q.p.r >= r0 - 2 && fits(q.p, sl.pos)).slice(0, 30).forEach((q) => { if (xi.some((k, m) => m !== a && O.get(k).c.name === q.c.name) || q.c.key === xi[a]) return; const X = xi.slice(); X[a] = q.c.key; const v = cost(X); if (v > v0) { v0 = v; xi[a] = q.c.key; moved = true; } });
+        }); if (!moved) break; }
+    }
     s.xi = xi; Store.save(); render();
     $$('#sq-body .sq-slot.on').forEach((el, k) => anim(el, [{ transform: 'translate(-50%,-50%) translateY(-30px) rotateX(70deg)', opacity: 0 }, { transform: 'translate(-50%,-50%)', opacity: 1 }], { duration: 480, delay: 35 * k, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'backwards' }));
     Sound.play('whistle'); haptic('ok');
@@ -190,9 +201,14 @@ const Squad = (() => {
   }
   const fit = (k, pos) => { const c = Cards.get(k); return !!c && fits({ pos: c.positions || PlayerPositions.get(c.name, c.pos) }, pos); };
   function put(i, k) { const s = S(); s.xi = s.xi.map((x) => (x === k ? null : x)); s.xi[i] = k; Store.save(); }
-  // сыгранность каждого из 11: 0…3 (старая система из 10 приводится к трём)
-  function chem() { const s = S(), c = XD.chem(s.sys === 'classic' ? 'classic' : 'new', s.form, xi()); return s.xi.map((k, i) => { const x = c.per[i]; return !k || !x ? -1 : s.sys === 'classic' ? Math.round(x.chem * 0.3) : x.chem; }); }
-  const chemWhy = (i) => (S().sys === 'classic' ? null : XD.ChemNew.explain(S().form, xi(), i));
+  // сыгранность: у каждого из 11 своё число (по связям — из 10, по всему составу — из 3) и линии между соседями
+  const sysOf = () => (S().sys === 'classic' ? 'classic' : 'new');
+  function chem() { const s = S(), L = xi(), c = XD.chem(sysOf(), s.form, L); return { per: c.per.map((x) => (x ? x.chem : -1)), max: sysOf() === 'classic' ? 10 : 3, links: c.links || [] }; }
+  // связи одного игрока: с кем, какого цвета и что общего
+  function chemWhy(i) {
+    const s = S(), L = xi(), p = L[i]; if (!p || sysOf() !== 'classic') return [];
+    return XD.chem('classic', s.form, L).links.filter((l) => (l.i === i || l.j === i) && l.color !== 'none').map((l) => { const j = l.i === i ? l.j : l.i; return { j, key: s.xi[j], color: l.color }; });
+  }
   function info() { const s = S(), list = xi(), c = XD.chem(s.sys === 'classic' ? 'classic' : 'new', s.form, list); return { r: XD.teamRating(list), chem: c.total, max: s.sys === 'classic' ? 100 : 33 }; }
   // новый вид: «Менеджер» и задания карьеры — сразу матч (выбор соперника), без старого экрана сборки состава
   async function play() {

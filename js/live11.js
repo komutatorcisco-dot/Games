@@ -15,7 +15,7 @@ const Live11 = (() => {
     if (typeof Board === 'undefined' || !Board.ready()) { toast('Играть с людьми можно в Telegram: открой игру через бота @JacksonGamesbot'); return shut(); }
     const D = Division, T = { ...D.mine(me), r: me.r }, room = o.host || o.code;
     Online.open(V, { game: o.game, title: o.title, auto: room ? '' : 'rnd', live: true, room: !!room, host: !!o.host && !o.code, join: o.code || '', more: o.more || '', back: shut, info: o.info || '', text: o.text,
-      vs: (L) => { const d = L.data || {}; return Match11.valid(d) ? D.versus({ ...T, i: D.idx(), row: 0 }, { xi: d.xi, name: L.nick, i: d.i, row: 0 }, D.duelOf(String(d.tag || '').slice(0, 12))) : ''; },
+      vs: (L) => { const d = L.data || {}; return Match11.valid(d) ? D.versus({ ...T, i: D.idx(), row: 0 }, { xi: d.xi, name: L.nick, i: d.i, row: 0, r: d.r | 0 }, D.duelOf(String(d.tag || '').slice(0, 12))) : ''; },
       hello: () => ({ v: D.ver(), m: o.game, form: me.form, sys: me.sys, xi: me.xi, dk: T.dk, i: D.idx(), row: 0, r: me.r, tag: D.tag() }),
       onReady: (L) => { const d = L.op.data || {}; if (d.v !== D.ver() || d.m !== o.game || !Match11.valid(d)) { L.close(); toast('У соперника другая версия игры'); return shut(); }
         const op = { form: d.form, sys: d.sys === 'classic' ? 'classic' : 'new', xi: d.xi, dk: Ord.deck(d.dk), name: L.op.nick, emo: L.op.emo }; box = null; V.remove(); game(o, T, op, L, L.seed); } });

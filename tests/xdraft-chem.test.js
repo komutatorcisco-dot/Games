@@ -22,6 +22,9 @@ t('все красные связи: своя позиция = 3 + лояльн�
 t('своя позиция и все жёлтые связи = 10 (9 + лояльность)', () => { const xi = slots.map((s, i) => P('y' + i, s.pos, 'К' + i, 'Л' + i, 'Испания')); const r = C.calc(form, xi); assert(r.per.every((x) => x.chem === 10)); assert.strictEqual(r.total, 100); });
 t('граф связей задан явно: у вратаря 4-4-2 две связи', () => { const r = C.calc(form, sameClub); assert.strictEqual(r.per[0].links.length, 2); });
 
+t('красная связь — ноль, не отнимает', () => { assert.strictEqual(C.link(P('a', 'ST', 'А', 'Л1', 'Н1'), P('b', 'ST', 'Б', 'Л2', 'Н2')).v, 0); });
+t('клуб и сборная — самая сильная связь', () => assert.strictEqual(C.link(P('a', 'ST', 'Реал', 'Ла Лига', 'Испания'), P('b', 'ST', 'Реал', 'Ла Лига', 'Испания')).v, 3));
+t('карты одного события связаны жёлтой', () => { const a = { ...P('a', 'ST', 'А', 'Л1', 'Н1'), ev: 'ny' }, b = { ...P('b', 'ST', 'Б', 'Л2', 'Н2'), ev: 'ny' }; assert.strictEqual(C.link(a, b).color, 'orange'); });
 // ---- НОВАЯ ----
 const N = XD.ChemNew, f3 = '4-3-3', s3 = XD.FORMATIONS[f3].slots;
 const loner = (i, extra = {}) => Object.assign(P('n' + i, s3[i].pos, 'K' + i, 'L' + i, 'N' + i), extra);

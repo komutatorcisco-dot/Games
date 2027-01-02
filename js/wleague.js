@@ -39,11 +39,11 @@ const WLeague = (() => {
       : `<div class="wz-q"><strong>${z.q}<u>/${NEED}</u></strong><nav>${Array.from({ length: N }, (_, i) => `<i class="${i < z.q / WIN ? 'on' : ''}"></i>`).join('')}</nav><span>+${WIN} за победу в дивизионе</span></div>`;
     const L = top && top.rows ? top.rows.slice(0, 5) : [], row = (n, r) => `<div class="${r.me ? 'me' : ''}"><i>${n}</i><b>${esc(r.nick)}</b><span>${r.score}</span></div>`;
     const foot = over ? '' : !z.in ? '<button class="wz-go" data-wl="div">Играть в дивизионе</button>' : z.on ? '<button class="wz-go" data-wl="find">Найти соперника</button>' : '<button class="wz-go off" disabled>Ждём пятницу</button>';
-    put('Викенд-лига', time + bal(), `<section class="wz-h">${im('wlm', 'm')}${top3}</section>
+    put('Викенд-лига', time + bal(), `<section class="wz-h">${im('wlm', 'm')}${top3}</section>${z.in ? `<section class="wz-d" aria-label="Матчи">${Array.from({ length: N }, (_, i) => { const m = s.log[i]; return m ? `<i class="${m.w ? 'w' : 'l'}">${m.s.join(':')}</i>` : `<i>${i + 1}</i>`; }).join('')}</section>` : ''}
       <section class="wz-l"><i style="width:${Math.max(0, s.w - .5) * 10}%"></i>${Array.from({ length: N }, (_, i) => `<button class="${i + 1 === q ? 'cur' : ''}" data-wl="r:${i + 1}" aria-label="${pl(i + 1, 'победа', 'победы', 'побед')}">${shield(i + 1, i < s.w)}</button>`).join('')}</section>
       <section class="wz-r"><h3>${pl(q, 'победа', 'победы', 'побед')}${s.w >= q ? '<em>✓</em>' : ''}</h3><div class="g">${rw('tok', P.tk, plural(P.tk, 'жетон', 'жетона', 'жетонов'))}${P.c ? rw('coin3', P.c * ModePay.K(), 'монет') : ''}</div></section>
       <button class="wz-m" data-wl="shop">${im('pick')}<b>Магазин жетонов</b><i>›</i></button>
-      ${s.log.length ? `<section class="wz-g">${s.log.slice().reverse().map((m) => `<div class="${m.w ? 'w' : 'l'}"><i>${m.s.join(':')}</i><b>${esc(m.n || 'Соперник')}</b></div>`).join('')}</section>` : ''}
+      
       ${L.length ? `<section class="wc-t">${L.map((r, i) => row(i + 1, r)).join('')}${top.me && !L.some((r) => r.me) ? row(top.me.place, { me: 1, nick: Store.d.user.nick || 'Ты', score: top.me.score }) : ''}</section>` : ''}`,
       `${stage() && !z.in ? '<button class="x9-b dim" data-wl="skip">Пройти отбор (только тест)</button>' : ''}${stage() && over ? '<button class="x9-b dim" data-wl="again">Сыграть ещё раз (только тест)</button>' : ''}${foot}`);
   }
@@ -54,7 +54,7 @@ const WLeague = (() => {
   function roll(r, n) { const L = Cards.all().filter((c) => c.rar === 'gold' && !c.sbcOnly && !c.retired && c.r >= r).map((c) => [c.key, Math.pow(.72, c.r - r)]), out = []; while (out.length < n && L.length) { let x = Math.random() * L.reduce((a, b) => a + b[1], 0), i = 0; while (i < L.length - 1 && (x -= L[i][1]) > 0) i++; out.push(L.splice(i, 1)[0][0]); } return out; }
   function drShop() {
     const n = X().tk || 0;
-    put('Жетоны', bal(), `<section class="wz-sp">${SHOP.map((x) => `<button class="${n < x.p ? 'no' : ''}" data-wl="buy:${x.id}"><span class="a ${x.pick ? 'pk' : ''}">${im(x.pick ? 'pick' : 'tpk')}<u>${x.r}+</u></span><b>${x.pick ? '1 из 5' : pl(x.n, 'карта', 'карты', 'карт')}</b><em>${im('tok')}${x.p}</em></button>`).join('')}</section>`, stage() ? '<button class="x9-b dim" data-wl="tk">+500 жетонов (только тест)</button>' : '');
+    put('Жетоны', bal(), `<section class="wz-sp">${SHOP.map((x) => `<button class="${n < x.p ? 'no' : ''} g${x.r >= 88 ? 3 : x.r >= 85 ? 2 : 1}" data-wl="buy:${x.id}"><span class="a ${x.pick ? 'pk' : ''}">${im(x.pick ? 'pick' : 'tpk')}<u>${x.r}+</u></span><b>${x.pick ? '1 из 5' : pl(x.n, 'карта', 'карты', 'карт')}</b><em>${im('tok')}${x.p}</em></button>`).join('')}</section>`, stage() ? '<button class="x9-b dim" data-wl="tk">+500 жетонов (только тест)</button>' : '');
     if (X().off) offer();
   }
   function buy(id) {
@@ -75,6 +75,8 @@ const WLeague = (() => {
     if (a === 'back') back(); else if (a === 'shop') { view = 'shop'; draw(); } else if (a.startsWith('r:')) { sel = +v; draw(); } else if (a.startsWith('buy:')) buy(v); else if (a.startsWith('take:')) take(v); else if (a === 'tk' && stage()) { X().tk = (X().tk || 0) + 500; Store.save(); draw(); } else if (a === 'find') find(); else if (a === 'div') { close(); Division.play(); } else if (a === 'skip' && stage()) { quali().p = NEED; Store.save(); draw(); } else if (a === 'again' && stage()) { X().wl = null; Store.d.mpay && delete Store.d.mpay.o['wl:' + state().key]; draw(); }
   }
   const sub = () => { try { const w = XWeek.when(Date.now()), on = w.on || stage(), q = quali().p, s = X().wl; return s && s.n && on && s.n < N ? `${pl(s.w, 'победа', 'победы', 'побед')}, сыграно ${s.n}` : q >= NEED ? (on ? 'Ты прошёл отбор' : 'Отбор пройден, ждём пятницу') : `Отбор: ${q} из ${NEED}`; } catch (e) { return 'Отбор через дивизионы'; } };
+  // плашка на «Матчах»: отбор, счёт или сколько осталось
+  const chip = () => { try { const z = state(), s = z.s, T = (ms) => span(Math.max(0, ms)); return `<span class="wz-ch">${!z.in ? `<b>${z.q}<u>/${NEED}</u></b>` : s.n ? `<b>${s.w}:${s.n - s.w}</b>` : ''}${z.on && z.end ? `<i>${clock}${T(z.end - Date.now())}</i>` : !z.on && z.in ? `<i>${clock}${T(z.next - Date.now())}</i>` : ''}</span>`; } catch (e) { return ''; } };
   document.addEventListener('click', (e) => { if (e.target.closest('[data-wlg]')) { e.preventDefault(); Sound.play('tap'); open(); } });
-  return { open, close, back, won, sub, state, N, NEED, get isOpen() { return !!el; } };
+  return { open, close, back, won, sub, chip, state, N, NEED, get isOpen() { return !!el; } };
 })();

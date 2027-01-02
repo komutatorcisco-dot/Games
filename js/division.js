@@ -61,8 +61,8 @@ const Division = (() => {
   // «ты против него»: значок дивизиона, имя, рейтинг, серия, три лучших игрока
   function versus(A, B, x) {
     const top = (t) => t.xi.slice().sort((a, b) => b.r - a.r).slice(0, 3).map((p) => { const c = Cards.all().find((k) => k.name === p.name || k.n0 === p.name), id = (c && c.face) || p.face, u = c && c.faceUrl ? c.faceUrl : id && /^[\w-]+$/.test(String(id)) ? faceSrc(id) : ''; return u ? `<img src="${esc(u)}" alt="">` : ''; }).join('');
-    const side = (t, c) => `<section class="v9 ${c}"><div class="f">${top(t)}</div><header>${medal(t.i, 62)}<b>${esc(t.name)}</b></header></section>`;
-    return `<div class="vs9">${side(A, 'a')}${side(B, 'b')}<i class="ln"></i><img class="vs" src="img/i3/vs.webp?v=2" alt="VS">${x ? `<p>${x[1]} : ${x[3]}</p>` : ''}</div>`;
+    const side = (t, c) => `<section class="v9 ${c}"><div class="f">${top(t)}</div><header>${medal(t.i, 62)}<b>${esc(t.name)}</b>${t.r ? `<u>${t.r | 0}</u>` : ''}</header></section>`;
+    return `<div class="vs9">${side(A, 'a')}${side(B, 'b')}<i class="ln"></i><img class="vs" src="img/i3/vs.webp?v=2" alt="VS">${x ? `<p><small>Личные встречи</small>${x[1]} : ${x[3]}</p>` : ''}</div>`;
   }
   // экран поиска: серия, последние матчи
   const info = () => { const s = S(), L = s.f5 || [], T = { w: 'В', d: 'Н', l: 'П' }; return L.length ? `<div class="sr9"><span>${L.map((c) => `<i class="${c}">${T[c]}</i>`).join('')}</span>${s.row > 1 ? `<b>${s.row} ${plural(s.row, 'победа', 'победы', 'побед')} подряд</b>` : ''}</div>` : ''; };

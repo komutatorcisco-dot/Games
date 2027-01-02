@@ -70,9 +70,9 @@
       return 'wrong';
     }
     const FIT_RU = { perfect: 'своя позиция', related: 'смежная позиция', unrelated: 'та же линия', wrong: 'чужая позиция' };
-    // [сила < 0, 0…0,99, 1…1,59, ≥ 1,6]
+    // [сила < 0,3, 0,3…0,99, 1…1,59, ≥ 1,6]
     const TABLE = { perfect: [3, 6, 9, 10], related: [2, 5, 7, 8], unrelated: [1, 3, 5, 6], wrong: [0, 1, 2, 3] };
-    const BUCKETS = [0, 1, 1.6];
+    const BUCKETS = [0.3, 1, 1.6]; // как в FIFA 15–22: сумма связей делится на число соседей
     const LOYALTY = 1;
     function link(a, b) {
       // кумиры и «герои» серий (Забытые легенды) связаны через сборную; клуба у героя нет
@@ -80,8 +80,10 @@
         const strong = (a.icon && b.icon) || (a.nat && a.nat === b.nat);
         return { color: strong ? 'green' : 'orange', v: strong ? 2 : 1, shared: strong ? 2 : 1 };
       }
-      const shared = (a.club === b.club ? 1 : 0) + (a.lg === b.lg ? 1 : 0) + (a.nat === b.nat ? 1 : 0);
-      return shared >= 2 ? { color: 'green', v: 2, shared } : shared === 1 ? { color: 'orange', v: 1, shared } : { color: 'red', v: -1, shared };
+      // красная 0, жёлтая 1 (лига или сборная), зелёная 2 (клуб или лига со сборной), самая сильная 3 (клуб и сборная); пустой клуб — не связь
+      const eq = (x, y) => (x && x === y ? 1 : 0), cl = eq(a.club, b.club), lg = eq(a.lg, b.lg), nat = eq(a.nat, b.nat), shared = cl + lg + nat;
+      const v = Math.max(cl ? 2 + nat : lg + nat, eq(a.ev, b.ev)); // карты одного события связаны друг с другом хотя бы жёлтой
+      return { color: v >= 2 ? 'green' : v ? 'orange' : 'red', v, shared };
     }
     function calc(form, xi) {
       const F_ = FORMATIONS[form];
@@ -99,7 +101,7 @@
     }
     function explain(form, xi, i) {
       const c = calc(form, xi), x = c.per[i], p = xi[i]; if (!x) return '';
-      const lines = x.links.map((l) => { const o = xi[l.i === i ? l.j : l.i]; return { color: l.color, who: o.name, why: p.icon || o.icon || p.hero || o.hero ? (l.color === 'green' ? 'кумир + общая сборная или другой кумир' : 'связь с кумиром') : [p.club === o.club && 'клуб', p.lg === o.lg && 'лига', p.nat === o.nat && 'сборная'].filter(Boolean).join(' + ') || 'ничего общего' }; });
+      const lines = x.links.map((l) => { const o = xi[l.i === i ? l.j : l.i]; return { color: l.color, who: o.name, why: p.icon || o.icon || p.hero || o.hero ? (l.color === 'green' ? 'кумир + общая сборная или другой кумир' : 'связь с кумиром') : [p.club === o.club && 'клуб', p.lg === o.lg && 'лига', p.nat === o.nat && 'сборная', p.ev && p.ev === o.ev && 'одно событие'].filter(Boolean).join(' + ') || 'ничего общего' }; });
       const b = x.bucket, row = TABLE[x.fit];
       const nb = row.findIndex((v, k) => k > b && Math.min(10, v + LOYALTY) > x.chem);
       const next = x.chem >= 10 ? 'Максимум.' : nb > 0 ? `Нужно больше общих связей (средняя сила ≥ ${BUCKETS[nb - 1]}).` : `Поставь на ${RU[p.pos[0]]} , там можно до 10.`;

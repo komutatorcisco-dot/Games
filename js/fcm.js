@@ -57,7 +57,7 @@ const FCM = (() => {
     const u = Store.d.user || {}, title = tab === 'play' || tab === 'start' ? '' : tab === 'quests' && sub.quests === 'road' ? 'Путь трофеев' : TITLE[tab] || (HOST[tab] ? HOST[tab][1] : '');
     return `<header class="fm-top">
       ${title ? `<button class="fm-back" ${HOST[tab] ? 'data-fm-hback' : `data-fm-tab="${BACK[tab] || 'play'}"`} aria-label="Назад">‹</button><b class="fm-title">${title}</b>`
-        : `${tab === 'play' ? '<button class="fm-back" data-fm-tab="start" aria-label="Выбор режима">‹</button>' : ''}<button class="fm-me" data-act="profile"><span class="fm-ava">${esc(u.emoji || '⚽')}</span><span class="fm-who"><b>${esc(u.nick || 'Игрок')}</b></span></button>`}
+        : `${tab === 'play' ? '<button class="fm-back fm-md" data-fm-tab="start" aria-label="Режимы игры"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>' : ''}<button class="fm-me" data-act="profile"><span class="fm-ava">${esc(u.emoji || '⚽')}</span><span class="fm-who"><b>${esc(u.nick || 'Игрок')}</b></span></button>`}
       <i class="fm-sp"></i>
       ${typeof Lime !== 'undefined' ? `<span class="fm-cur fm-lime" title="Лаймовые очки прокачки">${Lime.ico()}<b class="lime-count">${Lime.n()}</b></span>` : ''}
       <span class="fm-cur">${coin}<b class="coin-count">${Store.d.coins || 0}</b></span>
@@ -159,7 +159,7 @@ const FCM = (() => {
     if (L) { s.last.seen = true; Store.save(); if (L.up) setTimeout(() => promoFx(L), 300); }
     // 31.12: сверху свой дивизион, очки и награда недели паками; ниже все дивизионы с их наградами
     const prize = dzPrize, need = nx ? nx - s.pts : 0, wins = Math.ceil(need / D.PTS.win);
-    const all = s.w + s.dr + s.l, wEnd = qLeft('week');
+    const wEnd = qLeft('week');
     const road = D.START.map((st0, k) => `<div class="dz-r ${k === i ? 'on' : k < i ? 'done' : ''}" data-k="${k}"><img class="dz-i" src="${dvImg(k)}" alt="" loading="lazy"><span class="dz-n"><b>${k >= 9 ? 'Элита' : 'Дивизион ' + D.num(k)}</b><small>${k === i ? 'Ты здесь' : k < i ? 'Пройден' : `с ${st0} очков`}</small></span>${prize(k)}</div>`).reverse().join('');
     return `<div class="dz">
       <div class="dz-l">${L ? `<div class="dv-res ${L.res}"><b>${L.res === 'win' ? 'Победа' : L.res === 'draw' ? 'Ничья' : 'Поражение'} ${L.score[0]}:${L.score[1]}</b><span>${L.dp >= 0 ? '+' : ''}${L.dp} очков${L.coins ? ` · +${L.coins} монет` : ''}${L.tro ? ` · +${L.tro} ${cup}` : ''}${L.up ? ' · <u>Новый дивизион!</u>' : ''}</span></div>` : ''}
@@ -168,7 +168,7 @@ const FCM = (() => {
         ${s.prize ? `<button class="dz-g" data-dv-week><span class="dz-pk">${D.WEEK[s.prize.i][0].map((lv) => pkImg(lv)).join('')}</span><b>Забрать награду прошлой недели</b></button>`
           : `<div class="dz-w"><span><b>Награда недели</b><small>через ${left(wEnd)}</small></span>${prize(s.wbest)}</div>`}
         <div class="dz-b"><button class="fm-btn" data-dv-team>Состав</button><button class="fm-btn" data-dv-ord>Приказы</button><button class="fm-btn gold" data-dv-play>Играть</button></div>
-        <p>Победа +30, ничья +10, поражение −15.${i ? ` Ниже ${D.START[i]} очков не упадёшь.` : ''}${all ? ` Сыграно ${all}: ${s.w} побед, ${s.dr} ничьих, ${s.l} поражений.` : ''}</p>
+        <div class="dz-k"><span class="w"><b>${s.w}</b>${plural(s.w, 'победа', 'победы', 'побед')}</span><span><b>${s.dr}</b>${plural(s.dr, 'ничья', 'ничьи', 'ничьих')}</span><span class="l"><b>${s.l}</b>${plural(s.l, 'поражение', 'поражения', 'поражений')}</span><button data-dz-i aria-label="Как считаются очки">i</button></div>
         ${D.info()}
       </section>${D.rivals().length ? `<section class="dz-rv"><h3>Твои соперники</h3>${D.rivals().map((x) => `<div><b>${esc(x[0])}</b><small>${x[2] ? `ничьих ${x[2]}` : ''}</small><strong class="${x[1] > x[3] ? 'w' : x[1] < x[3] ? 'l' : ''}">${x[1]}:${x[3]}</strong></div>`).join('')}</section>` : ''}</div>
       <div class="dz-all"><h3>Награды по дивизионам</h3>${road}</div></div>`;
@@ -211,7 +211,7 @@ const FCM = (() => {
     // 31.12: одна главная карточка с дивизионом и лучшими игроками, ниже «Сегодня»: что нового и сколько сделано. 3D-игрока на главной больше нет
     const RT = (c) => (typeof Lime !== 'undefined' ? Lime.r(c) : c.r); let best = [], full = 0;
     try { best = Squad.S().xi.map((k) => k && Cards.get(k)).filter(Boolean); full = best.length === 11 ? Math.round(best.reduce((a, c) => a + RT(c), 0) / 11) : 0; best.sort((a, b) => RT(b) - RT(a)); } catch (e) { best = []; }
-    const fan = [best[1], best[0] || jg, best[2]].filter(Boolean);
+    const fan = [best[0] || jg].filter(Boolean);
     let q = [], P9 = null; try { q = Rewards.questSync().list; } catch (e) { q = []; }
     try { const p = Rewards.passSync(), lv = Rewards.passLevel(), max = Rewards.PASS_LEVELS, st = Rewards.PASS_STEP, n = Rewards.passReady().length, big = Rewards.PASS.findIndex(([f, pr], k) => k >= lv && (f.pack >= 2 || f.key)); P9 = { lv, n, pct: lv >= max ? 100 : Math.round(100 * (p.xp - lv * st) / st), max, big }; } catch (e) { P9 = null; }
     const qd = q.filter((x) => x.done).length, qr = q.some((x) => x.done && !x.got), dayL = typeof Release !== 'undefined' ? left(Release.dayEnd() - Date.now()) : '';
@@ -219,7 +219,7 @@ const FCM = (() => {
     const bigR = P9 && P9.big >= 0 ? Rewards.PASS[P9.big][0] : null;
     return `<div class="o1">
       <section class="o1-m hmp"><button class="o1-t" data-fm-tab="div">${dvBadge(D ? D.i : 0, true)}<span><b>${D ? esc(Division.name(D.i)) : 'Дивизионы'}</b>${D ? `<span class="hm-bar"><i style="width:${D.pct}%"></i></span><em>${D.nx ? `${D.s.pts} / ${D.nx} очков` : `${D.s.pts} очков`}</em>` : ''}</span></button>
-        <button class="o1-f" data-fm-tab="team" aria-label="Состав">${fan.map((c) => `<i>${Cards.html(c, { w: 96 })}</i>`).join('')}${full ? `<u>${full}</u>` : ''}</button>
+        <button class="o1-f one" data-fm-tab="team" aria-label="Состав">${fan.map((c) => `<i>${Cards.html(c, { w: 112 })}</i>`).join('')}${full ? `<u>${full}</u>` : ''}</button>
         <button class="fm-btn gold o1-go" data-dv-play>Играть</button></section>
       ${nextStep(D)}
       ${P9 ? `<button class="o1-p" data-fm-sub="quests:pass"><i>${P9.lv}</i><span><b>Пропуск сезона</b><span class="hm-bar"><i style="width:${P9.pct}%"></i></span></span>${P9.n ? `<em>Забрать ${P9.n}</em>` : bigR ? `${bigR.pack !== undefined ? pkImg(bigR.pack) : Cards.get(bigR.key) ? `<span class="o1-pc">${Cards.html(Cards.get(bigR.key), { w: 34 })}</span>` : ''}` : ''}</button>` : ''}
@@ -262,8 +262,8 @@ const FCM = (() => {
     { go: 'data-wlg', t: 'Викенд-лига', get d() { return WLeague.sub(); }, i3: 'wlm', c: '#a30f26', big: 1 },
     { go: 'data-act="week"', t: 'Испытание недели', get d() { return WeekCh.sub(); }, i3: 'week', c: '#2f6fe0' },
     { go: 'data-fm-mode="mgr"', t: 'С другом', d: 'Позови и сразу играйте', i3: 'mgr', c: '#1f9a4c' },
-    { go: 'data-act="xdraft"', t: 'Драфт', d: 'Собери состав с нуля', i3: 'draft', c: '#c9761a' },
-    { go: 'data-xm9="pen"', t: 'Пенальти', get d() { const n = ((Store.d.xm9 || {}).pen || {}).best; return n ? `Рекорд: ${n} подряд` : 'Сколько серий возьмёшь'; }, i3: 'pen', c: '#1a86ad' },
+    { go: 'data-act="xdraft"', t: 'Драфт', d: 'Собери состав с нуля', i3: 'draft', c: '#c9761a', r: 3 },
+    { go: 'data-xm9="pen"', t: 'Пенальти', get d() { const n = ((Store.d.xm9 || {}).pen || {}).best; return n ? `Рекорд: ${n} подряд` : 'Сколько серий возьмёшь'; }, i3: 'pen', c: '#1a86ad', r: 2 },
     { go: 'data-fm-sub="modes:guess"', t: 'Угадай', d: 'Wordle, клубы, карьеры', cat: 'guess', c: '#56d4ff' },
     { go: 'data-fm-sub="modes:quiz"', t: 'Викторины', d: 'Дороже, трансферы, счёт', cat: 'quiz', c: '#ff9f43' },
     { go: 'data-fm-sub="modes:cards"', t: 'Карточные', d: 'Козыри, аукцион, ИПК', cat: 'cards', c: '#ff4f66' },
@@ -271,7 +271,7 @@ const FCM = (() => {
     { go: 'data-fm-sub="modes:pz"', t: 'Головоломки', d: '2048, пятнашки, поп-ит', cat: 'pz', c: '#c59bff' },
   ];
   const i3 = (k, w = 64) => `<img class="i3" src="img/i3/${k}.webp?v=1" alt="" width="${w}" height="${w}" draggable="false">`;
-  const plate3 = (x) => `<button class="pl3 ${x.big ? 'big' : ''}" ${x.go} style="--pc:${x.c}"><b>${x.t}</b>${i3(x.i3, x.big ? 130 : 100)}</button>`;
+  const plate3 = (x) => `<button class="pl3 ${x.big ? 'big' : ''}" ${x.go} style="--pc:${x.c}"><b>${x.t}</b>${x.big ? WLeague.chip() : x.r !== undefined ? `<span class="pl3-r">${pkImg(x.r)}до</span>` : ''}${i3(x.i3, x.big ? 130 : 100)}</button>`;
   function plate(x) {
     const art = x.fc ? `<span class="fm-pl-x9">${x.fc.map((n) => { const c = Cards.all().find((k) => k.name === n); return c && c.face ? `<img src="${FreshFaces.on() ? FreshFaces.url(c.face, 240) : faceSrc(c.face)}" alt="">` : ''; }).join('')}</span>` : x.img ? `<img class="fm-pl-img${/poster-/.test(x.img) ? ' full' : ''}" src="${x.img}" alt="" loading="lazy" style="--z:${x.z || 1}">`
       : `<span class="fm-pl-icons">${shelfGames(x.cat).slice(0, 4).map((g) => { const im = gImg(g.key); return im ? `<img src="${im}" alt="" loading="lazy">` : ''; }).join('')}</span>`;
@@ -319,7 +319,7 @@ const FCM = (() => {
   const pips = (n) => `<span class="ch9" aria-label="Сыгранность ${n} из 3">${[0, 1, 2].map((k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
   const flat = () => innerHeight > innerWidth && !(men && men.visible);
   function team() {
-    const { s, F, cards, have, ovr, owned } = teamData(), u = Store.d.user || {}; const CH = Squad.chem ? Squad.chem() : [], I9 = Squad.info ? Squad.info() : null;
+    const { s, F, cards, have, ovr, owned } = teamData(), u = Store.d.user || {}; const CH = Squad.chem(), I9 = Squad.info ? Squad.info() : null;
     const panel = `<div class="fm-tside">
         <div class="fm-club ov3w">${ovr ? `${ovrBadge(ovr)}<span class="ov3-t"><small>Рейтинг команды</small><b class="t-${OVT(ovr)[0]}">${OVT(ovr)[1]}</b><em>${ovr < 99 ? `до ${ovr + 1}: прокачай игроков` : 'максимум'}</em></span>` : '<span class="fm-club-hint">Поставь игроков — появится рейтинг команды</span>'}</div>
         <div class="fm-stats"><span><small>Схема</small><b>${esc(s.form)}</b></span><span><small>Сыгранность</small><b>${I9 ? `${I9.chem}/${I9.max}` : '—'}</b></span><span><small>Состав</small><b>${have.length}/11</b></span></div>
@@ -327,8 +327,8 @@ const FCM = (() => {
         <button class="fm-btn" data-act="collection">Коллекция</button>
         <button class="fm-btn" data-fm-tab="club">Мой клуб</button>
       </div>`;
-    if (bg3) return `<div class="fm-team is3d ${focusI >= 0 && cards[focusI] ? 'focus' : ''} ${swapI >= 0 ? 'swapping' : ''}">${panel}${swapBar()}${focusI >= 0 && cards[focusI] ? pinfo(cards[focusI], F.slots[focusI]) : ''}<div class="fm-cards">${F.slots.map((sl, i) => { const c = cards[i];
-      return `<button class="fm-slot3 ${c ? 'on' : ''} ${i === focusI ? 'sel' : ''}" ${c ? `data-fm-pl="${i}"` : `data-fm-empty="${i}"`} data-i="${i}">${c ? Cards.html(c, { w: 64 }) : '<i>+</i>'}<em class="${c && !Squad.fit(c.key, sl.pos) ? 'off' : ''}"><b>${esc(XD.RU[sl.pos] || sl.pos)}</b>${c && CH[i] >= 0 ? pips(CH[i]) : ''}</em></button>`; }).join('')}</div></div>`;
+    if (bg3) return `<div class="fm-team is3d ${focusI >= 0 && cards[focusI] ? 'focus' : ''} ${swapI >= 0 ? 'swapping' : ''}">${panel}${swapBar()}${focusI >= 0 && cards[focusI] ? pinfo(cards[focusI], F.slots[focusI]) : ''}<div class="fm-cards"><svg class="fm-net" aria-hidden="true">${CH.links.map((l) => `<g class="${l.color}" data-l="${l.i},${l.j}"><line/><line/></g>`).join('')}</svg>${F.slots.map((sl, i) => { const c = cards[i];
+      return `<button class="fm-slot3 ${c ? 'on' : ''} ${i === focusI ? 'sel' : ''}" ${c ? `data-fm-pl="${i}"` : `data-fm-empty="${i}"`} data-i="${i}">${c ? Cards.html(c, { w: 64 }) : '<i>+</i>'}<em class="${c && !Squad.fit(c.key, sl.pos) ? 'off' : ''}"><b>${esc(XD.RU[sl.pos] || sl.pos)}</b>${c && CH.per[i] >= 0 ? (CH.max === 10 ? `<u class="c9 ${CH.per[i] >= 8 ? 'hi' : CH.per[i] >= 5 ? 'mid' : 'lo'}">${CH.per[i]}</u>` : pips(CH.per[i])) : ''}</em></button>`; }).join('')}</div></div>`;
     // поле лёжа: атака вправо — вертикальная координата схемы становится горизонтальной
     return `<div class="fm-team">
       <div class="fm-pitch"><i class="fm-pl"></i>${F.slots.map((sl, i) => { const c = cards[i];
@@ -344,16 +344,15 @@ const FCM = (() => {
     return `<div class="fm-pinfo">
       <div class="fm-pi-h"><b class="fm-pi-r">${typeof Lime !== 'undefined' ? Lime.r(c) : c.r}</b><span><b>${esc(c.name)}</b><small>${esc(XD.RU[sl.pos] || sl.pos)} · ${esc(c.club || c.series || '')}</small><small>${esc(c.flag || '')} ${esc(c.nat || '')}${c.lg && c.lg !== c.nat ? ' · ' + esc(c.lg) : ''}</small></span></div>
       <div class="fm-pi-st">${N.map((n, i) => `<span><small>${n}</small><i><u style="width:${Math.max(4, Math.min(100, st[i]))}%" class="${st[i] >= 85 ? 'hi' : st[i] >= 70 ? 'mid' : 'lo'}"></u></i><b>${st[i]}</b></span>`).join('')}</div>
-      ${linksOf(c)}${CStat.line(c)}
+      ${linksOf()}${CStat.line(c)}
       <div class="fm-pi-btn"><button class="fm-btn" data-fm-step="-1" aria-label="Предыдущий">‹</button><button class="fm-btn gold" data-fm-swap>Заменить</button><button class="fm-btn" data-fm-step="1" aria-label="Следующий">›</button></div>
       <button class="fm-pi-x" data-fm-unfocus>Весь состав</button>
     </div>`;
   }
-  // связи игрока: сколько в составе из его клуба, сборной и лиги и что это даёт
-  function linksOf(c) {
-    const w = Squad.chemWhy && focusI >= 0 ? Squad.chemWhy(focusI) : null; if (!w || !w.rows || !w.rows.length) return '';
-    const ic = { club: c.club && CRESTS[c.club] ? `<img src="img/clubs/${CRESTS[c.club]}" alt="">` : '', nat: `<u>${esc(c.flag || '')}</u>`, lg: '' };
-    return `<div class="fm-lk">${w.rows.map((r) => `<span>${ic[r.k] || `<s>${esc(c.lg || '')}</s>`}<b>${r.n}${r.need ? `/${r.n + r.need}` : ''}</b>${pips(Math.min(3, r.got))}</span>`).join('')}</div>`;
+  // связи игрока с соседями: фамилия и цвет линии
+  function linksOf() {
+    const L = focusI >= 0 ? Squad.chemWhy(focusI) : []; if (!L.length) return '';
+    return `<div class="fm-lk n${L.length}">${L.map((l) => `<span class="${l.color}">${esc(Cards.surname ? Cards.surname(Cards.get(l.key).name) : Cards.get(l.key).name)}</span>`).join('')}</div>`;
   }
   function focusOn(i) {
     const s = Squad.S(), F = XD.FORMATIONS[s.form];
@@ -491,6 +490,8 @@ const FCM = (() => {
     P.forEach((q) => { q.el.classList.toggle('pin', q.sel && focusI >= 0 && !!q.el.style.transform); // нет прежнего места — встаёт сразу, без полёта из угла
       q.el.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px) translate(-50%, ${q.f9 ? -50 : up && q.on ? -100 : -92}%) scale(${q.k.toFixed(3)})`;
       q.el.style.zIndex = String(Math.round(1000 - q.d)); q.el.classList.toggle('hid', !!(up && q.sel)); });
+    { const at = {}; P.forEach((q) => { at[q.el.dataset.i] = [q.x, q.f9 ? q.y - 9 * q.k : q.y - 64 * 1.45 * 0.42 * q.k]; }); // линии сыгранности — от карточки к карточке
+      root.querySelectorAll('.fm-net g').forEach((g) => { const [a, b] = g.dataset.l.split(',').map((i) => at[i]); if (!a || !b) return; g.childNodes.forEach((l) => { l.setAttribute('x1', a[0].toFixed(1)); l.setAttribute('y1', a[1].toFixed(1)); l.setAttribute('x2', b[0].toFixed(1)); l.setAttribute('y2', b[1].toFixed(1)); }); }); }
     if (entryPend && focusI < 0) { // ждём, пока места встанут (Telegram меняет высоту экрана, вкладка въезжает) — потом появление
       const sig = P.map((q) => `${Math.round(q.x / 4)},${Math.round(q.y / 4)}`).join(';');
       if (sig === entrySig || performance.now() - entryT0 > 900) { entryPend = false; entryAnim(P); } else { entrySig = sig; lastPlace = ''; } }
@@ -658,16 +659,17 @@ const FCM = (() => {
       <span class="fm-pk-t"><b>${esc(x.name)}</b><span class="fm-chips">${chips(x).map((c) => `<em>${esc(c)}</em>`).join('')}</span></span>
       <span class="fm-pk-p">${price(x)}</span></button>`;
   // 22.12: одна страница без вкладок — пак дня, лучший пак крупно, остальные плитками; под названием видно, что внутри
+  const sure9 = (x) => { const P = ECON.packs.find((p) => p.lv === x.level), t = P && P.top; return `<u class="sh-s">${t ? `Точно ${t}+` : `${(P || { n: 3 }).n} карты`}</u>`; };
   function store() {
     sub.store = 'top';
     const list = packList(), day = typeof Wheel !== 'undefined' && Wheel.ready(), jack = list.find((x) => x.id === 'jack');
     const own = (x) => { const m = /^(\d+) (карт[аы]?|случайные карты)(?: · (.+))?$/.exec(x.sub || ''); return m ? [m[1], m[3] || ''] : ['', x.sub || '']; };
-    const tile = (x) => { const [n, best] = own(x); return `<button class="sh-p lv${x.level}" data-fm-pk="${x.id}"><span class="sh-im"><img src="img/packs/fp${x.level}-360.webp?v=f1" alt="" loading="lazy" draggable="false">${n ? `<em>${n}</em>` : ''}</span><b>${esc(x.name)}</b><span class="fm-pk-p">${price(x)}</span></button>`; };
+    const tile = (x) => { const [n, best] = own(x); return `<button class="sh-p lv${x.level}" data-fm-pk="${x.id}"><span class="sh-im"><img src="img/packs/fp${x.level}-360.webp?v=f1" alt="" loading="lazy" draggable="false">${n ? `<em>${n}</em>` : ''}</span><i class="sh-q">%</i>${sure9(x)}<b>${esc(x.name)}</b><span class="fm-pk-p">${price(x)}</span></button>`; };
     const coins = StarShop.ITEMS.find((x) => x.id === 'coins');
     const wait = balls().filter((x) => x[2]), starter = !StarShop.has('start'), B3 = list.find((x) => x.id !== 'jack' && x.count > 1) || null, packs = list.filter((x) => x.id !== 'jack' && x !== B3), cat = ['packs', 'free', 'sets'].includes(sub.shop) ? sub.shop : 'packs';
     const row = (attr, im, t, d, b, c = '') => `<button class="sh-r ${c}" ${attr}>${im}<b>${t}</b><em>${b}</em></button>`, pk = (l) => `<img src="img/packs/fp${l}-160.webp?v=f1" alt="" draggable="false">`, star = (n) => price({ stars: n });
     const V = {
-      packs: () => `${jack ? `<button class="sh-top" data-fm-pk="jack"><i class="fm-st-rays"></i><img src="img/packs/fp4-360.webp?v=f1" alt="" draggable="false"><span><b>${esc(jack.name)}</b><span class="fm-pk-p">${price(jack)}</span></span></button>` : ''}<div class="sh-g">${packs.map(tile).join('')}</div>`,
+      packs: () => `${jack ? `<button class="sh-top" data-fm-pk="jack"><i class="fm-st-rays"></i><img src="img/packs/fp4-360.webp?v=f1" alt="" draggable="false"><i class="sh-q">%</i><span><b>${esc(jack.name)}</b>${sure9(jack)}<span class="fm-pk-p">${price(jack)}</span></span></button>` : ''}<div class="sh-g">${packs.map(tile).join('')}</div>`,
       free: () => `${wait.map(([a, t, n, im]) => row(`data-act="${a}"`, `<img src="img/packs/${im}" alt="">`, t, n > 1 ? `Ждут открытия: ${n}` : 'Ждёт открытия', 'Открыть', 'hot')).join('')}${row('data-act="wheel"', pk(0), 'Пак дня', day ? 'Бесплатно раз в день' : 'Новый будет завтра', day ? 'Забрать' : 'Завтра', day ? 'hot' : '')}${row('data-act="refs"', pk(4), 'Пригласи друга', 'Пак «Джексон!!», монеты и лаймы обоим', 'Позвать', 'hot')}${row('data-fm-sub="quests:pass"', i3('gift', 58), 'Пропуск сезона', 'Паки и монеты за уровни', 'Открыть')}${row('data-fm-sub="quests:day"', i3('quest', 58), 'Задания дня', 'Очки для пропуска', 'Открыть')}`,
       sets: () => `${starter ? row('data-ss="start"', pk(3), 'Набор новичка', 'Легендарный пак и 3000 монет. Один раз', star(29), 'w') : ''}${B3 ? row(`data-fm-pk="${B3.id}"`, `<span class="sh-3">${pk(B3.level)}${pk(B3.level)}${pk(B3.level)}</span>`, esc(B3.name), esc(own(B3)[1].replace(/^минимум /, 'Точно ') || 'Три пака сразу'), price(B3), 'w') : ''}${coins ? row('data-ss="coins"', i3('coins', 62), esc(coins.name), 'Сразу на счёт', star(coins.stars), 'w') : ''}`,
     };
@@ -703,6 +705,11 @@ const FCM = (() => {
     return `<section class="pf-dv"><div class="h">${dvBadge(i)}<span><b>${esc(Division.name(i))}</b><small>${nx ? `До повышения ${nx - s.pts} очков` : `${s.pts} очков`}</small><small>Лучший: ${esc(Division.name(Math.max(i, s.best || 0)))}</small></span></div>
       <div class="k"><span><b>${s.w}</b><small>победы</small></span><span><b>${s.dr}</b><small>ничьи</small></span><span><b>${s.l}</b><small>поражения</small></span><span><b>${m ? Math.round(s.w / m * 100) : 0}%</b><small>побед</small></span></div>${L.length ? `<div class="l">${L.map(([t, v]) => `<p><span>${t}</span><b>${v}</b></p>`).join('')}</div>` : ''}</section>`;
   }
+  // кто снял фотографии из Wikimedia Commons: собрано в одном месте, на самих экранах подписей нет
+  function photoBy() {
+    const L = [...Object.entries(Cards.actBy || {}), ...Object.entries(typeof COACH_FACES !== 'undefined' ? COACH_FACES : {}).map(([n, v]) => [n, v[1]])];
+    Modal.open(`<h2>Авторы фото</h2><p>Снимки с Wikimedia Commons. Фон убран, кадры обрезаны.</p><div class="ph-by">${L.map(([n, a]) => `<p><b>${esc(n)}</b><span>${esc(a)}</span></p>`).join('')}</div>`, [{ label: 'Закрыть' }]);
+  }
   function profileSheet() {
     const u = Store.d.user || {}, own = Object.keys((Store.d.cards && Store.d.cards.own) || {}).length;
     const el = document.createElement('div'); el.className = 'fm-sheet fm-prof';
@@ -728,6 +735,7 @@ const FCM = (() => {
           ${row('data-act="board"', 'board', 'Таблица канала')}
           ${row('data-act="report"', 'report', 'Нашёл ошибку')}
           ${typeof Beta !== 'undefined' && Beta.role() ? row('data-fmp="beta"', 'report', 'Бета-тест') : ''}
+          ${row('data-fmp="photo"', 'coll', 'Авторы фото')}
           ${Store.d.admin ? row('data-fmp="stats"', 'board', 'Статистика').replace('fm-pf-row', 'fm-pf-row adm') : ''}
           ${Store.d.admin ? row('data-fmp="admin"', 'admin', 'Админка').replace('fm-pf-row', 'fm-pf-row adm') : Store.d.ecoNoAdmin && typeof Eco !== 'undefined' && Eco.on() ? row('data-fmp="claim"', 'admin', 'Стать админом (тест)').replace('fm-pf-row', 'fm-pf-row adm') : ''}
           ${typeof CONFIG !== 'undefined' && CONFIG.stage ? row('data-act="wipe"', 'wipe', 'Начать заново (только превью)').replace('fm-pf-row', 'fm-pf-row danger') : ''}
@@ -737,6 +745,7 @@ const FCM = (() => {
     el.addEventListener('click', (e) => {
       if (e.target === el || e.target.closest('.fm-sh-x')) return close();
       const p = e.target.closest('[data-fmp]'); if (p) { close(); if (p.dataset.fmp === 'coll') { tab = 'coll'; render(); }
+        else if (p.dataset.fmp === 'photo') photoBy();
         else if (p.dataset.fmp === 'stats') AStats.open(); else if (p.dataset.fmp === 'admin') adminSheet(); else if (p.dataset.fmp === 'beta') Beta.open();
         else if (p.dataset.fmp === 'claim') Eco.post('a_claim', {}).then((r) => { if (r && r.ok) { Store.d.admin = true; Store.d.ecoNoAdmin = false; Store.save(); toast('Ты админ проверочного сервера'); adminSheet(); } else toast('Админ уже есть'); });
         return; }
@@ -1008,6 +1017,7 @@ const FCM = (() => {
       const m = e.target.closest('[data-fm-mode]'); if (m) { Sound.play('tap'); return startMode(m.dataset.fmMode); }
       { const pb = e.target.closest('[data-dv-play]'); if (pb) { Sound.play('tap'); return kickToPlay(pb); } }
       if (e.target.closest('[data-dv-week]')) { Division.claimWeek(); return setTimeout(render, 60); }
+      if (e.target.closest('[data-dz-i]')) { Sound.play('tap'); const i = Division.idx(), P = Division.PTS; return Modal.open(`<h2>Очки дивизиона</h2><div class="dz-ru"><p>Победа<b class="w">+${Math.abs(P.win)}</b></p><p>Ничья<b>+${Math.abs(P.draw)}</b></p><p>Поражение<b class="l">−${Math.abs(P.loss)}</b></p></div>${i ? `<p>Ниже ${Division.START[i]} очков не упадёшь</p>` : ''}`, [{ label: 'Понятно' }]); }
       if (e.target.closest('[data-dv-ord]')) { Sound.play('tap'); return Orders.open(); }
       if (e.target.closest('[data-dv-team]')) { Sound.play('tap'); tab = 'team'; return render(); }
       const ps = e.target.closest('[data-fm-ps]'); if (ps) { const [line, i] = ps.dataset.fmPs.split(':'); Rewards.claimPass(+i, line); return setTimeout(render, 50); }

@@ -182,12 +182,16 @@ const Cards = (() => {
     if (n === 'Роналдо Назарио') return 'Роналдо'; if (n === 'Винисиус Жуниор') return 'Винисиус';
     const w = n.split(' ');
     if (w.length < 2) return n;
+    if (w.length > 2 && /^(Де|Ди|Дер|Ван)$/.test(w[w.length - 2])) return w.slice(-2).join(' ');
     if (w.length > 2 && !/^[a-zа-яё]/.test(w[1])) return n.length <= 12 ? n : w[w.length - 1];
     return w.slice(1).join(' ');
   };
   // карточка как в FC 25/26: металлическая рамка с объёмными сотами (картинки img/cards2: фон и рамка с плашкой),
   // между ними фото; слева сверху рейтинг и позиция, на плашке фамилия, шесть характеристик строкой, внизу флаг, лига и клуб.
   // Маленькая (уже 110 px) — без характеристик: крупнее фамилия и значки.
+  // новогодняя серия: снимок с матча по пояс вместо портрета; кого нет в списке — с портретом
+  const NY_ACT = { 'Эдуардо Камавинга': 'camavinga', 'Букайо Сака': 'saka' };
+  const actBy = { 'Букайо Сака': 'Bryan Berlin, CC BY-SA 4.0' };
   const FRAME = { bronze: 'bronze', silver: 'silver', gold: 'gold' }; // остальные редкости — особая рамка
   const LEAGUE_ICO = { 'АПЛ': 'apl', 'Ла Лига': 'll', 'Серия А': 'sa', 'Бундеслига': 'bl', 'Лига 1': 'l1', 'MLS': 'mls' };
   const STN = ['СКР', 'УДР', 'ПАС', 'ДРБ', 'ЗАЩ', 'ФИЗ'], STN_GK = ['НЫР', 'РУК', 'УДР', 'РЕА', 'СКР', 'ПОЗ'];
@@ -203,8 +207,9 @@ const Cards = (() => {
     const efr = upN ? 'evo' : fr, ebg = upN ? `<div class="cc-bk" style="background-image:url(img/cards2/back-evo.webp)"></div>` : bg, efg = upN ? `<div class="cc-fr" style="background-image:url(img/cards2/front-evo.webp)"></div>` : fg;
     const cr = c.crestUrl || (CRESTS[c.club] ? 'img/clubs/' + CRESTS[c.club] : ''), lg = LEAGUE_ICO[c.lg], st0s = statsOf(c), st = st0s && upN ? st0s.map((v) => Math.min(99, v + upN)) : st0s, gk = c.pos === 'ВРТ';
     const face = c.faceUrl || c.face ? `<img class="cc-face" src="${esc(c.faceUrl || img(c.face))}" alt="" loading="lazy">` : '<span class="cc-sil"></span>';
+    const act = c.rar === 'ny' && !upN && NY_ACT[c.name] ? `<img class="cc-act" src="img/cards2/act/${NY_ACT[c.name]}.webp" alt="" loading="lazy">` : '';
     const upC = upN ? ' up' : ''; // 22.11: прокачанная — своя рамка «Эволюция» (img/cards2/*-evo.webp, tools/art/evo/make.py)
-    return `<div class="cc v2 ${c.rar} ${fr === c.rar ? '' : fr}${upC} ${cls}${sm}${c.rar === 'ny' && w >= 130 ? ' live' : ''}" style="${st0}" data-card="${esc(c.key)}"><div class="cc-in">${ebg}<div class="cc-fw">${c.rar === 'ny' && w >= 130 ? `<i class="cc-sn b"></i>${face}<i class="cc-sn"></i>` : face}</div>${efg}
+    return `<div class="cc v2 ${c.rar} ${fr === c.rar ? '' : fr}${upC} ${cls}${sm}${c.rar === 'ny' && w >= 130 ? ' live' : ''}" style="${st0}" data-card="${esc(c.key)}"><div class="cc-in">${ebg}<div class="cc-fw">${c.rar === 'ny' && w >= 130 ? `<i class="cc-sn b"></i>${act ? '' : face}<i class="cc-sn"></i>` : act ? '' : face}</div>${act}${efg}${act ? act.replace('cc-act', 'cc-act up') : ''}
       <div class="cc-r"><b>${rr}</b><i>${esc(c.pos)}</i></div>${fr === 'spec' ? `<div class="cc-tag">${esc((c.series || 'Jackson Games').toUpperCase())}</div>` : ''}
       <div class="cc-n"><b>${esc(surname(c.name))}</b></div>
       ${st ? `<div class="cc-st">${st.map((v, i) => `<span>${(gk ? STN_GK : STN)[i]}<b>${v}</b></span>`).join('')}</div>` : ''}
@@ -465,5 +470,5 @@ const Cards = (() => {
   }
   // заранее загрузить фото (состав открывается сразу с лицами, 5.11)
   const preload = (keys) => (keys || []).forEach((k) => { const c = k && get(k); if (c && (c.faceUrl || c.face)) { const im = new Image(); im.decoding = 'async'; im.src = c.faceUrl || img(c.face); } });
-  return { collCards, preload, onInput, reset: () => { ALL = null; BY = null; }, takeJump: () => { const j = jump; jump = false; return j; }, all, get, draw, packCards, add, html, reveal, album, onClick, readySets, count, total: () => all().length, stats: (c) => { const s0 = statsOf(c), u = s0 && typeof Lime !== 'undefined' ? Lime.up(c.key) : 0; return u ? s0.map((v) => Math.min(99, v + u)) : s0; } /* 23.11: с прокачкой, как на карточке */, crestOf: (c) => c.crestUrl || (CRESTS[c.club] ? 'img/clubs/' + CRESTS[c.club] : ''), PACKS, details, spare, use, owned, surname, freshN: () => S().fresh.length, clearFresh: () => { S().fresh = []; Store.save(); }, RAR };
+  return { actBy, LEAGUE_ICO, collCards, preload, onInput, reset: () => { ALL = null; BY = null; }, takeJump: () => { const j = jump; jump = false; return j; }, all, get, draw, packCards, add, html, reveal, album, onClick, readySets, count, total: () => all().length, stats: (c) => { const s0 = statsOf(c), u = s0 && typeof Lime !== 'undefined' ? Lime.up(c.key) : 0; return u ? s0.map((v) => Math.min(99, v + u)) : s0; } /* 23.11: с прокачкой, как на карточке */, crestOf: (c) => c.crestUrl || (CRESTS[c.club] ? 'img/clubs/' + CRESTS[c.club] : ''), PACKS, details, spare, use, owned, surname, freshN: () => S().fresh.length, clearFresh: () => { S().fresh = []; Store.save(); }, RAR };
 })();

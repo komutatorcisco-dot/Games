@@ -27,13 +27,10 @@ const Orders = (() => {
   function faces(xi, pos) {
     const used = {}, out = [], by = (i) => (used[i] ? -60 : 0) + (xi[i].r || 0); [6, 1, 10, 9, 4, 0, 3, 7, 8, 2, 11, 5].forEach((id) => { const W = L[id].r.split(' '), A = [...Array(11).keys()], f = A.filter((i) => xi[i] && (L[id].r === '*' ? i : W.includes(pos[i]))), i = (f.length ? f : A.slice(1)).sort((a, b) => by(b) - by(a) || a - b)[0]; used[i] = 1; out[id] = i; }); return out;
   }
-  const card = (id, o = {}) => `<button class="od-c c${L[id].c} ${o.c || ''}" ${o.a || ''} data-id="${id}" aria-label="${L[id].n}, цена ${L[id].e}"><span class="im">${art(id)}${o.u ? `<img src="${esc(o.u)}" alt="">` : ''}</span><i class="e">${L[id].e}</i>${glyph(L[id].c)}<b>${L[id].n}</b></button>`;
+  const card = (id, o = {}) => `<button class="od-c c${L[id].c} ${o.c || ''}" ${o.a || ''} data-id="${id}" aria-label="${L[id].n}, цена ${L[id].e}"><span class="im">${art(id)}</span><i class="e">${L[id].e}</i>${glyph(L[id].c)}<b>${L[id].n}</b></button>`;
   const deck = () => Ord.deck(Store.d.ord);
-  const photo = (p) => { const c = p && Cards.all().find((k) => k.name === p.name || k.n0 === p.name), id = (c && c.face) || (p && p.face); return c && c.faceUrl ? c.faceUrl : id && /^[\w-]+$/.test(String(id)) ? faceSrc(id) : ''; };
-  let us = null; // фото своих игроков для карточек
-  async function mine() { try { const t = await Squad.team(), F = faces(t.xi, XD.FORMATIONS[t.form].slots.map((s) => s.pos)); us = F.map((i) => photo(t.xi[i])); if (el) draw(); } catch (e) { us = null; } }
 
-  function open(next) { if (el) return; go = next || null; how = !Store.d.ordSeen; pick = deck(); sel = -1; el = document.createElement('div'); el.className = 'od-s'; document.body.appendChild(el); el.addEventListener('click', click); draw(); mine(); try { if (TG && TG.BackButton) TG.BackButton.show(); } catch (e) { /* не в Telegram */ } }
+  function open(next) { if (el) return; go = next || null; how = !Store.d.ordSeen; pick = deck(); sel = -1; el = document.createElement('div'); el.className = 'od-s'; document.body.appendChild(el); el.addEventListener('click', click); draw(); try { if (TG && TG.BackButton) TG.BackButton.show(); } catch (e) { /* не в Telegram */ } }
   function close() { if (!el) return; el.remove(); el = null; go = null; try { if (TG && TG.BackButton && Screens.current === 'hub') TG.BackButton.hide(); } catch (e) { /* не в Telegram */ } }
   function back() { if (!el) return false; if (how && Store.d.ordSeen) { how = false; draw(); } else close(); return true; }
   const tri = `<div class="od-t">${[0, 2, 1].map((c) => `<span class="c${c}">${glyph(c)}<b>${Ord.COL[c]}</b></span>`).join('<em>бьёт</em>')}</div>`;
@@ -48,7 +45,7 @@ const Orders = (() => {
   const info = () => { const x = sel >= 0 && L[sel]; return x ? `<b>${x.n}</b><span>${x.t}</span>${facts(x)}` : `<b>Собери 8 приказов</b><span>Нажми на карточку, чтобы взять её или убрать. Бери разные цвета, иначе будет нечем ответить.</span>`; };
   function draw() {
     const T = el.scrollTop; el.innerHTML = `<div class="od-in"><header><button data-od="x" aria-label="Назад">${CMode.icon('back') || '‹'}</button><b>${how ? 'Дивизионы' : 'Приказы'}</b>${how ? '' : '<button data-od="how">Правила</button>'}</header>${how ? rules() : `${tri}
-      <div class="od-gr">${[0, 2, 1].map((c) => L.map((o, id) => (o.c === c ? card(id, { a: 'data-od="c"', u: us && us[id] }) : '')).join('')).join('')}</div>
+      <div class="od-gr">${[0, 2, 1].map((c) => L.map((o, id) => (o.c === c ? card(id, { a: 'data-od="c"' }) : '')).join('')).join('')}</div>
       <div class="od-d"></div><div class="od-f"><button class="k" data-od="try">Учебный матч</button><button class="k go" data-od="ok"></button></div></div>`}`; el.scrollTop = T; if (!how) sync();
   }
   // нажатие меняет только карточку, описание и кнопку: экран не мигает
