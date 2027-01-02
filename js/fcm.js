@@ -316,18 +316,19 @@ const FCM = (() => {
   const ovrBadge = (o, sm = false) => { const [t] = OVT(o), p = Math.max(4, Math.min(100, Math.round(((o - 45) / 54) * 100)));
     return `<span class="ov3 t-${t} ${sm ? 'sm' : ''}" style="--p:${p}"><i class="ov3-ring"></i><span class="ov3-in"><b>${o}</b><small>ОБЩ</small></span><i class="ov3-sh"></i></span>`; };
   // 01.01: стоя карточки не налезают друг на друга: размер от высоты поля, позиция подписана, только если игрок не на своём месте
+  const pips = (n) => `<span class="ch9" aria-label="Сыгранность ${n} из 3">${[0, 1, 2].map((k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
   const flat = () => innerHeight > innerWidth && !(men && men.visible);
   function team() {
-    const { s, F, cards, have, ovr, owned } = teamData(), u = Store.d.user || {};
+    const { s, F, cards, have, ovr, owned } = teamData(), u = Store.d.user || {}; const CH = Squad.chem ? Squad.chem() : [], I9 = Squad.info ? Squad.info() : null;
     const panel = `<div class="fm-tside">
         <div class="fm-club ov3w">${ovr ? `${ovrBadge(ovr)}<span class="ov3-t"><small>Рейтинг команды</small><b class="t-${OVT(ovr)[0]}">${OVT(ovr)[1]}</b><em>${ovr < 99 ? `до ${ovr + 1}: прокачай игроков` : 'максимум'}</em></span>` : '<span class="fm-club-hint">Поставь игроков — появится рейтинг команды</span>'}</div>
-        <div class="fm-stats"><span><small>Схема</small><b>${esc(s.form)}</b></span><span><small>Химия</small><b>${Squad.info ? Squad.info().chem : '—'}</b></span><span><small>Состав</small><b>${have.length}/11</b></span></div>
+        <div class="fm-stats"><span><small>Схема</small><b>${esc(s.form)}</b></span><span><small>Сыгранность</small><b>${I9 ? `${I9.chem}/${I9.max}` : '—'}</b></span><span><small>Состав</small><b>${have.length}/11</b></span></div>
         <button class="fm-btn gold" data-fm-auto>Лучший состав</button>
         <button class="fm-btn" data-act="collection">Коллекция</button>
         <button class="fm-btn" data-fm-tab="club">Мой клуб</button>
       </div>`;
     if (bg3) return `<div class="fm-team is3d ${focusI >= 0 && cards[focusI] ? 'focus' : ''} ${swapI >= 0 ? 'swapping' : ''}">${panel}${swapBar()}${focusI >= 0 && cards[focusI] ? pinfo(cards[focusI], F.slots[focusI]) : ''}<div class="fm-cards">${F.slots.map((sl, i) => { const c = cards[i];
-      return `<button class="fm-slot3 ${c ? 'on' : ''} ${i === focusI ? 'sel' : ''}" ${c ? `data-fm-pl="${i}"` : `data-fm-empty="${i}"`} data-i="${i}">${c ? Cards.html(c, { w: 64 }) : '<i>+</i>'}<em class="${c && !Squad.fit(c.key, sl.pos) ? 'off' : ''}">${esc(XD.RU[sl.pos] || sl.pos)}</em></button>`; }).join('')}</div></div>`;
+      return `<button class="fm-slot3 ${c ? 'on' : ''} ${i === focusI ? 'sel' : ''}" ${c ? `data-fm-pl="${i}"` : `data-fm-empty="${i}"`} data-i="${i}">${c ? Cards.html(c, { w: 64 }) : '<i>+</i>'}<em class="${c && !Squad.fit(c.key, sl.pos) ? 'off' : ''}"><b>${esc(XD.RU[sl.pos] || sl.pos)}</b>${c && CH[i] >= 0 ? pips(CH[i]) : ''}</em></button>`; }).join('')}</div></div>`;
     // поле лёжа: атака вправо — вертикальная координата схемы становится горизонтальной
     return `<div class="fm-team">
       <div class="fm-pitch"><i class="fm-pl"></i>${F.slots.map((sl, i) => { const c = cards[i];
@@ -343,10 +344,16 @@ const FCM = (() => {
     return `<div class="fm-pinfo">
       <div class="fm-pi-h"><b class="fm-pi-r">${typeof Lime !== 'undefined' ? Lime.r(c) : c.r}</b><span><b>${esc(c.name)}</b><small>${esc(XD.RU[sl.pos] || sl.pos)} · ${esc(c.club || c.series || '')}</small><small>${esc(c.flag || '')} ${esc(c.nat || '')}${c.lg && c.lg !== c.nat ? ' · ' + esc(c.lg) : ''}</small></span></div>
       <div class="fm-pi-st">${N.map((n, i) => `<span><small>${n}</small><i><u style="width:${Math.max(4, Math.min(100, st[i]))}%" class="${st[i] >= 85 ? 'hi' : st[i] >= 70 ? 'mid' : 'lo'}"></u></i><b>${st[i]}</b></span>`).join('')}</div>
-      ${CStat.line(c)}
+      ${linksOf(c)}${CStat.line(c)}
       <div class="fm-pi-btn"><button class="fm-btn" data-fm-step="-1" aria-label="Предыдущий">‹</button><button class="fm-btn gold" data-fm-swap>Заменить</button><button class="fm-btn" data-fm-step="1" aria-label="Следующий">›</button></div>
       <button class="fm-pi-x" data-fm-unfocus>Весь состав</button>
     </div>`;
+  }
+  // связи игрока: сколько в составе из его клуба, сборной и лиги и что это даёт
+  function linksOf(c) {
+    const w = Squad.chemWhy && focusI >= 0 ? Squad.chemWhy(focusI) : null; if (!w || !w.rows || !w.rows.length) return '';
+    const ic = { club: c.club && CRESTS[c.club] ? `<img src="img/clubs/${CRESTS[c.club]}" alt="">` : '', nat: `<u>${esc(c.flag || '')}</u>`, lg: '' };
+    return `<div class="fm-lk">${w.rows.map((r) => `<span>${ic[r.k] || `<s>${esc(c.lg || '')}</s>`}<b>${r.n}${r.need ? `/${r.n + r.need}` : ''}</b>${pips(Math.min(3, r.got))}</span>`).join('')}</div>`;
   }
   function focusOn(i) {
     const s = Squad.S(), F = XD.FORMATIONS[s.form];
@@ -406,16 +413,21 @@ const FCM = (() => {
   // вход в «Команду»: пока камера наезжает на поле, карточки не трогаем (раньше 11 карточек пересчитывались и
   // перерисовывались каждый кадр — на телефоне сильно лагало); камера встала — ставим их один раз и показываем по очереди
   let enterT = 0, prevKey = null, stillN = 0;
-  // 02.01: места карточек стоя. Берём самый крупный размер, при котором карточка с подписью позиции никого не задевает;
-  // линии, которым тесно, раздвигаются по высоте
+  // 02.01: места карточек стоя. Линии ровные: близкие по высоте места — один ряд, ряды через равные промежутки,
+  // все карточки одного размера — самого крупного, при котором в ряду никто никого не задевает
   function layFlat(SL, L, R, T, B) {
-    const CW = 64, CH = 64 * 1.45, LB = 15, m0 = Math.min(...SL.map((s) => s.y)), m1 = Math.max(...SL.map((s) => s.y)); let out = null;
-    for (let k = 1.5; k >= 0.56; k -= 0.02) {
-      const w = CW * k, h = (CH + LB) * k, p = SL.map((s) => ({ x: L + w / 2 + Math.max(0, Math.min(1, (s.x - 12) / 76)) * (R - L - w), y: T + h / 2 + (s.y - m0) / (m1 - m0 || 1) * (B - T - h) })); let bad = 1;
-      for (let n = 0; n < 60 && bad; n++) { bad = 0; for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) { const dx = Math.abs(p[i].x - p[j].x), dy = p[j].y - p[i].y, o = h + 2 - Math.abs(dy); if (dx >= w + 2 || o <= 0.5) continue; bad = 1; const q = (dy >= 0 ? 1 : -1) * o / 2; p[i].y -= q; p[j].y += q; } p.forEach((q) => { q.y = Math.max(T + h / 2, Math.min(B - h / 2, q.y)); }); }
-      out = { k, p }; if (!bad && p.every((q, i) => SL.every((s, j) => Math.abs(s.y - SL[i].y) > 1 || Math.abs(p[j].y - q.y) < 3))) return out;
-    }
-    return out;
+    const CW = 64, H = 64 * 1.45 + 23, G = 5, rows = [], o = SL.map((s, i) => i).sort((a, b) => SL[b].y - SL[a].y);
+    o.forEach((i) => { const r = rows[rows.length - 1]; if (r && SL[r[0]].y - SL[i].y <= 7 && !r.some((j) => Math.abs(SL[j].x - SL[i].x) < 13)) r.push(i); else rows.push([i]); });
+    // рядов не больше пяти: самые близкие ряды сливаем, если по ширине места хватает
+    const yy = (r) => r.reduce((v, i) => v + SL[i].y, 0) / r.length, clash = (a, b) => a.some((i) => b.some((j) => Math.abs(SL[i].x - SL[j].x) < 13));
+    while (rows.length > 5) { let m = -1, d = 99; for (let n = 1; n < rows.length; n++) { const v = yy(rows[n - 1]) - yy(rows[n]); if (v < d && !clash(rows[n - 1], rows[n])) { d = v; m = n; } } if (m < 0) break; rows[m - 1] = rows[m - 1].concat(rows[m]); rows.splice(m, 1); }
+    const most = Math.max(...rows.map((r) => r.length)), k = Math.min(1.35, (R - L - G * (most - 1)) / most / CW, (B - T - 4 * (rows.length - 1)) / rows.length / H), w = CW * k, h = H * k, p = [];
+    const gap = rows.length > 1 ? Math.min(h * 1.35, (B - T - h) / (rows.length - 1)) : 0, y0 = (T + B) / 2 + gap * (rows.length - 1) / 2;
+    rows.forEach((r, n) => { r.sort((a, b) => SL[a].x - SL[b].x);
+      let x = r.map((i) => L + w / 2 + Math.max(0, Math.min(1, (SL[i].x - 12) / 76)) * (R - L - w)); const min = w + G;
+      if (x.length > 3 || x.some((v, i) => i && v - x[i - 1] < min)) { const c = (x[0] + x[x.length - 1]) / 2, st = Math.max(min, (x[x.length - 1] - x[0]) / Math.max(1, x.length - 1)); x = x.map((v, i) => c + (i - (x.length - 1) / 2) * st); const d = Math.max(0, L + w / 2 - x[0]) - Math.max(0, x[x.length - 1] - (R - w / 2)); x = x.map((v) => v + d); }
+      r.forEach((i, m) => { p[i] = { x: x[m], y: y0 - gap * n }; }); });
+    return { k, p };
   }
   // перетаскивание: зажал карточку, отпустил на другом месте — поменялись (js/drag.js)
   const slotEl = (i) => root.querySelector(`.fm-slot3[data-i="${i}"]`);
@@ -465,7 +477,7 @@ const FCM = (() => {
         let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; P.forEach((q) => { a0 = Math.min(a0, q.x); a1 = Math.max(a1, q.x); b0 = Math.min(b0, q.y); b1 = Math.max(b1, q.y); });
         const X0 = L + hw, X1 = R - hw, Y0 = T + top, Y1 = B - bot, sx = (X1 - X0) / Math.max(1, a1 - a0), sy = Math.min((Y1 - Y0) / Math.max(1, b1 - b0), sx * 1.6);
         const yc = (Y0 + Y1) / 2, bc = (b0 + b1) / 2;
-        if (flat()) { const S9 = layFlat(P.map((q) => F.slots[+q.el.dataset.i]), L, R, T, B - 16); P.forEach((q, n) => { Object.assign(q, S9.p[n]); q.k = S9.k; q.f9 = 1; }); } else P.forEach((q) => { q.x = X0 + (q.x - a0) * sx; q.y = yc + (q.y - bc) * sy; q.k = kk; });
+        if (flat()) { const S9 = layFlat(P.map((q) => F.slots[+q.el.dataset.i]), L, R, T, B - 26); P.forEach((q, n) => { Object.assign(q, S9.p[n]); q.k = S9.k; q.f9 = 1; }); } else P.forEach((q) => { q.x = X0 + (q.x - a0) * sx; q.y = yc + (q.y - bc) * sy; q.k = kk; });
       } else P.forEach((q) => { q.x = tx + (q.x - cx) * sc; q.y = ty + (q.y - cy) * sc; q.k *= sc; });
     }
     // 23.11: выбранный игрок не летит за камерой (раньше на «›» карточка выезжала из угла экрана) — стоит на своём месте

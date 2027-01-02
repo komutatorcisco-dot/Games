@@ -21,7 +21,7 @@ const Cards = (() => {
   };
   const ORDER = ['bronze', 'silver', 'gold', 'legend', 'jack', 'future', 'forgotten', 'jg', 'ps', 'psp', 'ny'];
   // Новогодняя серия (js/newyear.js): пока только на тестовой; из паков не падает, пока не согласованы шансы
-  const NY_CARDS = [['Килиан Мбаппе', 95], ['Ламин Ямаль', 94], ['Эрлинг Холанд', 94], ['Джуд Беллингем', 93], ['Винисиус Жуниор', 93], ['Педри', 92], ['Мохамед Салах', 93], ['Гарри Кейн', 92], ['Коул Палмер', 90], ['Илья Забарный', 88], ['Анатолий Трубин', 88], ['Георгий Судаков', 86]];
+  const NY_CARDS = typeof ECON !== 'undefined' && ECON.ny ? ECON.ny.cards : [];
   const LEAGUES = ['АПЛ', 'Ла Лига', 'Серия А', 'Бундеслига', 'Лига 1'];
   const POS = { ГК: 'ВРТ' };
 
@@ -65,7 +65,7 @@ const Cards = (() => {
     const low = typeof CARDS_LOW === 'undefined' ? [] : CARDS_LOW.filter((x) => !have.has(x[1])).map(([id, name, r, pos, club, lg, nat, flag, born, st]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, flag, born, face: id, st, rar: r >= 65 ? 'silver' : 'bronze' }));
     // карточки пропуска (5.11): уровни 10, 20, 30; бесплатные (СЕЗОН) и премиум (СЕЗОН · ПРЕМИУМ — рейтинг выше). Только из пропуска.
     const pass = PASS_CARDS.map(([lv, line, name, r]) => { const b = cur.find((c) => c.name === name); return b && { ...b, key: `PS:${line}${lv}`, r, rar: line === 'p' ? 'psp' : 'ps', sbcOnly: true, series: line === 'p' ? 'Пропуск · Премиум' : 'Пропуск', passLv: lv, st: FC_STATS[name].slice(1, 7).map((v) => Math.min(99, v + (r - b.r))) }; }).filter(Boolean);
-    const ny = typeof CONFIG === 'undefined' || !CONFIG.stage ? [] : NY_CARDS.map(([name, r]) => { const b = cur.find((c) => c.name === name); return b && { ...b, key: 'NY:' + name, r, rar: 'ny', sbcOnly: true, series: 'Новый год', st: FC_STATS[name].slice(1, 7).map((v) => Math.min(99, v + (r - b.r))) }; }).filter(Boolean);
+    const ny = typeof CONFIG === 'undefined' || !CONFIG.stage ? [] : NY_CARDS.map(([name, r, src]) => { const b = cur.find((c) => c.name === name); return b && { ...b, key: 'NY:' + name, r, rar: 'ny', sbcOnly: true, series: 'Новый год', nySrc: src, st: FC_STATS[name].slice(1, 7).map((v) => Math.min(99, v + (r - b.r))) }; }).filter(Boolean);
     const road = ROAD_CARDS.map(([t, name, r]) => { const b = cur.find((c) => c.name === name); return b && { ...b, key: `RD:${t}`, r, rar: t >= 15000 ? 'psp' : 'ps', sbcOnly: true, series: 'Путь трофеев', roadT: t, st: FC_STATS[name].slice(1, 7).map((v) => Math.min(99, v + (r - b.r))) }; }).filter(Boolean);
     ALL = [...cur, ...low, ...legs, ...jack, ...future, ...forgotten, ...jg, ...pass, ...road, ...ny];
     if (typeof PlayerPositions !== 'undefined') ALL.forEach(c => {
@@ -157,6 +157,7 @@ const Cards = (() => {
     const P = PACKS[Math.max(0, Math.min(4, lv))];
     const out = (P.top ? [draw('gold', P.top)] : []).filter(Boolean).map((c) => c.key).concat(P.sure.map((r) => draw(r).key));
     while (out.length < P.n) out.push(draw(roll(P.w)).key);
+    if (typeof NewYear !== 'undefined' && NewYear.on() && Math.random() * 100 < (ECON.ny.chance[lv] || 0)) { const L = all().filter((c) => c.nySrc === 'p').map((c) => [c.key, Math.pow(0.8, c.r - 80)]); if (L.length) out[out.length - 1] = roll(L); } // то же делает сервер (ecoRoll)
     return out;
   }
   // записать в коллекцию; вернуть, что новое, а что повтор (повтор — монеты)
@@ -422,6 +423,7 @@ const Cards = (() => {
       Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>${esc(c.series)}</h2><p>Карточка прошлых испытаний. Из паков не выпадает, за монеты не продаётся.</p>${c.model3d && typeof Model3D !== 'undefined' ? '<button class="btn ghost cd-wo" data-model3d="' + esc(c.key) + '">Посмотреть в 3D</button>' : ''}</div>`, [{ label: 'Закрыть', cls: 'ghost' }]);
       return;
     }
+    if (c.rar === 'ny') { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>${esc(c.name)}</h2><p>${c.nySrc === 'p' ? 'Выпадает из паков до 20 января' : c.nySrc[0] === 's' ? 'Награда за новогоднее ИПК' : 'Награда за новогодние задания'}</p></div>`, [{ label: 'Закрыть', cls: 'ghost' }]); return; }
     if (c.roadT) { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>Путь трофеев</h2><p>Награда за ${c.roadT} трофеев. Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Закрыть', cls: 'ghost' }]); return; }
     if (c.rar === 'ps' || c.rar === 'psp') { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>Карточка пропуска</h2><p>${c.rar === 'psp' ? 'Премиум-линия' : 'Бесплатная линия'} пропуска, уровень ${c.passLv}. Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Закрыть', cls: 'ghost' }]); return; }
     if (c.rar === 'jg') { Modal.open(`<div class="cd">${html(c, { w: 180, locked: true })}<h2>Особая карточка</h2><p>${c.key.startsWith('OG:') ? 'Памятная карточка прошлого сезона.' : 'Награда события Jackson Games.'} Из паков не выпадает, за монеты не продаётся.</p></div>`, [{ label: 'Понятно', cls: 'ghost' }]); return; }

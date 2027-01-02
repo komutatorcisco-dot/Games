@@ -631,6 +631,14 @@ const ECON = {
   league: { cap: 4000, top: 25, places: [
     [1, 1, { packs: [4], lime: 600, coins: 15000 }], [2, 2, { packs: [3], lime: 400, coins: 10000 }], [3, 3, { packs: [2, 1], lime: 300, coins: 7000 }],
     [4, 10, { packs: [1], lime: 150, coins: 3000 }], [11, 25, { lime: 80, coins: 1500 }]] },
+  // ---- Новый год (02.01, состав по слову пользователя): 15 карт из паков (p), 3 за ИПК (s1…s3), 2 за задания (t1, t2).
+  // Все связаны клубом, лигой или сборной. chance — в каком проценте паков (уровень 0…4) одна карта заменяется новогодней.
+  // Пока только проверочный сервер (!LIVE и CONFIG.stage): шансы ещё не согласованы.
+  ny: { end: '2027-01-20', chance: [0, 0, 1, 4, 10], cards: [
+    ['Вирджил ван Дейк', 91, 'p'], ['Винисиус Жуниор', 91, 'p'], ['Букайо Сака', 90, 'p'],
+    ['Родриго', 88, 'p'], ['Коди Гакпо', 87, 'p'], ['Эдер Милитао', 87, 'p'], ['Алексис Мак Аллистер', 87, 'p'], ['Трент Александер-Арнольд', 87, 'p'], ['Джереми Фримпонг', 86, 'p'], ['Нони Мадуэке', 85, 'p'],
+    ['Андрий Лунин', 84, 'p'], ['Эндрик', 84, 'p'], ['Майлз Льюис-Скелли', 83, 'p'], ['Джо Гомес', 82, 'p'], ['Егор Ярмолюк', 82, 'p'],
+    ['Милош Керкез', 84, 's1'], ['Илья Забарный', 85, 's2'], ['Кай Хаверц', 86, 's3'], ['Эдуардо Камавинга', 86, 't1'], ['Райан Гравенберх', 87, 't2']] },
   // ---- боты рынка (только проверочный сервер, выключаются в настройках) ----
   bots: { on: true, n: 12, budgetDay: 600000, maxShare: 0.08, buyBelow: 0.9, bidUpTo: 0.85, listMax: 140, tickSec: 60, actions: 6, durH: [1, 3, 6, 12] },
 };
@@ -755,9 +763,11 @@ async function ecoCat(db) {
   if (!rows.length && ecoCatMem) { ecoCatMem.at = Date.now() - 540000; return ecoCatMem; } // сайт не ответил — работаем по прежнему списку
   if (!rows.length && LIVE) return { at: 0, by: new Map(), drop: {}, min: {}, n: 0 }; // пустой список не запоминаем: следующий запрос попробует снова
   const by = new Map(), drop = {};
+  const n = rows.length;
+  if (!LIVE) for (const [name, r, src] of ECON.ny.cards) { const b = rows.find((c) => c.name === name && c.rar === 'gold') || {}; rows.push({ key: 'NY:' + name, name, r, rar: 'ny', pos: b.pos || '', club: b.club || '', nat: b.nat || '', dr: 0, src }); }
   for (const c of rows) { by.set(c.key, c); if (c.dr) (drop[c.rar] = drop[c.rar] || []).push(c); }
   const min = {}; for (const k in drop) min[k] = Math.min(...drop[k].map((c) => c.r));
-  ecoCatMem = { at: Date.now(), by, drop, min, n: rows.length };
+  ecoCatMem = { at: Date.now(), by, drop, min, n };
   return ecoCatMem;
 }
 // одна карточка редкости rar (как в игре: высокий OVR реже; легенды и «Джексон» в сезоне 1 не выпадают → золото)
@@ -773,10 +783,15 @@ function ecoDraw(cat, rar, rnd = Math.random, minR = 0) {
   let x = rnd() * tot; for (let i = 0; i < L.length; i++) { x -= w[i]; if (x <= 0) return L[i]; }
   return L[L.length - 1];
 }
+// номер карты: чем выше рейтинг, тем реже
+function pickNy(R) { const w = R.map((r) => Math.pow(0.8, r - 80)); let x = Math.random() * w.reduce((a, b) => a + b, 0), i = 0; while (i < w.length - 1 && (x -= w[i]) > 0) i++; return i; }
 function ecoRoll(cat, P) {
   const roll = () => { const tw = P.w.reduce((s, [, v]) => s + v, 0); let x = Math.random() * tw; for (const [k, v] of P.w) { x -= v; if (x <= 0) return k; } return P.w[0][0]; };
   const out = (P.top ? [ecoDraw(cat, 'gold', Math.random, P.top)] : []).concat(P.sure.map((r) => ecoDraw(cat, r)));
   while (out.length < P.n) out.push(ecoDraw(cat, roll()));
+  if (!LIVE && P.id !== 'coll' && Date.now() < Date.parse(ECON.ny.end) && Math.random() * 100 < (ECON.ny.chance[P.lv] || 0)) { // новогодняя вместо последней карты
+    const L = [...cat.by.values()].filter((c) => c.rar === 'ny' && c.src === 'p'), k = pickNy(L.map((c) => c.r)); if (L[k]) out[out.length - 1] = L[k];
+  }
   return out.filter(Boolean);
 }
 async function ecoWallet(db, uid) {
@@ -813,9 +828,9 @@ async function dropGone(db) {
   await db.batch([db.prepare('DELETE FROM eco_cards WHERE key = ?').bind(GONE), db.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('gone:fl95', ?)").bind(String(Date.now()))]);
 }
 async function ecoEarn(db, uid, body) {
-  const op = ecoOp(body.op), src = String(body.src || 'other').split(':')[0], cap = ECON.earn.cap[src] !== undefined ? ECON.earn.cap[src] : ECON.earn.cap.other;
+  const op = ecoOp(body.op), src = String(body.src || 'other').split(':')[0], cap = src === 'wl' && !LIVE ? 300000 : ECON.earn.cap[src] !== undefined ? ECON.earn.cap[src] : ECON.earn.cap.other;
   const want = Math.floor(Number(body.n) || 0);
-  if (!op || want <= 0 || want > 200000) return { ok: false, error: 'bad earn' };
+  if (!op || want <= 0 || want > (LIVE ? 200000 : 300000)) return { ok: false, error: 'bad earn' }; // 300000 — награда Викенд-лиги, пока только проверочный сервер
   const day = ecoDay(), now = Date.now(), tag = String(body.src || 'other').slice(0, 40);
   await ecoWallet(db, uid);
   const got = await db.prepare('SELECT n FROM eco_daily WHERE uid = ? AND day = ? AND src = ?').bind(uid, day, src).first();

@@ -14,7 +14,7 @@ const WLeague = (() => {
     const s = x.wl; if (s.live) { s.live = 0; add(0, [0, 3], s.vs || 'Соперник'); } // закрыл игру посреди матча — поражение
     if (!on && s.n && !s.paid) pay(s); return { ...w, on, s, q: quali().p, in: quali().p >= NEED || s.n > 0 };
   }
-  const pay = (z) => { z.paid = 1; const P = MODE_PAY.week[z.w]; z.pay = ModePay.once('wl:' + z.key, P); if (z.pay && P.tk) { z.pay.tk = P.tk; X().tk = (X().tk || 0) + P.tk; setTimeout(() => toast(`Викенд-лига: +${P.tk} жетонов`), 900); } Store.save(true); return z.pay; };
+  const pay = (z) => { z.paid = 1; const P = MODE_PAY.week[z.w]; z.pay = ModePay.once('wl:' + z.key, P, 'wl'); if (z.pay && P.tk) { z.pay.tk = P.tk; X().tk = (X().tk || 0) + P.tk; setTimeout(() => toast(`Викенд-лига: +${P.tk} жетонов`), 900); } Store.save(true); return z.pay; };
   function add(w, sc, n) { const s = X().wl; if (s.n >= N) return; sel = 0; s.log.push({ w, s: sc.slice(0, 2), n: String(n || '').slice(0, 20) }); s.n++; if (w) s.w++; if (s.n >= N && !s.paid) pay(s); Store.save(true); }
   // ---------- экран ----------
   function open() { if (el) return; el = document.createElement('div'); el.className = 'xm9 wq9'; view = 'home'; sel = 0; document.body.appendChild(el); document.body.classList.add('xm9-on'); el.addEventListener('click', click); try { if (typeof TG !== 'undefined' && TG && TG.BackButton) TG.BackButton.show(); } catch (e) { /* не в Telegram */ } draw(); load(); if (typeof Track !== 'undefined' && Track.mark) Track.mark('xm:week', 'Викенд-лига'); }

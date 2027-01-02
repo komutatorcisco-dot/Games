@@ -14,10 +14,10 @@ const MODE_PAY = {
 const ModePay = (() => {
   const S = () => { const d = Store.d, w = typeof Release !== 'undefined' && Release.weekKey ? Release.weekKey() : ''; const s = d.mpay && typeof d.mpay === 'object' ? d.mpay : (d.mpay = {}); s.o = s.o || {}; s.pk = Array.isArray(s.pk) ? s.pk : []; if (s.wk !== w) { s.wk = w; s.w = {}; } s.w = s.w || {}; return s; };
   const K = () => (typeof Eco !== 'undefined' && Eco.K ? Eco.K() : 1), nf = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  const add = (n) => { Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(n, 'event'); return n; };
-  const give = (p) => { if (!p) return null; if (p.c) add(p.c); if (p.pack !== undefined) S().pk.push(p.pack); Store.save(true); return { c: p.c || 0, packs: p.pack !== undefined ? [p.pack] : [] }; };
+  const add = (n, src = 'event') => { Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; Coins.add(n, src); return n; };
+  const give = (p, src) => { if (!p) return null; if (p.c) add(p.c, src); if (p.pack !== undefined) S().pk.push(p.pack); Store.save(true); return { c: p.c || 0, packs: p.pack !== undefined ? [p.pack] : [] }; };
   const play = (n) => { if (!n) return { c: 0, packs: [] }; Coins.last = { x: innerWidth / 2, y: innerHeight / 2 }; return { c: Econ.play(n) || 0, packs: [] }; };
-  const once = (key, p) => { const s = S(); if (s.o[key]) return null; s.o[key] = 1; return give(p); }, week = (key, p) => { const s = S(); if (s.w[key]) return null; s.w[key] = 1; return give(p); };
+  const once = (key, p, src) => { const s = S(); if (s.o[key]) return null; s.o[key] = 1; return give(p, src); }, week = (key, p) => { const s = S(); if (s.w[key]) return null; s.w[key] = 1; return give(p); };
   const sum = (...L) => L.filter(Boolean).reduce((a, x) => ({ c: a.c + x.c, packs: a.packs.concat(x.packs) }), { c: 0, packs: [] });
   const NAME = ['обычный', 'сверхредкий', 'эпический', 'легендарный', '«ДЖЕКСОН!!»'];
   const label = (p) => [p.c ? `${nf(p.c * K())} монет` : '', p.pack !== undefined ? `${NAME[p.pack]} пак` : ''].filter(Boolean).join(' и ');

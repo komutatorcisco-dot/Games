@@ -251,13 +251,12 @@ const SBC = (() => {
       <i class="fpk-f"><i class="fpk-holo"></i><i class="fpk-sh"></i><i class="fpk-crest"></i><b>ДЖ</b><em>${PACKSHORT[lv]}</em></i>
       <i class="fpk-s"></i><i class="fpk-k"></i></span></span>`;
   function art(r, sz = '') {
-    if (r.ny) return NewYear.art(sz === 'sm' ? 46 : sz === 'xl' ? 170 : 104);
     if (r.pack !== undefined) return packArt(r.pack, sz);
     if (r.card) { const c = Cards.get(r.card); return c ? `<span class="fx-cardart ${sz}">${Cards.html(c, { w: sz === 'sm' ? 46 : sz === 'xl' ? 170 : 104 })}</span>` : ''; }
     if (r.coins) return `<span class="fx-coins ${sz}"><i class="coin"></i><i class="coin"></i><i class="coin"></i><b>${r.coins}</b></span>`;
     return '';
   }
-  const rewardTxt = (r) => (r.ny ? 'Новогодняя карта' : r.pack !== undefined ? PACKNAME[r.pack] : r.card ? `${(Cards.get(r.card) || {}).name || 'Игрок'} · ${(Cards.RAR[(Cards.get(r.card) || {}).rar] || {}).n || ''}` : `${r.coins} монет`);
+  const rewardTxt = (r) => (r.pack !== undefined ? PACKNAME[r.pack] : r.card ? `${(Cards.get(r.card) || {}).name || 'Игрок'} · ${(Cards.RAR[(Cards.get(r.card) || {}).rar] || {}).n || ''}` : `${r.coins} монет`);
   const icoHTML = (ico) => { if (/^\d$/.test(ico)) return `<b class="fx-num">${ico}</b>`; const [n, col] = ico.split(':'); return `<span class="fx-ig"${col ? ` style="--ic-a:${col};color:${col}"` : ''}>${Ui.get(n)}</span>`; };
   const diffChip = (d, cost) => (d ? `<span class="fx-diff d${d}"><i></i><i></i><i></i><i></i>${DIFF[d]}${cost ? ` · ≈${cost} паков` : ''}</span>` : '');
 
@@ -365,9 +364,8 @@ const SBC = (() => {
     const x = find(id); if (!x) return;
     const r = x.reward;
     let what = '';
-    if (r.ny) what = '<p class="cd-m">Одна случайная карта новогодней серии. Сначала выпадают те, которых у тебя ещё нет.</p>';
-    else if (r.pack !== undefined) what = `<p class="cd-m"><b>${PACK_N[r.pack]} ${plural(PACK_N[r.pack], 'карточка', 'карточки', 'карточек')}</b>${PACK_SURE[r.pack] ? `, гарантированно ${PACK_SURE[r.pack]}` : ''}. Пак может «прокачаться» до более редкого прямо при открытии.</p>`;
-    else if (r.card) { const c = Cards.get(r.card); what = c ? `<p class="cd-m">${esc(Cards.RAR[c.rar].n)}: ${esc(c.name)}, рейтинг <b>${c.r}</b>. ${c.sbcOnly ? 'Только за 10 составов этого ИПК. В паках и магазине недоступна.' : 'Особая награда за выполнение группы.'}</p>` : ''; }
+    if (r.pack !== undefined) what = `<p class="cd-m"><b>${PACK_N[r.pack]} ${plural(PACK_N[r.pack], 'карточка', 'карточки', 'карточек')}</b>${PACK_SURE[r.pack] ? `, гарантированно ${PACK_SURE[r.pack]}` : ''}. Пак может «прокачаться» до более редкого прямо при открытии.</p>`;
+    else if (r.card) { const c = Cards.get(r.card); what = c ? `<p class="cd-m">${esc(Cards.RAR[c.rar].n)}: ${esc(c.name)}, рейтинг <b>${c.r}</b>. ${c.rar === 'ny' ? 'Только за это испытание.' : c.sbcOnly ? 'Только за 10 составов этого ИПК. В паках и магазине недоступна.' : 'Особая награда за выполнение группы.'}</p>` : ''; }
     else what = `<p class="cd-m">${r.coins} монет сразу на счёт.</p>`;
     const reqs = x.items ? `<ol class="fx-steps">${x.items.map((it) => `<li class="${doneN(it.id) ? 'ok' : ''}"><b>${esc(it.title)}</b><span>${it.n} игроков · ${it.req.map(label).join(' · ')}</span><em>${esc(rewardTxt(it.reward))}</em></li>`).join('')}</ol>`
       : `<ul class="fx-rl">${[`Игроков в составе: ${x.n}`, ...x.req.map(label)].map((t) => `<li>${t}</li>`).join('')}</ul>`;
@@ -510,7 +508,7 @@ const SBC = (() => {
     // Выдаём до анимации: закрытие приложения не должно терять награду.
     // пак-награду выбирает и записывает сервер (Eco.rpack), одну карточку — игра
     const srvPack = ch.reward.pack !== undefined && typeof Eco !== 'undefined' && Eco.live() ? Eco.rpack(ch.reward.pack, 'ИПК') : null;
-    const rewardCards = srvPack ? [] : ch.reward.pack !== undefined ? Cards.packCards(ch.reward.pack) : ch.reward.ny ? [NewYear.draw()] : ch.reward.card ? [ch.reward.card] : [];
+    const rewardCards = srvPack ? [] : ch.reward.pack !== undefined ? Cards.packCards(ch.reward.pack) : ch.reward.card ? [ch.reward.card] : [];
     let prizeRes = Cards.add(rewardCards);
     const prizeCoins = (ch.reward.coins || 0) + prizeRes.reduce((sum, x) => sum + x.coins, 0);
     if (prizeCoins) Coins.add(prizeCoins);
