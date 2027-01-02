@@ -149,7 +149,7 @@ const Pick = (() => {
   const rate = (n) => RATING[n] || 85;
   // Эло состава: 1000 + 10 × средний рейтинг (средний 90 → 1900); шансы — по обычной формуле Эло
   const eloOf = (team) => Math.round(1000 + (10 * team.reduce((s, e) => s + rate(e[0]), 0)) / Math.max(1, team.length));
-  let mode = 'duo', club = null, rows = [], step = 0, turn = 0, offer = null, teams = null, score = 0, lock = false;
+  let mode = 'duo', club = null, rows = [], step = 0, turn = 0, half = 0, luck = [0, 0], offer = null, teams = null, score = 0, lock = false;
   const names = () => (mode === 'bot' ? [Store.d.user.nick || Store.d.duel.a || 'Ты', 'Бот Саша'] : [Store.d.duel.a || 'Данил', Store.d.duel.b || 'Саша']);
   const versus = () => mode === 'duo' || mode === 'bot';
   // соло («Кто легендарнее?») — только клубы и игроки, у кого известно число матчей
@@ -175,7 +175,7 @@ const Pick = (() => {
     if (versus()) Limits.take('pick', () => play(c)); else play(c);
   }
   function play(c) {
-    club = c; step = 0; turn = 0; score = 0;
+    club = c; step = 0; turn = 0; half = 0; luck = [0, 0]; score = 0;
     ROWS.forEach(([k]) => DATA[c][k].forEach((e) => { delete e.used; }));
     rows = ROWS.map(([k]) => shuffle(mode === 'solo' ? DATA[c][k].filter((e) => e[1] > 0) : DATA[c][k], Math.random));
     teams = [[], []];
@@ -191,7 +191,10 @@ const Pick = (() => {
     const used = pool.filter((e) => e.used);
     let free = pool.filter((e) => !e.used);
     if (free.length < 2) free = free.concat(used.filter((e) => !teams[0].includes(e) && !teams[1].includes(e) && !free.includes(e)));
-    offer = { shown: free[0], hidden: free[1] };
+    // честная раздача: если одному пока доставались пары сильнее, лучшая из двух уходит второму
+    const sum = (a) => rate(a[0][0]) + rate(a[1][0]), d = luck[turn] - luck[1 - turn];
+    if (!half && free.length > 3) { const P = free.slice(0, 2), Q = free.slice(2, 4); if (d * (sum(P) - sum(Q)) > 0) free = [...Q, ...P]; }
+    offer = { shown: free[0], hidden: free[1] }; luck[turn] += sum(free); if (!half) rows[step] = [...free, ...pool.filter((e) => !free.includes(e))];
     offer.shown.used = offer.hidden.used = true;
     render();
   }
@@ -234,12 +237,12 @@ const Pick = (() => {
     Photos.hydrate($('#pick-stage'));
   }
 
-  // бот: берёт показанного, если он не хуже среднего из тех, кто ещё может выпасть на этой позиции (с долей случайности)
+  // бот: берёт показанного, если он не хуже среднего из тех, кто ещё может выпасть на этой позиции (ошибается примерно как живой игрок)
   function botMove() {
     lock = true;
     const r = rate(offer.shown[0]), rest = rows[step].filter((e) => e !== offer.shown && !teams[0].includes(e));
     const avg = rest.length ? rest.reduce((a, e) => a + rate(e[0]), 0) / rest.length : 85;
-    const take = r + (Math.random() * 4 - 2) >= avg;
+    const take = r + (Math.random() * 20 - 10) >= avg;
     later(() => { lock = false; decide(take); }, 1400);
   }
   // Вдвоём: взять показанного или рискнуть скрытым
@@ -265,8 +268,8 @@ const Pick = (() => {
       Photos.hydrate($('.tb'));
     }, 260);
     later(() => {
-      if (turn === 0) turn = 1;
-      else { turn = 0; step++; }
+      if (!half) { half = 1; turn = 1 - turn; }
+      else { half = 0; step++; turn = step % 2; } // первым ходят по очереди
       if (step < ROWS.length) deal(); else finishDuo();
     }, 2300);
   }
@@ -297,7 +300,7 @@ const Pick = (() => {
     const win = sum[0] === sum[1] ? -1 : sum[0] > sum[1] ? 0 : 1;
     $('#pick-opts').innerHTML = '';
     later(() => {
-      if (win >= 0) confetti();
+      if (mode === 'bot' ? win === 0 : win >= 0) confetti();
       Sound.play('goal');
       Store.d.pick.games++; Store.save();
       if (mode === 'bot' && win === 0) Profile.bump('pick', 8);

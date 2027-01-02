@@ -194,7 +194,7 @@ const Cards = (() => {
     'Хвича Кварацхелия': 'kvara', 'Вирджил ван Дейк': 'vandijk', 'Йошко Гвардиол': 'gvardiol', 'Кевин Де Брюйне': 'debruyne', 'Лука Модрич': 'modric', 'Нико Уильямс': 'nico', 'Серу Гирасси': 'guirassy', 'Хулиан Альварес': 'alvarez', 'Педро Порро': 'porro', 'Альфонсо Дэвис': 'davies', 'Кенан Йылдыз': 'yildiz', 'Брайан Мбемо': 'mbeumo', 'Каору Митома': 'mitoma', 'Такэфуса Кубо': 'kubo', 'Эдмон Тапсоба': 'tapsoba', 'Анатолий Трубин': 'trubin', 'Амин Гуири': 'gouiri', 'Егор Ярмолюк': 'yarmoliuk' };
   const actBy = { 'Букайо Сака': 'Bryan Berlin, CC BY-SA 4.0' };
   const FRAME = { bronze: 'bronze', silver: 'silver', gold: 'gold' }; // остальные редкости — особая рамка
-  const LEAGUE_ICO = { 'АПЛ': 'apl', 'Ла Лига': 'll', 'Серия А': 'sa', 'Бундеслига': 'bl', 'Лига 1': 'l1', 'MLS': 'mls' };
+  const LEAGUE_ICO = { 'АПЛ': 'apl', 'Ла Лига': 'll', 'Серия А': 'sa', 'Бундеслига': 'bl', 'Лига 1': 'l1', 'MLS': 'mls', 'Португалия': 'pt', 'Турция': 'tr', 'Саудовская лига': 'sau', 'Бельгия': 'be', 'Нидерланды': 'nl' };
   const STN = ['СКР', 'УДР', 'ПАС', 'ДРБ', 'ЗАЩ', 'ФИЗ'], STN_GK = ['НЫР', 'РУК', 'УДР', 'РЕА', 'СКР', 'ПОЗ'];
   function statsOf(c) { if (c.st) return c.st; const f = typeof FC_STATS !== 'undefined' && FC_STATS[c.name]; return f ? f.slice(1, 7) : null; }
   function html(c, { w = 150, locked = false, cls = '', base = false } = {}) {
@@ -208,13 +208,13 @@ const Cards = (() => {
     const efr = upN ? 'evo' : fr, ebg = upN ? `<div class="cc-bk" style="background-image:url(img/cards2/back-evo.webp)"></div>` : bg, efg = upN ? `<div class="cc-fr" style="background-image:url(img/cards2/front-evo.webp)"></div>` : fg;
     const cr = c.crestUrl || (CRESTS[c.club] ? 'img/clubs/' + CRESTS[c.club] : ''), lg = LEAGUE_ICO[c.lg], st0s = statsOf(c), st = st0s && upN ? st0s.map((v) => Math.min(99, v + upN)) : st0s, gk = c.pos === 'ВРТ';
     const face = c.faceUrl || c.face ? `<img class="cc-face" src="${esc(c.faceUrl || img(c.face))}" alt="" loading="lazy">` : '<span class="cc-sil"></span>';
-    const act = c.rar === 'ny' && !upN && NY_ACT[c.name] ? `<img class="cc-act" src="img/cards2/act/${NY_ACT[c.name]}.webp" alt="" loading="lazy">` : '';
+    const act = c.rar === 'ny' && !upN && NY_ACT[c.name] ? `<img class="cc-act" src="img/cards2/act/${NY_ACT[c.name]}.webp?v=2" alt="" loading="lazy">` : '';
     const upC = upN ? ' up' : ''; // 22.11: прокачанная — своя рамка «Эволюция» (img/cards2/*-evo.webp, tools/art/evo/make.py)
     return `<div class="cc v2 ${c.rar} ${fr === c.rar ? '' : fr}${upC} ${cls}${sm}${c.rar === 'ny' && w >= 130 ? ' live' : ''}" style="${st0}" data-card="${esc(c.key)}"><div class="cc-in">${ebg}<div class="cc-fw">${c.rar === 'ny' && w >= 130 ? `<i class="cc-sn b"></i>${act ? '' : face}<i class="cc-sn"></i>` : act ? '' : face}</div>${act}${efg}${act ? act.replace('cc-act', 'cc-act up') : ''}
       <div class="cc-r"><b>${rr}</b><i>${esc(c.pos)}</i></div>${fr === 'spec' ? `<div class="cc-tag">${esc((c.series || 'Jackson Games').toUpperCase())}</div>` : ''}
       <div class="cc-n"><b>${esc(surname(c.name))}</b></div>
       ${st ? `<div class="cc-st">${st.map((v, i) => `<span>${(gk ? STN_GK : STN)[i]}<b>${v}</b></span>`).join('')}</div>` : ''}
-      <div class="cc-ic">${c.flag ? `<span class="cc-fl">${c.flag}</span>` : ''}${lg ? `<img src="img/leagues/${lg}.webp" alt="">` : ''}${cr ? `<img src="${esc(cr)}" alt="">` : ''}</div></div></div>`;
+      <div class="cc-ic">${c.flag ? `<span class="cc-fl">${c.flag}</span>` : ''}${lg ? `<img src="img/leagues/${lg}.webp?v=2" alt="">` : ''}${cr ? `<img src="${esc(cr)}" alt="">` : ''}</div></div></div>`;
   }
 
   // ---------- раскрытие паков: карточки по одной, лучшая — последней ----------

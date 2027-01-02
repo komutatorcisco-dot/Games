@@ -91,3 +91,4 @@ body.fcm-on .fm-slot3.sel > em { opacity: 0; }
 .fcm .o1-f.one u { right: 124px; }
 body.fcm-on :is(#app, #modal) .btn:is(.gold, .primary, :first-child:last-child):not(.ghost), body.fcm-on #modal .btns .btn:first-child:not(.ghost) { color: #0c1c02 !important; text-shadow: 0 1px 0 rgba(255,255,255,.45) !important; }
 .cc.v2 .cc-n b { padding-top: .14em; margin-top: -.14em; }
+.cc.v2.ny:not(.sm) .cc-n { top: 21.1em; } .cc.v2.ny:not(.sm) .cc-st { top: 24em; } .cc.v2.ny:not(.sm) .cc-ic { top: 27.9em; } .cc.v2.ny.sm .cc-n { top: 21.4em; } .cc.v2.ny .cc-n b { font-weight: 800; letter-spacing: .01em; text-shadow: 0 1px 2px rgba(3,20,70,.7); }
