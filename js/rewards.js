@@ -214,7 +214,7 @@ const Rewards = (() => {
   ];
   // четыре задания дня — из четырёх разных групп, и внутри группы по кругу: вчерашнее сегодня не повторяется
   const DAYSET = [['win2', 'games2', 'play3', 'win3', 'pack', 'win4', 'play6', 'pack3'], ['div', 'divw', 'div2'],
-    ['draft', 'sbc', 'wch', 'squad', 'draftw', 'sbc2'], ['auction', 'pen', 'penw']];
+    ['draft', 'sbc', 'wch', 'squad', 'draftw', 'sbc2'], ['pen', 'penw']];
   function dayPick(d, avail) {
     const n = Math.floor(Date.parse(d) / 864e5), out = [];
     DAYSET.forEach((G, g) => { const L = G.filter((id) => avail.some((x) => x.id === id)); if (L.length) out.push(L[(n + g * 2) % L.length]); });
@@ -226,7 +226,6 @@ const Rewards = (() => {
     { id: 'w-play30', t: 'Сыграй 30 матчей', ev: 'end', n: 30, xp: 400 },
     { id: 'w-games4', t: 'Сыграй в 4 разных режимах', ev: 'game', n: 4, xp: 450 },
     { id: 'w-pack8', t: 'Открой 8 паков', ev: 'pack', n: 8, xp: 450 },
-    { id: 'w-auction5', t: 'Выиграй 5 аукционов', ev: 'win:act:auction-bot', n: 5, xp: 500 },
     { id: 'w-draft3', t: 'Выиграй 3 матча в «Драфте»', ev: 'win:act:xdraft', n: 3, xp: 550 },
     { id: 'w-div5', t: 'Сыграй 5 матчей в дивизионе', ev: 'end:div:match', n: 5, xp: 500 },
     { id: 'w-div3', t: 'Выиграй 3 матча в дивизионе', ev: 'win:div:match', n: 3, xp: 500 },
@@ -260,6 +259,7 @@ const Rewards = (() => {
     { id: 'connect', t: 'Сыграй в «Связи»', ev: 'end:ng:connect', n: 1, xp: 110 },
     { id: 'lineup', t: 'Угадай состав', ev: 'win:ng:lineup', n: 1, xp: 140 },
     { id: 'w-dly4', t: 'Угадай «Игрока дня» 4 раза', ev: 'win:act:dly', n: 4, xp: 500 },
+    { id: 'w-auction5', t: 'Выиграй 5 аукционов', ev: 'win:act:auction-bot', n: 5, xp: 500 },
     { id: 'w-games5', t: 'Сыграй в 5 разных игр', ev: 'game', n: 5, xp: 450 },
     { id: 'w-wordle5', t: 'Отгадай 5 слов в Wordle', ev: 'win:ng:wordle', n: 5, xp: 500 },
     { id: 's-dly15', t: 'Угадай «Игрока дня» 15 раз', ev: 'win:act:dly', n: 15, xp: 500 },
@@ -287,6 +287,7 @@ const Rewards = (() => {
   }
   const qdef = (id) => DAILY.find((x) => x.id === id) || WEEKLY.find((x) => x.id === id) || SEASONAL.find((x) => x.id === id) || GONE.find((x) => x.id === id);
   function quest(ev, game = '') {
+    if (typeof NewYear !== 'undefined') safe('ny', () => NewYear.ev(ev, game));
     const q = questSync();
     const hit = (def) => def.ev === ev || (game && def.ev === `${ev}:${game}`);
     let changed = false;

@@ -61,8 +61,8 @@ const Division = (() => {
   // «ты против него»: значок дивизиона, имя, рейтинг, серия, три лучших игрока
   function versus(A, B, x) {
     const top = (t) => t.xi.slice().sort((a, b) => b.r - a.r).slice(0, 3).map((p) => { const c = Cards.all().find((k) => k.name === p.name || k.n0 === p.name), id = (c && c.face) || p.face, u = c && c.faceUrl ? c.faceUrl : id && /^[\w-]+$/.test(String(id)) ? faceSrc(id) : ''; return u ? `<img src="${esc(u)}" alt="">` : ''; }).join('');
-    const side = (t, c) => `<div class="v9 ${c}">${medal(t.i, 84)}<span><b>${esc(t.name)}</b><small>${name(t.i)}${t.row > 1 ? `, серия ${t.row}` : ''}</small></span><div>${top(t)}</div></div>`;
-    return `<div class="vs9">${side(A, 'a')}<p><em>VS</em><small>${meets(x)}</small></p>${side(B, 'b')}</div>`;
+    const side = (t, c) => `<section class="v9 ${c}"><div class="f">${top(t)}</div><header>${medal(t.i, 62)}<b>${esc(t.name)}</b></header></section>`;
+    return `<div class="vs9">${side(A, 'a')}${side(B, 'b')}<i class="ln"></i><img class="vs" src="img/i3/vs.webp?v=2" alt="VS">${x ? `<p>${x[1]} : ${x[3]}</p>` : ''}</div>`;
   }
   // экран поиска: серия, последние матчи
   const info = () => { const s = S(), L = s.f5 || [], T = { w: 'В', d: 'Н', l: 'П' }; return L.length ? `<div class="sr9"><span>${L.map((c) => `<i class="${c}">${T[c]}</i>`).join('')}</span>${s.row > 1 ? `<b>${s.row} ${plural(s.row, 'победа', 'победы', 'побед')} подряд</b>` : ''}</div>` : ''; };
@@ -104,6 +104,7 @@ const Division = (() => {
     const res = outcome(score), got = quit ? 0 : pay(score);
     const i0 = idx(), p0 = s.pts, floor = START[i0];
     s.pts = Math.max(floor, s.pts + PTS[res]);
+    if (res === 'win' && typeof WLeague !== 'undefined') WLeague.won(); // отбор в Викенд-лигу
     if (res === 'win') s.w++; else if (res === 'draw') s.dr++; else s.l++;
     const i1 = idx(); s.best = Math.max(s.best, i1); week(); s.wbest = Math.max(s.wbest, i1);
     const t = tro(res, i0);
@@ -116,5 +117,5 @@ const Division = (() => {
   }
   // соперники, с которыми играл чаще всего
   const rivals = () => Object.values(S().hh || {}).filter((x) => x[1] + x[2] + x[3] > 1).sort((a, b) => (b[1] + b[2] + b[3]) - (a[1] + a[2] + a[3]) || b[4] - a[4]).slice(0, 5);
-  return { info, rivals, S, START, WEEK, idx, num, name, tier: TIER, diff, week, claimWeek, play, result, PTS, tro };
+  return { info, mine, versus, tag, duelOf, ver: VER, rivals, S, START, WEEK, idx, num, name, tier: TIER, diff, week, claimWeek, play, result, PTS, tro };
 })();

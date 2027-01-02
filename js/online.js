@@ -104,9 +104,10 @@ const Online = (() => {
           <div class="on-frow"><button class="btn" data-on="host">Создать комнату</button></div>
           <div class="on-join"><input id="on-code" maxlength="5" placeholder="КОД" autocomplete="off" autocapitalize="characters" inputmode="text"><button class="btn" data-on="join">Войти</button></div></div>
         <button class="btn ghost" data-on="back">Назад</button></div>`;
-      acts = { rnd: random, host, back: leave, join: () => { const v = ($('#on-code', box).value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v.length === 5) join(v); else toast('В коде 5 символов'); } };
+      acts = { rnd: random, host, back: leave, join: enter };
       refreshPresence();
     }
+    const enter = () => { const v = (($('#on-code', box) || {}).value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v.length === 5) join(v); else toast('В коде 5 символов'); };
     function wait(text, code) {
       clearInterval(c.clock); const t0 = Date.now();
       c.clock = setInterval(() => { const el = cur === c && $('.on-clock', box); if (!el) return clearInterval(c.clock); const sec = Math.floor((Date.now() - t0) / 1000); el.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }, 1000);
@@ -114,7 +115,7 @@ const Online = (() => {
         ${code ? `<div class="du-code">${code.split('').map((ch, k) => `<b style="--i:${k}">${ch}</b>`).join('')}</div>
         <button class="btn gold" data-on="invite">${Ui.get('send')} Отправить приглашение</button><button class="btn ghost" data-on="copy">Скопировать код</button>` : ''}
         ${code && o.onCode ? '<p>Вызов в чате клуба. Оставайся здесь до подключения соперника. Отмена закроет вызов.</p>' : ''}
-        ${o.live ? `<p class="on-tip"></p>${o.info || ''}` : ''}<button class="btn ghost" data-on="menu">Отмена</button></div>`;
+        ${code && o.more ? o.more : ''}${o.live ? `<p class="on-tip"></p>${o.info || ''}` : ''}<button class="btn ghost" data-on="menu">Отмена</button></div>`;
       acts = { menu: () => { mmStop(); if (o.live) leave(); else menu(); } };
     }
     function fail(msg) {
@@ -122,7 +123,7 @@ const Online = (() => {
       mmStop(); killPeer();
       box.innerHTML = `<div class="on-wrap"><div class="on-ico">${Ui.get('signal')}</div><h3>${esc(msg)}</h3><p>Проверь интернет и попробуй ещё раз.</p>
         <button class="btn gold" data-on="menu">Попробовать снова</button><button class="btn ghost" data-on="back">Назад</button></div>`;
-      acts = { menu: o.live ? random : menu, back: leave }; // дивизионы: без лобби, сразу снова поиск
+      acts = { menu: o.room ? host : o.live ? random : menu, back: leave }; // дивизионы: без лобби, сразу снова поиск
     }
     function clearInvite() { if (c.inviteCleanup) { c.inviteCleanup(); c.inviteCleanup = null; } }
     function killPeer() { clearInvite(); try { c.conn && c.conn.close(); } catch (e) { /* */ } try { c.peer && c.peer.destroy(); } catch (e) { /* */ } c.conn = null; c.peer = null; }
@@ -179,7 +180,8 @@ const Online = (() => {
             if (cur === c && c.peer === advertisedPeer && !c.conn) c.inviteCleanup = clean; else clean();
           }).catch(() => { if (cur === c && c.peer === advertisedPeer) fail('Не удалось отправить вызов в клуб'); });
         }
-        acts.invite = () => Duel.share(`o_${SHORT[o.game] || o.game}_${code}`, `⚡ ${o.title} — сыграем онлайн! Код комнаты: ${code}`);
+        acts.invite = () => Duel.share(`o_${SHORT[o.game] || o.game}_${code}`, `⚡ ${o.text || `${o.title} — сыграем онлайн!`} Код комнаты: ${code}`);
+        if (o.more) { acts.join = enter; acts.pc = () => { leave(); Squad.play(); }; }
         acts.copy = () => { try { navigator.clipboard.writeText(code).then(() => toast('Код скопирован')); } catch (e) { toast(code); } };
       });
       c.peer.on('disconnected', () => { clearInvite(); if (cur === c && !c.conn) fail('Соединение с комнатой потеряно — создай новый вызов'); });
@@ -238,6 +240,7 @@ const Online = (() => {
     const m = /^o_([a-z]+)_([A-Z0-9]{5})$/.exec(param || ''); if (!m) return false;
     const game = LONG[m[1]] || m[1];
     if (game === 'xdraft' && typeof XMatch !== 'undefined') { Promise.resolve(XDraft.open()).then(() => XMatch.online(XMatch.DRAFT, m[2])); return true; }
+    if (game === 'fr') { Friendly.open(m[2]); return true; }
     if (game === 'trumps') { NG.open('trumps', { online: m[2] }); return true; }
     return false;
   }

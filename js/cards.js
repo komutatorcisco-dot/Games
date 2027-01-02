@@ -15,10 +15,13 @@ const Cards = (() => {
     jg: { n: 'ОСОБАЯ', dup: 100 },
     ps: { n: 'СЕЗОН', dup: 100 },
     psp: { n: 'СЕЗОН · ПРЕМИУМ', dup: 100 },
+    ny: { n: 'НОВЫЙ ГОД', dup: 100 },
     future: { n: 'БУДУЩИЕ ЗВЁЗДЫ', dup: 100 },
     forgotten: { n: 'ЗАБЫТЫЕ ЛЕГЕНДЫ', dup: 100 },
   };
-  const ORDER = ['bronze', 'silver', 'gold', 'legend', 'jack', 'future', 'forgotten', 'jg', 'ps', 'psp'];
+  const ORDER = ['bronze', 'silver', 'gold', 'legend', 'jack', 'future', 'forgotten', 'jg', 'ps', 'psp', 'ny'];
+  // Новогодняя серия (js/newyear.js): пока только на тестовой; из паков не падает, пока не согласованы шансы
+  const NY_CARDS = [['Килиан Мбаппе', 95], ['Ламин Ямаль', 94], ['Эрлинг Холанд', 94], ['Джуд Беллингем', 93], ['Винисиус Жуниор', 93], ['Педри', 92], ['Мохамед Салах', 93], ['Гарри Кейн', 92], ['Коул Палмер', 90], ['Илья Забарный', 88], ['Анатолий Трубин', 88], ['Георгий Судаков', 86]];
   const LEAGUES = ['АПЛ', 'Ла Лига', 'Серия А', 'Бундеслига', 'Лига 1'];
   const POS = { ГК: 'ВРТ' };
 
@@ -62,8 +65,9 @@ const Cards = (() => {
     const low = typeof CARDS_LOW === 'undefined' ? [] : CARDS_LOW.filter((x) => !have.has(x[1])).map(([id, name, r, pos, club, lg, nat, flag, born, st]) => ({ key: 'L:' + id, name, r, pos, club, lg, nat, flag, born, face: id, st, rar: r >= 65 ? 'silver' : 'bronze' }));
     // карточки пропуска (5.11): уровни 10, 20, 30; бесплатные (СЕЗОН) и премиум (СЕЗОН · ПРЕМИУМ — рейтинг выше). Только из пропуска.
     const pass = PASS_CARDS.map(([lv, line, name, r]) => { const b = cur.find((c) => c.name === name); return b && { ...b, key: `PS:${line}${lv}`, r, rar: line === 'p' ? 'psp' : 'ps', sbcOnly: true, series: line === 'p' ? 'Пропуск · Премиум' : 'Пропуск', passLv: lv, st: FC_STATS[name].slice(1, 7).map((v) => Math.min(99, v + (r - b.r))) }; }).filter(Boolean);
+    const ny = typeof CONFIG === 'undefined' || !CONFIG.stage ? [] : NY_CARDS.map(([name, r]) => { const b = cur.find((c) => c.name === name); return b && { ...b, key: 'NY:' + name, r, rar: 'ny', sbcOnly: true, series: 'Новый год', st: FC_STATS[name].slice(1, 7).map((v) => Math.min(99, v + (r - b.r))) }; }).filter(Boolean);
     const road = ROAD_CARDS.map(([t, name, r]) => { const b = cur.find((c) => c.name === name); return b && { ...b, key: `RD:${t}`, r, rar: t >= 15000 ? 'psp' : 'ps', sbcOnly: true, series: 'Путь трофеев', roadT: t, st: FC_STATS[name].slice(1, 7).map((v) => Math.min(99, v + (r - b.r))) }; }).filter(Boolean);
-    ALL = [...cur, ...low, ...legs, ...jack, ...future, ...forgotten, ...jg, ...pass, ...road];
+    ALL = [...cur, ...low, ...legs, ...jack, ...future, ...forgotten, ...jg, ...pass, ...road, ...ny];
     if (typeof PlayerPositions !== 'undefined') ALL.forEach(c => {
       c.positions = PlayerPositions.get(c.name, c.pos);
       if (!c.posFix) c.pos = PlayerPositions.RU[c.positions[0]] || c.pos;
@@ -174,7 +178,7 @@ const Cards = (() => {
   const img = (id) => (FACE_DATA[id] || (FreshFaces.on() ? FreshFaces.url(id, 240) : faceSrc(id)));
   // на плашке — фамилия; «ван Дейк» целиком, короткие тройные имена («Сон Хын Мин») — полностью
   const surname = (n) => {
-    if (n === 'Роналдо Назарио') return 'Роналдо';
+    if (n === 'Роналдо Назарио') return 'Роналдо'; if (n === 'Винисиус Жуниор') return 'Винисиус';
     const w = n.split(' ');
     if (w.length < 2) return n;
     if (w.length > 2 && !/^[a-zа-яё]/.test(w[1])) return n.length <= 12 ? n : w[w.length - 1];
@@ -189,7 +193,7 @@ const Cards = (() => {
   function statsOf(c) { if (c.st) return c.st; const f = typeof FC_STATS !== 'undefined' && FC_STATS[c.name]; return f ? f.slice(1, 7) : null; }
   function html(c, { w = 150, locked = false, cls = '', base = false } = {}) {
     if (!c) return '';
-    const fr = FRAME[c.rar] || 'spec', sm = w < 110 ? ' sm' : '';
+    const fr = c.rar === 'ny' ? 'ny' : FRAME[c.rar] || 'spec', sm = w < 110 ? ' sm' : '';
     const bg = `<div class="cc-bk" style="background-image:url(img/cards2/back-${fr}.webp)"></div>`, fg = `<div class="cc-fr" style="background-image:url(img/cards2/front-${fr}.webp)"></div>`;
     const st0 = `--w:${w}px;--k:${(w / 228).toFixed(4)}`; // карточка собирается в 228×330 и уменьшается целиком (мелкий шрифт браузер не уменьшает)
     if (locked) return `<div class="cc v2 lock ${fr} ${cls}${sm}" style="${st0}" data-lock="${esc(c.key)}"><div class="cc-in">${bg}<div class="cc-fw"><span class="cc-sil"></span></div>${fg}<div class="cc-r"><b>??</b></div><div class="cc-n"><b>???</b></div><div class="cc-st"><span>${RAR[c.rar].n}</span></div></div></div>`;
@@ -199,7 +203,7 @@ const Cards = (() => {
     const cr = c.crestUrl || (CRESTS[c.club] ? 'img/clubs/' + CRESTS[c.club] : ''), lg = LEAGUE_ICO[c.lg], st0s = statsOf(c), st = st0s && upN ? st0s.map((v) => Math.min(99, v + upN)) : st0s, gk = c.pos === 'ВРТ';
     const face = c.faceUrl || c.face ? `<img class="cc-face" src="${esc(c.faceUrl || img(c.face))}" alt="" loading="lazy">` : '<span class="cc-sil"></span>';
     const upC = upN ? ' up' : ''; // 22.11: прокачанная — своя рамка «Эволюция» (img/cards2/*-evo.webp, tools/art/evo/make.py)
-    return `<div class="cc v2 ${c.rar} ${fr}${upC} ${cls}${sm}" style="${st0}" data-card="${esc(c.key)}"><div class="cc-in">${ebg}<div class="cc-fw">${face}</div>${efg}
+    return `<div class="cc v2 ${c.rar} ${fr === c.rar ? '' : fr}${upC} ${cls}${sm}${c.rar === 'ny' && w >= 130 ? ' live' : ''}" style="${st0}" data-card="${esc(c.key)}"><div class="cc-in">${ebg}<div class="cc-fw">${c.rar === 'ny' && w >= 130 ? `<i class="cc-sn b"></i>${face}<i class="cc-sn"></i>` : face}</div>${efg}
       <div class="cc-r"><b>${rr}</b><i>${esc(c.pos)}</i></div>${fr === 'spec' ? `<div class="cc-tag">${esc((c.series || 'Jackson Games').toUpperCase())}</div>` : ''}
       <div class="cc-n"><b>${esc(surname(c.name))}</b></div>
       ${st ? `<div class="cc-st">${st.map((v, i) => `<span>${(gk ? STN_GK : STN)[i]}<b>${v}</b></span>`).join('')}</div>` : ''}

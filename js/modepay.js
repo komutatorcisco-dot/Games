@@ -8,7 +8,8 @@ const MODE_PAY = {
   hist: { again: 10, star: [15, 25, 40], sets: { 9: { c: 0, pack: 1 }, 24: { c: 0, pack: 2 }, 42: { c: 0, pack: 3 } } },
   pen: { win: 15, lose: 3, streak: { 3: { c: 30 }, 5: { c: 50, pack: 1 }, 10: { c: 100, pack: 2 } } },
   story: { again: 10, first: { c: 60, pack: 1 } },
-  week: [{ c: 0 }, { c: 40 }, { c: 80 }, { c: 120, pack: 1 }, { c: 160, pack: 1 }, { c: 220, pack: 2 }, { c: 300, pack: 2 }, { c: 400, pack: 2 }, { c: 520, pack: 3 }, { c: 700, pack: 3 }, { c: 1000, pack: 4 }],
+// tk — жетоны Викенд-лиги, тратятся в её магазине (SHOP в js/wleague.js)
+  week: [{ c: 0, tk: 0 }, { c: 0, tk: 15 }, { c: 0, tk: 25 }, { c: 0, tk: 40 }, { c: 500, tk: 55 }, { c: 1000, tk: 75 }, { c: 2000, tk: 100 }, { c: 4000, tk: 140 }, { c: 7500, tk: 190 }, { c: 13000, tk: 270 }, { c: 25000, tk: 400 }],
 };
 const ModePay = (() => {
   const S = () => { const d = Store.d, w = typeof Release !== 'undefined' && Release.weekKey ? Release.weekKey() : ''; const s = d.mpay && typeof d.mpay === 'object' ? d.mpay : (d.mpay = {}); s.o = s.o || {}; s.pk = Array.isArray(s.pk) ? s.pk : []; if (s.wk !== w) { s.wk = w; s.w = {}; } s.w = s.w || {}; return s; };

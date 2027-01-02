@@ -1,0 +1,10 @@
+// Викенд-лига: отбор 1000 очков по 100 за победу, 10 матчей, брошенный матч — поражение, награда один раз.
+const fs = require('fs'), vm = require('vm'), assert = require('assert'); let now = Date.parse('2027-01-02T12:00:00Z');
+const ctx = { console, Store: { d: { user: {} }, save() {} }, CONFIG: {}, document: { addEventListener() {} }, toast() {}, setTimeout: () => 0, Release: { weekKey: () => 'w1' }, MODE_PAY: { week: Array.from({ length: 11 }, (_, i) => ({ c: i * 100, tk: i * 10 })) }, plural: (n, a) => a };
+ctx.Date = class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } }; let paid = []; ctx.ModePay = { once: (k, p) => { paid.push([k, p.c]); return p; } }; ctx.globalThis = ctx; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync('js/xdraft/engine.js', 'utf8') + fs.readFileSync('js/xdraft/week.js', 'utf8') + fs.readFileSync('js/wleague.js', 'utf8') + ';globalThis.W=WLeague', ctx); const W = ctx.W, d = ctx.Store.d;
+let z = W.state(); assert(z.on && !z.in); for (let i = 0; i < 9; i++) W.won(); assert(!W.state().in); assert.equal(W.state().q, 900); W.won(); W.won(); assert.equal(W.state().q, 1000); assert(W.state().in);
+d.xm9.wl.live = 1; d.xm9.wl.vs = 'Друг'; z = W.state(); assert.equal(z.s.n, 1); assert.equal(z.s.w, 0); assert.equal(z.s.log[0].s.join(), '0,3'); W.state(); assert.equal(d.xm9.wl.n, 1); // бросил игру — одно поражение, не два
+for (let i = 0; i < 9; i++) { d.xm9.wl.live = 1; W.state(); } assert.equal(d.xm9.wl.n, 10); assert.equal(paid.length, 1); W.state(); assert.equal(paid.length, 1);
+d.xm9.wl = { key: z.key, n: 3, w: 2, log: [], paid: 0 }; now = Date.parse('2027-01-05T12:00:00Z'); z = W.state(); assert(!z.on); assert.equal(paid.length, 2); assert.equal(paid[1][1], 200); // не доиграл до конца выходных — награда за то, что есть
+ctx.Release.weekKey = () => 'w2'; assert.equal(W.state().q, 0); now = Date.parse('2027-01-08T12:00:00Z'); assert(!W.state().in); assert.equal(d.xm9.tk, 20); console.log('Викенд-лига: отбор, матчи, выплата ок');

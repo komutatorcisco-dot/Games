@@ -2565,7 +2565,7 @@ async function ultimate(env, user, body) {
 async function matchmake(env, user, body) {
   const db = env.DB, uid = user.id, now = Date.now();
   await schema(db);
-  const game = ['duel', 'xdraft', 'trumps', 'div'].includes(body.game) ? body.game : 'duel';
+  const game = ['duel', 'xdraft', 'trumps', 'div', 'wl'].includes(body.game) ? body.game : 'duel';
   // устаревшие ожидающие этого режима — по индексу mmg_wait (читаются только они); остальное убирает почасовой cron
   await db.prepare('DELETE FROM mmg WHERE game = ? AND paired IS NULL AND ts < ?').bind(game, now - 30000).run();
   if (body.act === 'cancel') { await db.prepare('DELETE FROM mmg WHERE id = ?').bind(uid).run(); return { ok: true }; }

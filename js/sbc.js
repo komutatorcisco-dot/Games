@@ -125,6 +125,7 @@ const SBC = (() => {
       { id: 'b:five', cat: 'base', ico: '5', diff: 1, title: 'Пять лиг', desc: 'Пятеро из пяти разных лиг.', n: 5, req: [{ t: 'diff', k: 'lg', min: 5 }], reward: { pack: 1 }, limit: 1 },
       { id: 'b:gold', cat: 'base', ico: '6', diff: 2, title: 'Золотой стандарт', desc: 'Полный состав с рейтингом 78.', n: 11, req: [{ t: 'rating', v: 78 }], reward: { pack: 2 }, limit: 1 },
       { id: 'b:nat11', cat: 'base', ico: '7', diff: 2, title: 'Костяк сборной', desc: 'Трое соотечественников в составе на 79.', n: 11, req: [{ t: 'same', k: 'nat', min: 3 }, { t: 'rating', v: 79 }], reward: { pack: 2 }, limit: 1 },
+      ...(typeof NewYear !== 'undefined' && NewYear.on() ? NewYear.sbc() : []),
     ].filter(Boolean);
     cache = { key: W + D, list };
     // старые дневные и недельные отметки больше не нужны
@@ -250,12 +251,13 @@ const SBC = (() => {
       <i class="fpk-f"><i class="fpk-holo"></i><i class="fpk-sh"></i><i class="fpk-crest"></i><b>ДЖ</b><em>${PACKSHORT[lv]}</em></i>
       <i class="fpk-s"></i><i class="fpk-k"></i></span></span>`;
   function art(r, sz = '') {
+    if (r.ny) return NewYear.art(sz === 'sm' ? 46 : sz === 'xl' ? 170 : 104);
     if (r.pack !== undefined) return packArt(r.pack, sz);
     if (r.card) { const c = Cards.get(r.card); return c ? `<span class="fx-cardart ${sz}">${Cards.html(c, { w: sz === 'sm' ? 46 : sz === 'xl' ? 170 : 104 })}</span>` : ''; }
     if (r.coins) return `<span class="fx-coins ${sz}"><i class="coin"></i><i class="coin"></i><i class="coin"></i><b>${r.coins}</b></span>`;
     return '';
   }
-  const rewardTxt = (r) => (r.pack !== undefined ? PACKNAME[r.pack] : r.card ? `${(Cards.get(r.card) || {}).name || 'Игрок'} · ${(Cards.RAR[(Cards.get(r.card) || {}).rar] || {}).n || ''}` : `${r.coins} монет`);
+  const rewardTxt = (r) => (r.ny ? 'Новогодняя карта' : r.pack !== undefined ? PACKNAME[r.pack] : r.card ? `${(Cards.get(r.card) || {}).name || 'Игрок'} · ${(Cards.RAR[(Cards.get(r.card) || {}).rar] || {}).n || ''}` : `${r.coins} монет`);
   const icoHTML = (ico) => { if (/^\d$/.test(ico)) return `<b class="fx-num">${ico}</b>`; const [n, col] = ico.split(':'); return `<span class="fx-ig"${col ? ` style="--ic-a:${col};color:${col}"` : ''}>${Ui.get(n)}</span>`; };
   const diffChip = (d, cost) => (d ? `<span class="fx-diff d${d}"><i></i><i></i><i></i><i></i>${DIFF[d]}${cost ? ` · ≈${cost} паков` : ''}</span>` : '');
 
@@ -275,13 +277,13 @@ const SBC = (() => {
   }
 
   let view = { mode: 'list', tab: 'day' }, cur = null, sheet = null, lastTab = 'day';
-  const TABS = [['day', 'Сегодня'], ['up', 'Улучшения'], ['base', 'Основы']];
+  const TABS = () => [...(typeof NewYear !== 'undefined' && NewYear.on() ? [['ny', 'Новый год']] : []), ['day', 'Сегодня'], ['up', 'Улучшения'], ['base', 'Основы']];
   function listHTML() {
     const L = defs().filter((x) => x.cat === view.tab);
     const sorted = L.slice().sort((a, b) => (closed(a) ? 1 : 0) - (closed(b) ? 1 : 0));
     const n = clubCount();
-    return `<nav class="fx-tabs">${TABS.map(([k, t]) => `<button class="${view.tab === k ? 'on' : ''}" data-sbt="${k}">${t}</button>`).join('')}</nav>
-      <div class="fx-club"><span class="fx-cl-ico"></span><span><b>${n}</b> ${plural(n, 'карточка', 'карточки', 'карточек')} в клубе<small>Сданные игроки остаются в галерее</small></span>
+    return `<nav class="fx-tabs">${TABS().map(([k, t]) => `<button class="${view.tab === k ? 'on' : ''}" data-sbt="${k}">${t}</button>`).join('')}</nav>
+      <div class="fx-club"><span class="fx-cl-ico"></span><span><b>${n}</b> ${plural(n, 'карточка', 'карточки', 'карточек')} в клубе</span>
         <button class="fx-mini" data-act="collection">Галерея</button></div>
       ${view.tab === 'day' ? `<p class="fx-new">Новые каждый день в 10:00 по Европе, ещё <b data-left="${dayEnd()}">${left(dayEnd())}</b></p>` : ''}<div class="fx-list">${sorted.map(card).join('')}</div>`;
   }
@@ -363,7 +365,8 @@ const SBC = (() => {
     const x = find(id); if (!x) return;
     const r = x.reward;
     let what = '';
-    if (r.pack !== undefined) what = `<p class="cd-m"><b>${PACK_N[r.pack]} ${plural(PACK_N[r.pack], 'карточка', 'карточки', 'карточек')}</b>${PACK_SURE[r.pack] ? `, гарантированно ${PACK_SURE[r.pack]}` : ''}. Пак может «прокачаться» до более редкого прямо при открытии.</p>`;
+    if (r.ny) what = '<p class="cd-m">Одна случайная карта новогодней серии. Сначала выпадают те, которых у тебя ещё нет.</p>';
+    else if (r.pack !== undefined) what = `<p class="cd-m"><b>${PACK_N[r.pack]} ${plural(PACK_N[r.pack], 'карточка', 'карточки', 'карточек')}</b>${PACK_SURE[r.pack] ? `, гарантированно ${PACK_SURE[r.pack]}` : ''}. Пак может «прокачаться» до более редкого прямо при открытии.</p>`;
     else if (r.card) { const c = Cards.get(r.card); what = c ? `<p class="cd-m">${esc(Cards.RAR[c.rar].n)}: ${esc(c.name)}, рейтинг <b>${c.r}</b>. ${c.sbcOnly ? 'Только за 10 составов этого ИПК. В паках и магазине недоступна.' : 'Особая награда за выполнение группы.'}</p>` : ''; }
     else what = `<p class="cd-m">${r.coins} монет сразу на счёт.</p>`;
     const reqs = x.items ? `<ol class="fx-steps">${x.items.map((it) => `<li class="${doneN(it.id) ? 'ok' : ''}"><b>${esc(it.title)}</b><span>${it.n} игроков · ${it.req.map(label).join(' · ')}</span><em>${esc(rewardTxt(it.reward))}</em></li>`).join('')}</ol>`
@@ -507,7 +510,7 @@ const SBC = (() => {
     // Выдаём до анимации: закрытие приложения не должно терять награду.
     // пак-награду выбирает и записывает сервер (Eco.rpack), одну карточку — игра
     const srvPack = ch.reward.pack !== undefined && typeof Eco !== 'undefined' && Eco.live() ? Eco.rpack(ch.reward.pack, 'ИПК') : null;
-    const rewardCards = srvPack ? [] : ch.reward.pack !== undefined ? Cards.packCards(ch.reward.pack) : ch.reward.card ? [ch.reward.card] : [];
+    const rewardCards = srvPack ? [] : ch.reward.pack !== undefined ? Cards.packCards(ch.reward.pack) : ch.reward.ny ? [NewYear.draw()] : ch.reward.card ? [ch.reward.card] : [];
     let prizeRes = Cards.add(rewardCards);
     const prizeCoins = (ch.reward.coins || 0) + prizeRes.reduce((sum, x) => sum + x.coins, 0);
     if (prizeCoins) Coins.add(prizeCoins);
@@ -567,6 +570,7 @@ const SBC = (() => {
 
   function open(id) {
     Modal.close(); Screens.show('sbc');
+    if (id === 'ny') { lastTab = 'ny'; id = ''; }
     view = { mode: 'list', tab: lastTab };
     if (id) openItem(id); else paint(enterFx);
     if (typeof Howto !== 'undefined') Howto.auto('sbc');
@@ -578,7 +582,7 @@ const SBC = (() => {
       const inf = e.target.closest('[data-sbi]'); if (inf) { Sound.play('tap'); return info(inf.dataset.sbi); }
       const t = e.target.closest('[data-sbt]'); if (t) {
         if (t.dataset.sbt === view.tab) return;
-        const dir = TABS.findIndex(([k]) => k === t.dataset.sbt) > TABS.findIndex(([k]) => k === view.tab) ? 1 : -1;
+        const dir = TABS().findIndex(([k]) => k === t.dataset.sbt) > TABS().findIndex(([k]) => k === view.tab) ? 1 : -1;
         lastTab = t.dataset.sbt; Sound.play('tap'); return go({ mode: 'list', tab: lastTab }, dir);
       }
       const o = e.target.closest('[data-sbo]'); if (o) return openItem(o.dataset.sbo);

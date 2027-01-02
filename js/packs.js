@@ -11,8 +11,8 @@ const PackOpen = (() => {
     { k: 'legend', name: 'ЛЕГЕНДАРНЫЙ', short: 'Легендарный', css: '#f2cb5c', w: 2.5, prize: [60, 120] },
     { k: 'jackson', name: 'ДЖЕКСОН!!', short: 'Джексон!!', css: '#ff4f66', w: 0.5, prize: [200, 300] },
   ];
-  const ORDER = ['bronze', 'silver', 'gold', 'legend', 'jack', 'future', 'forgotten', 'jg', 'ps', 'psp'];
-  const RCOL = { bronze: '#e0a070', silver: '#dfe5ee', gold: '#ffcf3a', legend: '#d6a6ff', jack: '#ff4f66', future: '#68f5ef', forgotten: '#c77dff', jg: '#c6ff3d', ps: '#7fd8ff', psp: '#ffd23c' };
+  const ORDER = ['bronze', 'silver', 'gold', 'legend', 'jack', 'future', 'forgotten', 'jg', 'ps', 'psp', 'ny'];
+  const RCOL = { bronze: '#e0a070', silver: '#dfe5ee', gold: '#ffcf3a', legend: '#d6a6ff', jack: '#ff4f66', future: '#68f5ef', forgotten: '#c77dff', jg: '#c6ff3d', ps: '#7fd8ff', psp: '#ffd23c', ny: '#9fe2ff' };
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const anim = (el, k, o) => (el && el.animate && !reduce ? el.animate(k, o) : null);
   const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 60) : ms));
@@ -80,7 +80,7 @@ const PackOpen = (() => {
     } else {
     const flip = $('.po-flip', stage);
     // выход как в FC: золото и выше — сначала страна, позиция, клуб, потом карточка
-    if (ORDER.indexOf(top.c.rar) >= ORDER.indexOf('gold') || ['jg', 'ps', 'psp'].includes(top.c.rar)) { await walkIntro(el, top.c, special); } // 20.12: 3D-игрок из выхода убран по решению пользователя — простое лицо модели выглядело странно
+    if (ORDER.indexOf(top.c.rar) >= ORDER.indexOf('gold') || ['jg', 'ps', 'psp', 'ny'].includes(top.c.rar)) { await walkIntro(el, top.c, special); } // 20.12: 3D-игрок из выхода убран по решению пользователя — простое лицо модели выглядело странно
     // подъём и прозрачность — у обёртки, поворот — у самой карточки: так 3D не сплющивается
     const dur = special ? 1500 : 1000;
     anim($('.po-walk', stage), [{ transform: 'translateY(60vh) scale(.4)', opacity: 0 }, { transform: 'translateY(-4vh) scale(1.08)', opacity: 1, offset: 0.75 }, { transform: 'none', opacity: 1 }], { duration: dur, easing: 'cubic-bezier(.2,.8,.2,1)' });

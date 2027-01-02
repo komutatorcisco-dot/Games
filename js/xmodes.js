@@ -23,10 +23,10 @@ const XModes = (() => {
       .catch(() => { if (el) el.innerHTML = `<main><p class="x9-p">Не получилось загрузить игроков. Проверь интернет.</p>${b('close', 'Закрыть')}</main>`; });
   }
   function close() { if (!el) return; if (typeof Online !== 'undefined' && Online.setActivity) Online.setActivity('hub'); el.remove(); el = null; view = null; document.body.classList.remove('xm9-on'); try { if (typeof TG !== 'undefined' && TG && TG.BackButton && Screens.current === 'hub') TG.BackButton.hide(); } catch (e) { /* не в Telegram */ } if (typeof FCM !== 'undefined' && Screens.current === 'hub' && FCM.render) FCM.render(); else if (Screens.current === 'xdraft') XDraft.render(true); }
-  function back() { if (!el || el.hidden) return false; if (view === 'game' || (view === 'res' && arg.to === 'hist')) go('hist'); else if (view === 'res' && arg.to === 'week') go('week'); else close(); return true; }
+  function back() { if (!el || el.hidden) return false; if (view === 'game' || (view === 'res' && arg.to === 'hist')) go('hist'); else close(); return true; }
   function go(v, a) { view = v; arg = a; pick = -1; draw(); const m = el && el.querySelector('main'); if (m) m.scrollTop = 0; }
   const frame = (title, sub, main, foot = '', cls = '') => { el.className = `xm9 ${cls}`; const o = el.querySelector('main'), y = o ? o.scrollTop : 0; el.innerHTML = `<header><button data-x9="back" aria-label="Назад">←</button><div><h2>${title}</h2>${sub ? `<small>${sub}</small>` : ''}</div></header><main>${main}</main>${foot ? `<footer>${foot}</footer>` : ''}`; el.querySelector('main').scrollTop = y; };
-  function draw() { if (!el) return; (view === 'draft' ? drDraft : view === 'hist' ? drHist : view === 'game' ? drGame : view === 'pen' ? drPen : view === 'story' ? drStory : view === 'week' ? drWeek : view === 'res' ? drRes : () => {})(); }
+  function draw() { if (!el) return; (view === 'draft' ? drDraft : view === 'hist' ? drHist : view === 'game' ? drGame : view === 'pen' ? drPen : view === 'story' ? drStory : view === 'res' ? drRes : () => {})(); }
 
   // ---------- драфт ----------
   function fresh(v) { S().run = { v, st: v === 'lg' ? 'lg' : 'form', lg: '', form: '', xi: Array(11).fill(''), foe: Array(11).fill(''), i: 0, offer: null, n: 0, base: 0, log: [], used: [], m: null }; if (v !== 'lg') forms(); Store.save(); }
@@ -151,30 +151,6 @@ const XModes = (() => {
       log9: (x) => { const k = XWeek.kicks(x.sk), L = (x.pen && k.length ? k : hist(x)).slice(-4), w = W3[x.pen && (k.length || !x.ev.some((e) => e.a !== undefined)) ? 1 : 0]; return `${known ? `<p class="wl-k">${XWeek.ST[p.st].e} ${x.pen ? XWeek.ST[p.st].p : XWeek.ST[p.st].d}</p>` : ''}${L.length ? `<div class="wl-h" style="--n:${L.length}"><span>Ты</span>${L.map((z) => `<i class="${z.lost ? 'y' : 'n'}">${w[z.my]}</i>`).join('')}<span>Он</span>${L.map((z) => `<i>${w[z.his]}</i>`).join('')}</div>` : ''}`; } };
   }
 
-  // ---------- викенд-лига: 10 матчей с пятницы по воскресенье, силы равны ----------
-  const stage = () => typeof CONFIG !== 'undefined' && !!CONFIG.stage, T9 = 82; let foes = null;
-  function wl() {
-    const w = XWeek.when(Date.now()), on = w.on || stage(), key = w.on ? w.key : stage() ? 'test' + new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10) : w.key, s = S(); if (!s.wl || (on && s.wl.key !== key)) { if (s.wl && s.wl.n && !s.wl.paid) wlPay(s.wl); s.wl = { key, n: 0, w: 0, log: [], rec: null, paid: 0, old: s.wl && s.wl.n ? { w: s.wl.w, n: s.wl.n } : null }; Store.save(); }
-    if (!on && s.wl.n && !s.wl.paid) wlPay(s.wl); return { ...w, on, s: s.wl, P: XWeek.plan(s.wl.key) };
-  }
-  function wlPay(z) { z.paid = 1; z.pay = ModePay.once('wl:' + z.key, MODE_PAY.week[z.w]); Store.save(true); return z.pay; }
-  // соперники одни и те же у всех: собираются из зерна выходных
-  function foeAt(z, i) { if (!foes || foes.key !== z.s.key) { const used = [], p = XDraft.pool().filter((q) => !q.icon); foes = { key: z.s.key, L: z.P.map((x) => { const f = XRun.foe(3 + x.i, 80, p, XD.rng(x.seed), used, XMatch.clubTeam); used.push(f.name); return f; }) }; } return foes.L[i]; }
-  function drWeek() {
-    const z = wl(), s = z.s, over = s.n >= XWeek.N, p = z.P[s.n], dots = Array.from({ length: XWeek.N }, (_, i) => `<i class="${s.log[i] ? (s.log[i].w ? 'y' : 'n') : i === s.n && z.on ? 'c' : ''}">${i + 1}</i>`).join(''), pr = MODE_PAY.week, days = Math.max(0, z.next - Date.now()), dd = Math.floor(days / 864e5), hh = Math.floor(days / 36e5) % 24;
-    const lad = `<h3>Награда за победы</h3><section class="wl-l">${pr.map((x, i) => (i ? `<div class="${s.w === i ? 'on' : s.w > i ? 'ok' : ''}"><b>${i}</b><span>${ModePay.label(x)}</span></div>` : '')).reverse().join('')}</section>`;
-    const head = `<section class="wl-t"><strong>${s.w}</strong><span>${pl(s.w, 'победа', 'победы', 'побед').replace(/^\d+ /, '')} из ${s.n}</span><div>${dots}</div></section>`;
-    if (!z.on) return frame('Викенд-лига', 'С пятницы по воскресенье', `<section class="wl-c"><small>До начала</small><strong>${dd ? `${pl(dd, 'день', 'дня', 'дней')} ` : ''}${hh} ч</strong></section><p class="x9-l">10 матчей за выходные. Силы составов равны, поэтому решает не цена карточек, а умение читать соперника.</p>${s.n ? `${head}${ModePay.html(s.pay)}` : ''}${lad}`, ModePay.btn());
-    if (over) return frame('Викенд-лига', 'Все матчи сыграны', `${head}${ModePay.html(s.pay)}${lad}`, `${ModePay.btn()}${stage() ? b('wlnew', 'Пройти ещё раз (только тест)', 'dim') : ''}${b('close', 'Готово', 'go')}`);
-    const f = foeAt(z, s.n); frame('Викенд-лига', stage() && !XWeek.when(Date.now()).on ? 'На тестовой открыта всегда' : 'До конца воскресенья', `${head}<div class="x9-vs"><div><i class="x9-em">${Store.d.user.emoji || '⚽'}</i><b>${esc(Store.d.user.nick || 'Ты')}</b><strong>${T9}</strong></div><s>матч ${s.n + 1}</s><div>${badge(f)}<b>${esc(f.name)}</b><strong>${T9}</strong></div></div>${stV(p.st, p.known, 0, p.swap ? [p.st, p.alt] : [p.alt, p.st])}${p.two ? '<p class="x9-p c">После перерыва он меняет почерк</p>' : ''}<p class="x9-p">Силы равны у всех. Угадал его выбор: в атаке бей туда, где не ждёт, в защите закрой то, что он выберет.</p>${lad}`, `${ModePay.btn()}${b('week', s.rec ? 'Продолжить матч' : 'Играть', 'go')}`);
-  }
-  function playWeek() {
-    const z = wl(), s = z.s, p = z.P[s.n]; if (!z.on || !p) return draw(); const f = foeAt(z, s.n), t = s.my || penTeam(), eq = (xi) => XWeek.level(xi.map((q) => ({ ...q, st: (q.st && q.st.length > 5 ? q.st : Array(6).fill(q.r)).slice(0, 6) })), T9, XD.teamRating);
-    if (!s.my) s.my = { form: t.form, xi: Match11.pack(eq(t.xi)) }; match({ T: [mine(s.my), { form: f.form, sys: 'new', xi: eq(f.xi), name: f.name, club: f.club, emo: '🌍' }], seed: p.seed, plan: { duel: p.duel, bg: 0.3 }, rec: s.rec, level: 'normal', title: `Матч ${s.n + 1} из ${XWeek.N}`, save: (x) => { s.rec = x; Store.save(true); }, ...minds(p, p.known) }, (r) => {
-      const w = won(r); CStat.add(r, { k: 'Викенд-лига', n: f.name, win: w }); s.log.push({ w: w ? 1 : 0, s: r.score }); s.n++; if (w) s.w++; s.rec = null; s.my = null; const pay = s.n >= XWeek.N ? earn(w, [wlPay(s)]) : earn(w, []); Store.save(true); if (w && typeof confetti === 'function') confetti(); go('res', { t: w ? 'Победа!' : 'Поражение', r, a: { emo: Store.d.user.emoji || '⚽', name: Store.d.user.nick || 'Ты' }, b: f, n: w ? 1 : 0, sty: p.st, pay, again: 'go:week', at: s.n >= XWeek.N ? 'Итог выходных' : 'Следующий матч', to: 'week' }); });
-  }
-  const weekSub = () => { const w = XWeek.when(Date.now()), s = S().wl; return w.on || stage() ? (s && s.n && s.n < XWeek.N && (s.key === w.key || stage()) ? `${wins(s.w)} из ${s.n}` : 'Открыта. 10 матчей, силы равны') : 'Откроется в пятницу'; };
-
   // ---------- матч главы ----------
   const SG = (id) => STORY_GAMES[id], talk = (L) => `<div class="x9-tk">${L.map(([k, t]) => `<div>${STORY.face(k)}<p><b>${STORY.CAST[k].n}</b>${esc(t)}</p></div>`).join('')}</div>`;
   function storyT(id) {
@@ -202,5 +178,5 @@ const XModes = (() => {
   const faces = (L) => `<span class="x9-fs">${L.map((n) => { const p = P(n) || Cards.all().find((c) => c.name === n); return p ? faceOf(p) : ''; }).join('')}</span>`;
   const shelf = () => { const s = S(), r = s.run; return `<div class="x9-sh">${Object.keys(V).map((k) => { const on = r && r.v === k && r.st !== 'over' && (r.i > 0 || r.n > 0), rec = k === 'duel' ? (s.duel[0] ? `Выиграно дуэлей: ${s.duel[0]}` : '') : s.best[k] ? `Рекорд: ${wins(s.best[k])}` : ''; return `<button data-xm9="draft:${k}" class="v-${k}">${ART[k]()}<span><b>${V[k].t}</b><small>${on ? (r.st === 'draft' ? `Продолжить: ${r.i} из 11` : `Продолжить, ${wins(r.n)}`) : rec || V[k].d}</small></span></button>`; }).join('')}</div>`; };
   const storyCard = (id, lock) => `<button class="x9-sc" data-xm9="story:${id}" ${lock ? 'disabled' : ''}><b>Матч главы 11 на 11</b><small>${lock ? 'Откроется вместе с главой' : S().st[id] ? 'Выигран. Можно сыграть ещё' : `Джексоны против команды «${SG(id).name}»`}</small></button>`;
-  return { kit: { card, faceOf, hid, pitch }, open, close, back, shelf, storyCard, weekSub, get isOpen() { return !!el; }, get dbg() { return { view, arg, R }; }, kitOf };
+  return { kit: { card, faceOf, hid, pitch }, open, close, back, shelf, storyCard, get isOpen() { return !!el; }, get dbg() { return { view, arg, R }; }, kitOf };
 })();
