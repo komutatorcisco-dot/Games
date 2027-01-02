@@ -7,7 +7,7 @@ const CareerField = (()=>{
   // Подобрано по записи матчей: 4-5 передач во владении, удар в среднем с 15-16 м, издали около трети.
   // ST сила команд, XD борьба на навесе, SH удар издали, BT точность, RK риск паса, G1-G3 тяга вперёд по третям, BX штрафная,
   // AD с какого расстояния спрашивать тренера, FD отдать вместо удара, RS рывок в атаке, WD фланг, TB и TR пас на ход и его риск.
-  const ST=.13,XD=1.6,SH0=.65,SH1=.06,BT=1,RK=.02,G1=.16,G2=.7,G3=1.1,BX=12,AD=25,FD=.3,RS=9.4,WD=9,TB=12,TR=.04,FAR=.012,WEAK=.6,PA=.55,PB=.6,HG=110,HA=80,LP=22,OWN=1.1; // OWN: голы разошлись по команде, общая результативность осталась прежней
+  const ST=.13,XD=1.6,SH0=1.0,SH1=.04,BT=1.14,RK=.02,G1=.16,G2=.7,G3=1.1,BX=12,AD=25,FD=.1,RS=9.4,WD=9,TB=12,TR=.04,FAR=.012,WEAK=.6,PA=.55,PB=.6,PN=.028,LK=.5,ADD=1.3,HG=110,HA=80,LP=22,OWN=1.1; // OWN: голы разошлись по команде, общая результативность осталась прежней
   // Обычная доля голов и передач по линиям. Кто забрал больше своей, того закрывают плотнее и мяч чаще идёт к другим.
   const NG={GK:0,DF:.04,MF:.115,FW:.155},NA={GK:0,DF:.07,MF:.115,FW:.11};
   const loads=(s)=>{let g=0,a=0,r=0;for(const p of s.sq){g+=p.g||0;a+=p.a||0}for(const i of s.xi){const p=s.sq.find(q=>q.i===i);r+=p?p.r:60}r/=11;
@@ -35,10 +35,11 @@ const CareerField = (()=>{
       data={key,all};cache.set(L,data);
     }
     const extra=s.nat?0:E.over9(s); // лишнее сверх предела общих прибавок
+    const ft=E.fitK?E.fitK(s,o):[0,0]; // состав под тактику
     for(const a of data.all){
       const p=!a.sd&&E.by(s,a.id);
       const started=p?(L.mi||{})[a.id]||0:((L.fx||[]).find(v=>v.o===a.i)||{}).m||0;
-      a.mod=(p?E.eff(p)-p.r-(p.gb||0)+((L.pm||{})[a.id]||0)*8-extra:0)-Math.max(0,L.min-started-50)*.115;
+      a.mod=(p?E.eff(p)-p.r-(p.gb||0)+((L.pm||{})[a.id]||0)*8-extra:0)-Math.max(0,L.min-started-50)*.115+ft[a.sd];
     }
     return data.all;
   }
@@ -117,10 +118,12 @@ const CareerField = (()=>{
     }
     return out;
   }
-  function minute(E,M,s,L,o,r,attack,defend,call,record){
+  function minute(E,M,s,L,o,r,attack,defend,call,record,add=0){
     const A=lineup(E,M,s,L,o), lists=[0,1].map(sd=>A.map((a,i)=>a.sd===sd&&!a.off?i:-1).filter(i=>i>=0));
     const S=L.field11||(L.field11={stats:[0,1].map(()=>({passes:0,ok:0,wide:0,take:0,shots:0,xg:0,blocks:0})),lastAsk:-6});
     if(!S.pos || L.min===46 || L.min===91 || L.min===106 || S.restart)reset(S,A,L.min===46||L.min===106?1:S.restart?S.next:0);
+    // пенальти пробили: забили — мяч в центр, нет — у вратаря
+    if(S.pen&&!L.try9){const q=S.pen;S.pen=null;reset(S,A,1-q.sd);if(L.sc[q.sd]===q.n)S.gk=1-q.sd}
     const P=S.pos,frames=[],out=[],skill=(i,k)=>clamp(A[i][k]+A[i].mod,15,99);
     // Кто уже бил, того держат плотнее: мяч чаще получает кто-то другой.
     const shots=S.by||(S.by={}),feeds=S.fd||(S.fd={}),marked=i=>Math.min(18,(shots[i]||0)*4.5+A[i].hot*HG); // hot: доля голов сверх обычной, fed: то же с передачами
@@ -244,7 +247,8 @@ const CareerField = (()=>{
     }
     S.gk=null;
     snap();
-    const steps=3;
+    // концовка: темп выше, в добавленное время играют столько, сколько показал судья
+    const steps=4+(L.min>75?1:0)+Math.round(add*ADD),late=clamp((L.min-58)/26,0,1),chase=sd=>{const m=L.sc[1-sd]-L.sc[sd];return 1+late*(m===1?.34:m===2?.6:m>2?.2:m===0?.18:.14)};
     for(let n=0;n<steps;n++){
       const b=S.ball,sd=A[b].sd, theirs=lists[1-sd],ours=lists[sd],p=P[b],z=local(sd,p.y),d=dist(p,{x:34,y:local(sd,105)});
       const plan=!sd?E.way(s):'',tac=sd?o.real:L.tac;
@@ -312,12 +316,16 @@ const CareerField = (()=>{
           snap('cross');continue;
         }
       }
+      // Фол в штрафной: чем плотнее защитник и чем смелее игрок с мячом, тем вероятнее. Пробьют отдельно
+      if(!L.try9&&!S.pen&&close.j>=0&&z>88.5&&Math.abs(p.x-34)<20.2&&L.min<90&&L.min!==45&&r()<PN*(order==='carry'?1.8:order==='header'?.6:1)*clamp(1.35-close.d*.11,.2,1.2)*clamp(1+(skill(b,'drib')-skill(close.j,'tack'))*.02,.5,1.7)){
+        S.pen={sd,n:L.sc[sd]};S.corner=null;S.run=[];S.order='';st.shots++;st.xg+=.76;snap('tackle');break;
+      }
       const shoot=shootable&&(order==='shoot'||order==='header'||(!order && (d<12||r()<clamp(SH0-(d-12)*SH1+room*.1+(plan==='far'?.3:0)+(tac==='c'?.03:0),0,.96))));
       if(shoot){
         const gk=theirs[0],goalY=local(sd,105),target={x:34+(r()-.5)*7.1,y:goalY};
         const block=lane(P,theirs.slice(1),p,target);
         const quick=S.quick;S.quick=0; // удар сразу после точного паса: закрыть его труднее
-        if(block.j>=0 && block.d<1.6 && r()<(.78-block.d*.26)*(quick?.55:1)){
+        if(block.j>=0 && block.d<1.6 && r()<(.55-block.d*.2)*(quick?.55:1)){
           st.blocks++;turnover(block.j);snap('block');
           if(r()<.2){S.corner=sd;S.run=[];break}
           continue;
@@ -328,8 +336,10 @@ const CareerField = (()=>{
         // насколько вратарю тянуться: расстояние от него до линии удара
         const gx=target.x-p.x,gy=goalY-p.y,gn=gx*gx+gy*gy||1,gf=clamp(((P[gk].x-p.x)*gx+(P[gk].y-p.y)*gy)/gn,0,1),reach=Math.hypot(P[gk].x-p.x-gx*gf,P[gk].y-p.y-gy*gf);
         const acc=clamp(.72-d*.014+(finish-70)*.005+room*.12-(1-angle)*.25,.14,.95);
-        const beat=(sd?BT:BT*OWN)*clamp((.65-.021*d-Math.max(0,d-15)*FAR)*angle+clamp((finish-keeper)*.006,-.1,.07)+strength*ST+room*.08+(quick?.06:0)+clamp((reach-1.7)*.05,-.07,.14),.05,.91);
-        const k=r()>acc?'miss':r()<beat?'goal':'save';
+        const beat=chase(sd)*(sd?BT:BT*OWN)*clamp((.65-.021*d-Math.max(0,d-15)*FAR)*angle+clamp((finish-keeper)*.006,-.1,.07)+strength*ST+room*.08+(quick?.06:0)+clamp((reach-1.7)*.05,-.07,.14),.05,.91);
+        // Везение выравнивается: кто создал много и не забил, тому в следующий раз повезёт чаще; кто забил с полумомента, тому реже. xG показываем без поправки
+        const luck=clamp(1+(st.xg-L.sc[sd]+clamp(((s.lk9||[])[sd]||0)*.22,-1.2,1.2))*LK,.6,1.9); // s.lk9 — сколько голов недобрали за сезон мы и соперники
+        const k=r()>acc*Math.min(1.12,Math.sqrt(luck))?'miss':r()<Math.min(.94,beat*luck)?'goal':'save';
         const e={side:sd,k,min:L.min,who:sd?null:A[b].id,distance:Math.round(d),xg:+(acc*beat).toFixed(3),at:[Math.round(sd?68-p.x:p.x),Math.round(z)],build:S.run.slice(-8)};
         if(sd)e.f=A[b].i;
         if(!sd&&S.prev>=0&&S.prev!==b&&!A[S.prev].off&&A[S.prev].id===S.assist&&r()<.76){e.as=S.assist;if(k==='goal')feeds[S.prev]=(feeds[S.prev]||0)+1}

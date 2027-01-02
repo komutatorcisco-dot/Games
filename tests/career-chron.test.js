@@ -12,5 +12,5 @@ for (let y = 0; y < 3; y++) {
   const w = s.tbl[s.club].slice(), g = E.thOf(s).filter((x) => x[5] === s.season && x[7]).length, was = s.season, q0 = H.now(s); assert.ok(q0.m, 'главный матч'); assert.ok(H.read(q0.m[0], q0.m[1]).rt.every((x) => x.t !== 'Игрок')); big = Math.max(big, JSON.stringify(s.ma).length); E.nextSeason(s);
   const q = H.get(s, was); assert.ok(q && q.d[0] === w[1] && q.d[3] === w[4], 'таблица сезона'); assert.strictEqual(q.T[q.p - 1][0], q.c); assert.ok(q.M.length >= Math.min(24, g)); assert.ok(q.Q.length > 10 && q.Q.every((x) => x[0])); assert.strictEqual(H.list(s, was).length, n, 'прошлый сезон с разборами'); if (y) assert.strictEqual(H.list(s, was - 1).length, 0, 'позапрошлый без них'); assert.strictEqual(H.list(s, s.season).length, 0);
 }
-assert.deepStrictEqual(H.seasons(s), [1, 2, 3]); const c = JSON.stringify(s.ch9).length / 3; assert.ok(big < 17000, `матчи сезона ${big}`); assert.ok(c < 5000, `страница сезона ${c}`); if (process.env.V) console.log(big, c, JSON.stringify(s).length);
+assert.deepStrictEqual(H.seasons(s), [1, 2, 3]); const c = JSON.stringify(s.ch9).length / 3; assert.ok(big < 21000, `матчи сезона ${big}`); assert.ok(c < 5000, `страница сезона ${c}`); if (process.env.V) console.log(big, c, JSON.stringify(s).length);
 console.log('career: летопись и архив ok');

@@ -15,6 +15,27 @@ const CareerMoments = ((E) => {
   // сильные стороны для профиля: [ключ, имя, значение, лучший ли в команде]
   function best(s, p, n = 3) { const T = s.sq.filter((q) => q !== p && !q.lo && !(p.k && q.k === p.k)); return KEYS[p.p].map((k) => { const v = val(p, k), top = !T.some((q) => (k === 'gk') === (q.p === 'GK') && val(q, k) >= v); return [k, K[k][0], v, top]; }).sort((a, b) => b[3] - a[3] || b[2] - a[2]).slice(0, n); }
 
+  // ---------- кто нужен тактике ----------
+  // Сильные стороны считаем относительно уровня самого игрока: слабый, но очень быстрый для контратаки подходит лучше, чем медленная звезда. Сама сила решает отдельно
+  const NEED = {
+    wall: [['DF', 'tack', 2], ['DF', 'head', 1.5], ['GK', 'gk', 1], ['MF', 'tack', 1]], def: [['DF', 'tack', 2], ['MF', 'tack', 1.5], ['FW', 'run', 1.5]], cnt: [['FW', 'run', 3], ['MF', 'run', 1.5], ['DF', 'tack', 1]], long: [['FW', 'run', 2], ['FW', 'head', 1.5], ['DF', 'pass', 1.5]],
+    ctrl: [['MF', 'pass', 3], ['DF', 'pass', 2], ['FW', 'pass', 1]], mid: [['MF', 'pass', 2], ['MF', 'drib', 2], ['FW', 'drib', 1.5]], wing: [['FW', 'run', 1.5], ['FW', 'head', 1.5], ['MF', 'run', 1], ['DF', 'run', 1.5]],
+    far: [['MF', 'far', 3], ['FW', 'far', 2], ['DF', 'far', 0.5]], press: [['FW', 'sta', 1.5], ['MF', 'sta', 2], ['DF', 'sta', 1.5]], storm: [['FW', 'far', 2], ['FW', 'drib', 1.5], ['MF', 'drib', 1.5], ['DF', 'run', 1]],
+  }, WANT = { wall: 'цепкие защитники', def: 'крепкий центр поля', cnt: 'быстрые впереди', long: 'быстрые и высокие впереди', ctrl: 'хороший пас', mid: 'техничные игроки', wing: 'быстрые края и игра головой', far: 'сильный удар', press: 'сильные и выносливые', storm: 'удар и обводка' };
+  const fv = (p, k) => { if (k !== 'sta') return K[k][1](st(p), p) + ((p.sk || {})[k] || 0); const a = st(p); return a[5] * 0.65 + a[0] * 0.35; };
+  // обычное значение навыка на позиции при таком рейтинге и его разброс: прямая по всем игрокам игры
+  let NRM = {}, nrmW = null, nrmF = null; const nrm = (l, k) => {
+    if (nrmW !== E.W.P || nrmF !== real) { NRM = {}; nrmW = E.W.P; nrmF = real; } const x = NRM[l + k]; if (x) return x; let n = 0, i = 0, a = 0, b = 0, c = 0, d = 0, e = 0;
+    for (const p of E.W.P.values()) { if (p.p !== l || i++ % 5) continue; const u = p.r - 75, v = fv(p, k); n++; a += u; b += v; c += u * u; d += u * v; e += v * v; if (n > 500) break; }
+    if (n < 8) return (NRM[l + k] = [75, 1, 4]); const sx = c / n - (a / n) ** 2, m = sx > 1 ? cl((d / n - a * b / n / n) / sx, 0.3, 1.1) : 1, q = (b - m * a) / n; return (NRM[l + k] = [q, m, Math.max(2.5, Math.sqrt(Math.max(0, e / n + m * m * c / n + q * q - 2 * m * d / n - 2 * q * b / n + 2 * m * q * a / n)))]);
+  };
+  const one = (p, l, k) => { const [q, m, d] = nrm(l, k); return cl((fv(p, k) - q - m * (p.r - 75)) / d, -2.2, 2.2); };
+  // игрок и тактика: от −2 до 2; null — этой тактике его позиция не важна
+  const fitP = (p, tk) => { let a = 0, w = 0; (NEED[tk] || []).forEach(([l, k, x]) => { if (l === p.p) { a += one(p, l, k) * x; w += x; } }); return w ? a / w : null; };
+  // состав и тактика: [игрок, линия на поле]
+  const fitT = (X, tk) => { let a = 0, w = 0; (NEED[tk] || []).forEach(([l, k, x]) => { const A = X.filter((v) => v[1] === l); if (A.length) { a += A.reduce((q, [p]) => q + (p.p === l ? one(p, l, k) : -1), 0) / A.length * x; w += x; } }); return w ? a / w : 0; };
+  const fitPct = (z) => Math.round(cl(60 + z * 38, 15, 99)), fitR = (z) => cl(z * 2.6, -2, 2.6); // очки силы команды
+
   // ---------- когда ----------
   const W = [['atk', 3], ['cnt', 1.7], ['one', 0.9], ['reb', 1.1], ['def', 1.9], ['dfk', 1.1], ['dcn', 1.3], ['cnr', 1.4], ['fk', 1.3], ['pen', 0.55], ['opn', 0.45]];
   // вид момента: чьи ворота и как его показывает поле
@@ -100,9 +121,9 @@ const CareerMoments = ((E) => {
     if (p && !DEFS.includes(q.t)) p.h = cl(p.h + (e.k === 'goal' && !e.side ? (p.h < 50 ? 16 : 5) : -3), 0, 100);
     const w9 = e.by && E.by(s, e.by); if (w9) { L.pm = L.pm || {}; L.pm[w9.i] = cl(Math.round(((L.pm[w9.i] || 0) + (ok ? (DEFS.includes(q.t) || q.t === 'opn' ? 0.4 : 0.1) : e.side ? -0.4 : -0.15)) * 10) / 10, -0.8, 0.8); } // решение тренера видно в оценке игрока
     L.dl = L.dl || []; L.dl.push([L.min, `${c && q.t !== 'pen' ? c.n : q.t === 'pen' ? `Пенальти: ${E.sn(p.t)}` : 'Пенальти в наши ворота'}: ${e.k === 'goal' ? (e.side ? 'пропустили' : 'гол!') : ok ? 'отбились' : e.k === 'lost' ? 'потеряли мяч' : e.k === 'save' ? 'вратарь спас' : 'мимо'}`, ok ? 1 : e.side ? -1 : 0]);
-    L.dm = L.dm || [0, 0]; L.dm[1]++; if (ok) L.dm[0]++; e.ok = ok ? 1 : 0; L.ev.push(e); return e;
+    L.dm = L.dm || [0, 0]; L.dm[1]++; if (ok) L.dm[0]++; e.ok = ok ? 1 : 0; if (L.sim11 && e.st === 2) Object.assign(e, { xg: 0.76, at: [34, 94], distance: 11, build: [] }, e.k === 'goal' && !e.side ? { tr: [[34, 94], [32 + Math.round(r() * 4), 105]] } : {}); L.ev.push(e); return e;
   }
   const auto = (s, L, o, r = R) => (make(s, L, o, r) ? act(s, L, o, 0, Math.floor(r() * 3), r) : null);
-  return { pkNext, pkAct, K, DEFS, WAY, penK, base, st, val, role, best, plan, due, make, act, auto, use: (f) => { real = f; }, shot: (e) => ['goal', 'save', 'miss'].includes(e.k) };
+  return { NEED, WANT, fitP, fitT, fitPct, fitR, pkNext, pkAct, K, DEFS, WAY, penK, base, st, val, role, best, plan, due, make, act, auto, use: (f) => { real = f; }, shot: (e) => ['goal', 'save', 'miss'].includes(e.k) };
 })(typeof CareerEng !== 'undefined' ? CareerEng : require('./careereng.js'));
 if (typeof module !== 'undefined') module.exports = CareerMoments;

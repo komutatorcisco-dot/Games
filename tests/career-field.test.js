@@ -20,7 +20,9 @@ function run(seed,k,mode,action='shoot',tactic='k'){
     assert.equal(f.pos.length,22);assert(f.pos.every(p=>Number.isFinite(p.x+p.y)));
     assert(t.length>=2);
     if(mode==='red'&&i>=12)assert(t.every(frame=>!frame.p[4]&&!frame.p[14]));
+    while(CareerMoments.due(L))CareerMoments.auto(state,L,opp,r); // пенальти бьём сразу
     for(const e of ev){
+      if(e.st===2)continue;
       assert.equal(t.at(-1).kind,e.k);
       assert(e.distance<=32 && e.xg>0 && e.xg<1);
       const b=t.at(-1).ball;assert.equal(+(b>=11),e.side);
