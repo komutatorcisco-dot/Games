@@ -19,18 +19,21 @@ const CareerField = (()=>{
     return result;
   }
   function lineup(E,M,s,L,o){
-    const key=[s.xi.join(),s.fm,o.t,(L.fx||[]).length,(L.fb||[]).join(),E.offL(L).join()].join('|');
+    const key=[s.xi.join(),s.fm,o.t,(L.fx||[]).length,(L.fb||[]).join(),E.offL(L).join(),JSON.stringify((s.ro||{})[s.fm]||0)].join('|');
     let data=cache.get(L);
     if(!data || data.key!==key){
-      const rival=E.foeXI(s,o.t,o.r), gone=E.offL(L);
+      const rival=E.foeXI(s,o.t,o.r), gone=E.offL(L), fro=E.foeRo?E.foeRo(s,o):[], code=[s.fm,E.fmOf(s,o.t)].map(f=>E.FM9[f].split(' '));
       const load=loads(s),all=[s.fm,E.fmOf(s,o.t)].flatMap((f,sd)=>shape(f).map(([x,y],i)=>{
         const sub=sd&&(L.fx||[]).find(q=>q.o===i);
         const info=rival[i],p=sd?E.W.P.get(sub?sub.k:info[0]):E.by(s,s.xi[i]);
         const rating=sd?(sub&&p?p.r:info[5]||o.r):p?p.r:55;
         const ld=!sd&&p&&NG[p.p]!=null?load(p):[0,0];
         const val=k=>p && ['GK','DF','MF','FW'].includes(p.p)?M.val(p,k)+rating-p.r:rating;
-        return {sd,i,id:sd?i:s.xi[i],x:sd?68-x:x,y,off:sd?(L.fb||[]).includes(i):gone.includes(s.xi[i])||!p,
-          rating,hot:ld[0],fed:ld[1],pass:val('pass'),run:val('run'),drib:val('drib'),tack:val('tack'),head:val('head'),shot:val('far'),keep:val('gk')};
+        // роль: куда смещается, сколько даёт к силе, тянется ли к удару и к передаче
+        let ro=['',0];if(p&&E.roFor&&M.RD){ro=sd?(sub?M.roAll(p,code[1][i])[0]:fro[i])||ro:E.roFor(s,p,i)}
+        const rd=ro[0]?M.RD[ro[0]][4]:[1,0,0,0],rb=ro[0]?M.roB(ro[1]):0;
+        return {sd,i,rw:rd[0],ry:rd[1],rb,id:sd?i:s.xi[i],x:sd?68-x:x,y,off:sd?(L.fb||[]).includes(i):gone.includes(s.xi[i])||!p,
+          rating,hot:ld[0]-rd[2]*.035,fed:ld[1]-rd[3]*.03,pass:val('pass'),run:val('run'),drib:val('drib'),tack:val('tack'),head:val('head'),shot:val('far'),keep:val('gk')};
       }));
       data={key,all};cache.set(L,data);
     }
@@ -39,7 +42,7 @@ const CareerField = (()=>{
     for(const a of data.all){
       const p=!a.sd&&E.by(s,a.id);
       const started=p?(L.mi||{})[a.id]||0:((L.fx||[]).find(v=>v.o===a.i)||{}).m||0;
-      a.mod=(p?E.eff(p)-p.r-(p.gb||0)+((L.pm||{})[a.id]||0)*8-extra:0)-Math.max(0,L.min-started-50)*.115+ft[a.sd];
+      a.mod=(p?E.eff(p)-p.r-(p.gb||0)+((L.pm||{})[a.id]||0)*8-extra:0)-Math.max(0,L.min-started-50)*.115+ft[a.sd]+a.rb;
     }
     return data.all;
   }
@@ -214,6 +217,7 @@ const CareerField = (()=>{
           if(plan==='far'&&a.y>35&&a.y<65&&z>63)y=78;
           if(!sd)y+=(call==='go'?6:call==='hold'?-6:0)+E.TK[E.tkOf(s)][5];
           y+=push(sd)*(a.y===24?(wing&&sg>0?6:1):4);
+          if(a.i&&j!==pivot){if(z<80)x=34+(x-34)*a.rw;y+=a.ry}
           if(help[j])[x,y]=help[j];
           y=clamp(y,8,Math.min(99,line-.4));
         }else{
@@ -336,7 +340,7 @@ const CareerField = (()=>{
         // насколько вратарю тянуться: расстояние от него до линии удара
         const gx=target.x-p.x,gy=goalY-p.y,gn=gx*gx+gy*gy||1,gf=clamp(((P[gk].x-p.x)*gx+(P[gk].y-p.y)*gy)/gn,0,1),reach=Math.hypot(P[gk].x-p.x-gx*gf,P[gk].y-p.y-gy*gf);
         const acc=clamp(.72-d*.014+(finish-70)*.005+room*.12-(1-angle)*.25,.14,.95);
-        const beat=chase(sd)*(sd?BT:BT*OWN)*clamp((.65-.021*d-Math.max(0,d-15)*FAR)*angle+clamp((finish-keeper)*.006,-.1,.07)+strength*ST+room*.08+(quick?.06:0)+clamp((reach-1.7)*.05,-.07,.14),.05,.91);
+        const beat=Math.min(.9,chase(sd)*(sd?BT:BT*OWN)*clamp((.65-.021*d-Math.max(0,d-15)*FAR)*angle+clamp((finish-keeper)*.006,-.1,.07)+strength*ST+room*.08+(quick?.06:0)+clamp((reach-1.7)*.05,-.07,.14),.05,.91));
         // Везение выравнивается: кто создал много и не забил, тому в следующий раз повезёт чаще; кто забил с полумомента, тому реже. xG показываем без поправки
         const luck=clamp(1+(st.xg-L.sc[sd]+clamp(((s.lk9||[])[sd]||0)*.22,-1.2,1.2))*LK,.6,1.9); // s.lk9 — сколько голов недобрали за сезон мы и соперники
         const k=r()>acc*Math.min(1.12,Math.sqrt(luck))?'miss':r()<Math.min(.94,beat*luck)?'goal':'save';
