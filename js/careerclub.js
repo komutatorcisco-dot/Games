@@ -1,7 +1,7 @@
 // Профиль клуба: сведения, состав на поле, игроки, трансферы и трофеи. Открывается с любой эмблемы. Правила — в careereng.js, факты — data/clubfacts.js.
 'use strict';
 const CareerClubUI = (C) => {
-  const { S, esc, sur, pl, face, shirt, crest, I, h3, money, rep, flag, pos, teamV, movesC, cols, fansT, lgN, rt9, $S } = C, E = CareerEng, H = CareerHist, FX = typeof CLUB_FACTS !== 'undefined' ? CLUB_FACTS : {};
+  const { S, esc, sur, pl, face, shirt, crest, I, h3, money, rep, flag, pos, teamV, movesC, cols, fansT, lgN, rt9, bestRo, $S } = C, E = CareerEng, H = CareerHist, FX = typeof CLUB_FACTS !== 'undefined' ? CLUB_FACTS : {};
   const TABS = [['', 'Обзор'], ['t', 'Состав'], ['l', 'Игроки'], ['y', 'Молодёжь'], ['h', 'Трансферы'], ['c', 'Трофеи']], num = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' '), yr = (n) => `${2025 + n}/${String(2026 + n).slice(2)}`, em = (t) => `<p class="ck-em">${t}</p>`;
   const squad = (s, c) => (c === s.club ? s.sq.filter((p) => !p.ln || p.k) : E.keysOf(s, c).map((k) => E.W.P.get(k)).filter(Boolean)), r9 = (s, c, p) => (c === s.club ? p.r : E.nowR(s, p)), open = (s, c, p) => (c === s.club ? `sheet:pl:${p.i}` : `sheet:mk:${esc(p.k)}`), $9 = (s, c, p) => (c === s.club ? E.valM(s, p) : E.valW(s, p));
   const met = (s, c) => (s.cal || []).filter((m) => m.id === c && m.sc);
@@ -14,7 +14,7 @@ const CareerClubUI = (C) => {
       ${!me && M.length ? `${h3('Встречи с нами')}<section class="mt33"><span class="g"><b>${w('w')}</b><small>${pl(w('w'), 'победа', 'победы', 'побед')}</small></span><span><b>${w('d')}</b><small>${pl(w('d'), 'ничья', 'ничьи', 'ничьих')}</small></span><span class="r"><b>${w('l')}</b><small>${pl(w('l'), 'поражение', 'поражения', 'поражений')}</small></span></section>` : ''}`;
   }
   function list(s, c) {
-    const L = squad(s, c); return [['GK', 'Вратари'], ['DF', 'Защитники'], ['MF', 'Полузащитники'], ['FW', 'Нападающие']].map(([k, t]) => { const G = L.filter((p) => p.p === k).sort((a, b) => r9(s, c, b) - r9(s, c, a)); return !G.length ? '' : `${h3(t)}<section class="pl33">${G.map((p) => `<button data-a="${open(s, c, p)}">${face(p, 64, shirt(p, 56, c))}<span><b>${esc(sur(p.t))}</b><small>${pos(p)} · ${((a) => `${a} ${pl(a, 'год', 'года', 'лет')}`)(E.ageOf(s, p))}</small></span><i><b>${c === s.club ? p.r : rt9(s, p)}</b><small>${c === s.club || E.seen9(s, p) ? money($9(s, c, p)) : $S(s, p.k)}</small></i></button>`).join('')}</section>`; }).join('');
+    const L = squad(s, c); return [['GK', 'Вратари'], ['DF', 'Защитники'], ['MF', 'Полузащитники'], ['FW', 'Нападающие']].map(([k, t]) => { const G = L.filter((p) => p.p === k).sort((a, b) => r9(s, c, b) - r9(s, c, a)); return !G.length ? '' : `${h3(t)}<section class="pl33">${G.map((p) => `<button data-a="${open(s, c, p)}">${face(p, 64, shirt(p, 56, c))}<span><b>${esc(sur(p.t))}</b><small>${pos(p)} · ${((a) => `${a} ${pl(a, 'год', 'года', 'лет')}`)(E.ageOf(s, p))}</small><em class="ro67">${bestRo(p)}</em></span><i><b>${c === s.club ? p.r : rt9(s, p)}</b><small>${c === s.club || E.seen9(s, p) ? money($9(s, c, p)) : $S(s, p.k)}</small></i></button>`).join('')}</section>`; }).join('');
   }
   // молодёжь клуба: кто с командой, кого отдали в аренду и кого взяли
   function kidsV(s, c) {

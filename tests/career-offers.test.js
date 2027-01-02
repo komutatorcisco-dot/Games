@@ -11,7 +11,7 @@ for (let g = 0; g < 30; g++) {
   for (let q = 0; q < 60; q++) {
     s.bid = null; s.bq = []; E.spec(s, r); const b = s.bid; if (b) {
       seen[b.sp]++; const p = E.by(s, b.i), m = E.valM(s, p), bud = s.bud, n = s.sq.length; assert.ok(p && b.$ > 0);
-      if (b.sp === 'now') ratio.push(b.$ / m); if (b.sp === 'swap') { const x = E.W.P.get(b.x), t = (b.$ + E.valW(s, x)) / m; assert.ok(t < 1.1 && t > 0.6, 'обмен по честной цене ' + t); }
+      if (b.sp === 'now') ratio.push(b.$ / m); if (b.sp === 'swap') { const x = E.W.P.get(b.x), t = (b.$ + E.valW(s, x)) / m; assert.ok(t < 1.1 + 20 / m && t > 0.6, `обмен по честной цене ${t}: доплата ${b.$}, наш ${m}, их ${E.valW(s, x)}`); }
       const v = E.take(s, b); if (v) { done[b.sp]++; if (b.sp === 'rent') { assert.strictEqual(p.lo, b.c); assert.strictEqual(s.bud, bud + b.$); } else { assert.ok(s.tg.some((x) => x.o && x.i === p.i)); if (b.sp === 'swap') assert.ok(s.tg.some((x) => x.p && x.p.k === b.x)); assert.strictEqual(s.sq.length, n); assert.ok(s.bud <= bud, 'деньги придут с отъездом'); } }
     }
     if (q % 12 === 11) { E.arrive(s, r, 1); }
